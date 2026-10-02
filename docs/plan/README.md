@@ -4,6 +4,8 @@ Plan baseline: October 2, 2026. **18 iterations**, organized as 36 task-sized de
 
 Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). All tests/commands in these plans describe future implementation checks; the planning work verifies documentation consistency only.
 
+The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its native issue hierarchy and dependencies.
+
 ## Iteration ledger
 
 | Iteration | Plan | Depends on | Milestone | Status |
