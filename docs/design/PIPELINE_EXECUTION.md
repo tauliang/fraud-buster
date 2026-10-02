@@ -1,0 +1,90 @@
+# Pipeline execution and publication
+
+## Asset interface
+
+Each Dagster asset accepts a resolved input manifest and emits an output manifest plus checks. The manifest contains asset name/version, run ID, input identities, policy/config hashes, output URIs/hashes/bytes/row counts, partition bounds, check outcomes, engine/lock versions, start/end times and completion state. Outputs under construction are invisible to readers.
+
+Use one active analytical build in the initial pilot. A build owns its private DuckDB database; dbt runs sequentially inside that build. Downloader and evidence extraction tasks may run concurrently within their own bounded resources. Cross-build artifacts can be reused only by matching content identity and verification, not by filename.
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst API
+    participant P as PostgreSQL
+    participant D as Outbox dispatcher
+    participant G as Dagster
+    participant W as Build worker
+    participant S as Artifact storage
+    A->>P: Request + idempotency record + outbox in transaction
+    A-->>A: Return request ID and HTTP 202
+    D->>P: Lease pending outbox item
+    D->>G: Submit with deterministic run key
+    G-->>D: Durable submission acknowledgment
+    D->>P: Mark submission delivered
+    G->>W: Execute resolved assets
+    W->>S: Write private artifacts and evidence
+    W->>S: Close writers and verify hashes
+    W->>P: Register ready snapshot and signals atomically
+    W->>P: Optionally activate channel with generation check
+```
+
+Submission acknowledgment records dispatch, not successful execution. Worker callbacks or reconciler polling update execution state independently. A lost acknowledgment causes resubmission with the same run key and attachment to the existing execution.
+
+## Stages and error handling
+
+| Stage | Success criterion | Failure behavior |
+|---|---|---|
+| Discover/import | Official source plus pinned revision metadata | Unknown source is rejected; no automatic arbitrary-URL fetch |
+| Transfer | Whole object in staging, bounded size | Retry transient network/5xx up to five attempts; honor bounded Retry-After for 429; permanent 4xx stop |
+| Integrity | Byte count/hash agree with manifest | Reject corrupt staging; never register a partial artifact |
+| Contract | Required column mappings and readable types | Block schema drift pending adapter revision |
+| Normalize/profile | Physical row identity retained; conservation verified | Failed casts routed explicitly; fatal structural error blocks dependent assets |
+| Qualify/match | Capability-specific population and role/date matches | Missing inputs block capability; do not fail unrelated count analysis |
+| Build features | Declared grain and denominators verified | Duplicate-grain ambiguity blocks aggregation of affected cohort |
+| Evaluate | Every scheduled subject/window has an outcome | Rule failure recorded independently of blocked prerequisites |
+| Package evidence | Trigger recomputed and row-set/files verified | Signal cannot publish without complete evidence |
+| Publish | Catalog transaction committed after artifact completion | Old active snapshot survives failure; orphan artifacts can be reconciled |
+
+Transfer backoff starts at two seconds, doubles with jitter and caps at sixty seconds. These are initial configurable operational values. Range resumes require matching remote identity and correct Content-Range. If identity/ranges cannot be verified, restart into a new staging file. Apply an overall attempt timeout and size ceiling from the source contract.
+
+## Source adapter and quality flow
+
+Read deterministic row-group batches and assign locators before transformation. Map exact source names from a versioned adapter contract. Trim identifier strings, parse month, preserve originals, validate counts and amounts, then write typed original-grain partitions. Structural rejection records the locator and error; available original bytes remain recoverable.
+
+The primary exclusion precedence for a given capability is: structural failure, invalid required period, invalid required count, unusable required identity, unresolved duplicate grain, unsupported required code, missing required reference/context, unresolved amount semantics. This ordering makes the exclusion ledger disjoint. Additional flags retain all applicable issues. Capabilities that do not need a particular field skip its exclusion step.
+
+For `count_history`, require usable billing NPI, HCPCS/month mapping, nonnegative released integer line counts and resolved source-grain duplicates. Use the documented source suppression checks, but do not reconstruct suppressed cells. Code changes and preliminary periods remain disclosed context. A bad paid amount alone does not remove an otherwise qualified count row.
+
+`monetary_comparison` is blocked by default for the current source population. Qualification requires a versioned policy with source interpretation, adjustment treatment, code/cohort scope, comparable denominator, unresolved-value handling and reviewer evidence. An analyst cannot authorize qualification by excluding only conspicuously large values.
+
+Reconcile rows at each stage, exclusion populations for every capability, and decimal amount diagnostics separately. Verify distinct source locators after curation. Save duplicate-grain diagnostics before allowing aggregation; identical visible rows are not automatically redundant claims.
+
+## Temporal joins
+
+Precompute role-aware NPI/month coverage for a bounded requested window. Match enrollment records with `EXISTS` or aggregate matches into one result per subject/month; never multiply fact cells. Merge intervals only within identical interpreted program/state/status scope. Overlapping contradictory statuses return conflict, not arbitrary latest-row selection.
+
+Return `known_overlap`, `no_public_match`, `conflicting_status`, `boundary_ambiguity`, `unusable_identity`, or `insufficient_history`, with matching locators. Activity state is unknown in the spending sources, so a state-specific reference cannot establish payable status for every observed line. Actions after the observation window appear as later context. A midmonth action cannot allocate monthly lines before/after the date.
+
+## Partitioning and backfills
+
+Partition typed spending facts by revision/month with files sized after measured compressed output; target approximately 128–512 MiB where volume supports it, rather than per-provider files. Features use a separate snapshot/month layout. Enrollment partition strategy is benchmarked for temporal lookups and does not rewrite its original grain.
+
+Whole-file replacements produce new revision identities. Compute monthly content summaries and compare logical inputs to identify reusable downstream work. A changed month invalidates every rolling evaluation window containing it, affected temporal matches, evidence and fitted models. A changed reference invalidates dependent assets even when spending bytes are unchanged. An adapter/policy change invalidates all affected outputs. A reused artifact's manifest still records the new run's dependency resolution.
+
+Backfill requests specify revision IDs, reference IDs, policy/config versions and requested partitions. Produce an invalidation preview, run privately, compare populations/signals against the prior snapshot, then publish a new version. Do not replace evidence in existing cases.
+
+## Publication protocol
+
+1. Write outputs to a unique staging prefix. Close DuckDB writers and all buffered file handles.
+2. Calculate hashes and validate every referenced object, row-set and trigger. Write the final completion manifest last.
+3. Place completed artifacts at immutable content-addressed paths. Local files use atomic rename on one filesystem; object stores use completed objects and a manifest, without assuming directory rename.
+4. In one PostgreSQL transaction, insert the ready snapshot, compact signal index and evidence references. A uniqueness collision is acceptable only when immutable payload hashes match; otherwise fail integrity verification.
+5. Activate a named channel only when its expected generation matches. A ready historical/backfill snapshot need not become active. A stale concurrent publisher remains ready and does not displace a newer chosen release.
+6. Record publication outcome and retain the prior version.
+
+Snapshot registration can use staged compact index rows to avoid an excessively long final transaction. Analysts only query signals whose snapshot is ready; the final readiness change and channel pointer update commit together. Cancellation before that transaction leaves no visible partial results. Cancellation after commit cannot undo publication; retire through a separate recorded operation.
+
+## Recovery
+
+A reconciler compares run state, Dagster state, completion manifests and catalog readiness. It can resume publication of a fully verified build or mark an incomplete build failed. Retry uses a new attempt ID under the same fingerprint and never overwrites completed objects. Lease expiry permits dispatch retry, not blind concurrent writers in the same build directory. Check run ownership/fencing token before outputs or publication.
+
+Retain failed staging for seven days by default, configurable. Preserve referenced evidence indefinitely until an explicit retention policy permits removal. Garbage collection uses a catalog inventory, grace period and recheck before deletion. Never derive deletion solely from file age.

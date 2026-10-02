@@ -1,0 +1,70 @@
+# API and case-service contracts
+
+## Common protocol
+
+Use `/v1`, JSON UTF-8, UTC RFC3339 timestamps, ISO calendar dates, string identifiers and decimal strings for monetary metrics. Reject unrecognized write fields. Every response includes a request ID; analytical responses additionally identify snapshot and contract versions. Unknown values use null plus a reason/status, never an empty string standing for zero.
+
+Errors use a stable envelope: `code`, safe `message`, `request_id`, optional field `details`, and `retryable`. Use 400 invalid input, 401 unauthenticated, 403 unauthorized scope/action, 404 unavailable entity, 409 state/idempotency conflict, 412 stale case version, 422 unsupported cohort/capability request, 429 bounded service capacity and 503 temporary dependency failure. Do not return SQL, credentials or unrestricted filesystem paths.
+
+Shared deployments validate identity through a configured OIDC issuer/audience and map verified claims to application roles/scopes. A local pilot can use an explicitly configured loopback-only development identity, disabled by default in shared deployment. Actor IDs come from authentication, never a request body.
+
+## Read operations
+
+| Endpoint | Inputs | Response contract |
+|---|---|---|
+| `GET /datasets` | Optional dataset ID | Registered revisions, integrity, source dates, coverage, manifest link |
+| `GET /snapshots/{id}/quality` | Authorized snapshot | Checks, capability states, denominator/exclusion metrics and issue records |
+| `GET /signals` | Required snapshot; optional rule/subject/queue; limit 1–100 | Signal summaries, priority factors, evidence status, next cursor |
+| `GET /signals/{id}` | Signal ID | Full trigger, scope, quality, evidence manifest and review guidance |
+| `GET /providers/{npi}/history` | Required snapshot, role, dataset, bounded month range | Qualified monthly mart, missing-month statuses, coverage and reference context |
+| `GET /analysis-runs/{id}` | Run ID | Request, execution stage, evaluation outcomes, output snapshot, safe failure reason |
+| `GET /cases/{id}` | Case ID | State, assignee, disposition, attached pinned signals, event sequence, version |
+| `GET /cases/{id}/events` | After sequence; bounded limit | Ordered immutable review events |
+| `GET /query-jobs/{id}` | Job ID | State, result manifest, truncation/limits or failure |
+
+Resolve an active snapshot once if a convenience endpoint is added; return its ID. Never silently switch snapshot while paging. Cursors bind snapshot, canonical filters, sort version and last sort tuple; sign them and reject changed filters. Default sort is fixed for the selected queue with signal ID as a deterministic tie-breaker. Cases have their own versioned sort and are not immutable; document that concurrent edits may move them between pages.
+
+## Asynchronous requests
+
+`POST /analysis-runs` requires an `Idempotency-Key` and body fields `revision_ids`, `reference_ids`, `rules` with config hashes, `cohort`, and optional requested partitions. Resolve all versions at acceptance. Validate authorization and prerequisites before recording a request. Return 202 with request/run ID and a Location header. If downstream reference interpretation is blocked, return explicit accepted-but-blocked evaluation status rather than a clean result.
+
+Idempotency scope is principal + endpoint + key. Store canonical body hash and response identity in the same transaction as request/outbox creation. A repeat with the same body returns the original request; the same key with a different body returns 409. Retain keys at least as long as the referenced request. Concurrent unique-key collisions resolve through the database, not an in-memory cache.
+
+`POST /query-jobs` accepts only a registered template ID, snapshot and schema-validated parameters. Initial templates: provider history detail, contributing-cell extraction and bounded relationship neighborhood. No arbitrary SQL. Set pilot bounds of 60 seconds execution, 10,000 result rows and 100 MiB output, configured by template; exceedance returns explicit partial/truncated or failed status according to that template. Scan budgets may be lower than output limits. Authorization applies before execution and again to result retrieval.
+
+Cancellation is a separate authenticated operation. Pending jobs can cancel immediately; running workers acknowledge cancellation at safe boundaries. Published results remain immutable. Browser disconnection does not cancel a durable job.
+
+## Case commands
+
+`POST /cases` requires idempotency, at least one authorized published signal, optional assignee and title. It creates version 1, attaches signals and appends a creation event atomically. Signals may appear in multiple cases; the UI warns about related cases rather than silently merging investigations.
+
+`POST /cases/{id}/events` accepts a typed command with `expected_version`, client command ID and reason/evidence references. Command types are add_note, assign, attach_signal, triage, start_review, close, request_external_readiness, approve_readiness, return_to_review and reopen. Deduplicate command ID within a case and compare its body hash. Duplicate retries return the original event without repeating the mutation.
+
+Lock the case row in a transaction, authorize the command, compare version, validate transition and evidence, append event, update materialized case state/version, then commit. Notes and attachments also increment version. Events cannot be edited; corrections append a new event referencing the corrected event.
+
+| Transition | Required conditions |
+|---|---|
+| open → triaged | Assigned analyst accepts review; reason recorded |
+| open → closed | Disposition and explanation, including duplicate-case reference when applicable |
+| triaged → in_review | Assigned analyst starts |
+| in_review → closed | Disposition, rationale and supporting evidence references |
+| in_review → ready_for_external_review | Frozen case basis, submitter request and distinct authorized reviewer approval |
+| ready_for_external_review → in_review | More evidence requested or material basis changed |
+| ready_for_external_review → closed | Final disposition and explanation |
+| closed → in_review | Authorized reopen command with reason; previous disposition retained in history |
+
+Readiness approval binds a hash of attached signals, evidence, material assertions and requested conclusion. Material edits invalidate approval and return readiness to in_review; routine assignment changes do not alter the evidence basis but remain audited. A reviewer must be distinct from the submitting analyst even when one person holds both roles. Readiness never dispatches a message.
+
+`POST /cases/{id}/exports` pins expected case version and event sequence, validates access and returns 202. Build the export from that immutable basis; a later note does not change the package. Every download is authorized/audited. Avoid permanent public URLs; shared deployments use short-lived access links with documented expiry.
+
+## Permissions
+
+| Action | Analyst | Reviewer | Administrator |
+|---|---|---|---|
+| Read authorized data/signals | Yes | Yes | Only with data scope |
+| Create/review assigned case | Yes | Yes if assigned | No implicit review authority |
+| Approve external readiness | No | Yes, distinct from submitter | Only with reviewer role |
+| Manage source/policy versions | No | Review policy evidence | Yes, with recorded approval basis |
+| Manage access and execution | No | No | Yes |
+
+All roles still need dataset/cohort scope. Privileged management does not bypass evidence contracts. Enforce ownership/assignment changes and reviewer authority on the server, not merely disabled buttons.

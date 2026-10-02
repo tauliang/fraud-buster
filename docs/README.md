@@ -1,6 +1,6 @@
 # Fiscal Sentry documentation
 
-Start with the [software architecture](architecture/ARCHITECTURE.md).
+Start with the [software architecture](architecture/ARCHITECTURE.md), then use the [detailed design specifications](design/README.md) for module contracts and acceptance criteria.
 
 - [Data pipelines](architecture/DATA_PIPELINES.md): ingestion, quality gates, lineage, retries, publication and backfills.
 - [Detection and analyst review](architecture/DETECTION_AND_REVIEW.md): rules, model prerequisites, evidence and case workflow.

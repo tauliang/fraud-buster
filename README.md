@@ -6,6 +6,8 @@ This repository currently contains the architecture and supporting design docume
 
 ## Design documents
 
+- [Detailed design specifications](docs/design/README.md): schemas, execution contracts, rules, API/case transactions, analyst experience, deployment and verification.
+
 - [Software architecture](docs/architecture/ARCHITECTURE.md): components, storage, pipelines, information model, APIs, deployment and delivery stages.
 - [Data pipeline contracts](docs/architecture/DATA_PIPELINES.md): assets, source versions, validation, recovery, temporal matching, publication and backfills.
 - [Detection and analyst review](docs/architecture/DETECTION_AND_REVIEW.md): rule prerequisites, candidate/evidence contracts, case states and evaluation.
