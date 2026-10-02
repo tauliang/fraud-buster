@@ -1,0 +1,18 @@
+# Source data, runtime state and private analyst work remain outside the repository.
+.env
+.env.*
+!.env.example
+.venv/
+.packages/
+__pycache__/
+node_modules/
+.raw/
+data/
+runtime/
+artifacts/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+*.zip
+.DS_Store

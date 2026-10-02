@@ -1,0 +1,26 @@
+# Fiscal Sentry
+
+Fiscal Sentry is a proposed analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. Its architecture combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
+
+This repository currently contains the architecture and supporting design documents. Start with [the software architecture](docs/architecture/ARCHITECTURE.md).
+
+## Design documents
+
+- [Software architecture](docs/architecture/ARCHITECTURE.md): components, storage, pipelines, information model, APIs, deployment and delivery stages.
+- [Data pipeline contracts](docs/architecture/DATA_PIPELINES.md): assets, source versions, validation, recovery, temporal matching, publication and backfills.
+- [Detection and analyst review](docs/architecture/DETECTION_AND_REVIEW.md): rule prerequisites, candidate/evidence contracts, case states and evaluation.
+- [Open source tool decisions](docs/architecture/OPEN_SOURCE_TOOLS.md): recommended libraries, alternatives and adoption conditions.
+
+## Recommended stack
+
+Use Dagster for orchestration, DuckDB and Parquet for batch analytics, dbt Core with dbt-duckdb for SQL models/tests, PostgreSQL for application state, and FastAPI with React for the analyst workspace. Start with explainable rules, then evaluate PyOD/scikit-learn, NetworkX/Cytoscape.js and Splink when their data prerequisites are available. Optional Superset dashboards can complement the case application.
+
+## HHS data baseline
+
+The separate local HHS workspace contains all four catalog datasets: 325,508,388 rows and approximately 3.503 GB of verified source Parquet. [Pinned source manifest](docs/evidence/hhs-source-manifest.json), [initial review](docs/evidence/hhs-initial-review.md), and [investigation plan](docs/evidence/INVESTIGATION_PLAN.md) preserve the design's starting evidence.
+
+Source files remain outside Git and should be accessed through a configurable data root. The initial ingestion adapter should register the existing verified files rather than download them again.
+
+Current data-quality findings affect the architecture: placeholder drug codes dominate raw drug amounts; both spending files contain extreme payment values requiring reconciliation; many identifiers are missing; and the 2026 Medicare revocation snapshot cannot supply a complete historical Medicaid eligibility determination. The system therefore records eligibility and blocked analyses explicitly alongside reviewable results.
+
+The first delivery slice is a verified source release, qualified count-based features, one explainable rule, frozen evidence, and an analyst-reviewed case. Full application implementation follows review of these design documents.

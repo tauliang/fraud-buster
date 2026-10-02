@@ -1,0 +1,65 @@
+{
+  "catalog_checked": "2026-10-02",
+  "datasets": [
+    {
+      "key": "revoked",
+      "title": "Revoked Medicare Providers and Suppliers",
+      "catalog_url": "https://opendata.hhs.gov/datasets/medicare-revoked-providers-and-suppliers/",
+      "release": "2026-03-02",
+      "name": "medicare-revoked-providers-and-suppliers.parquet",
+      "format": "parquet",
+      "size": 199274,
+      "url": "https://stopendataprod.blob.core.windows.net/datasets/medicare-revoked-providers-and-suppliers/2026-03-02/dataset/medicare-revoked-providers-and-suppliers.parquet",
+      "checksum": "sha256:4e70cc64f1a8a3a091e6d7332566219f031897aa8ab15421d11e2136b80b4f43",
+      "local_path": "raw/medicare-revoked-providers-and-suppliers.parquet",
+      "status": "verified",
+      "observed_sha256": "4e70cc64f1a8a3a091e6d7332566219f031897aa8ab15421d11e2136b80b4f43",
+      "verified_at_utc": "2026-10-02T22:46:55.470320+00:00"
+    },
+    {
+      "key": "enrollment",
+      "title": "Medicaid Provider Enrollment Segments",
+      "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-enrollment-segments/",
+      "release": "2026-07-24",
+      "name": "medicaid-provider-enrollment-segments.parquet",
+      "format": "parquet",
+      "size": 195945074,
+      "url": "https://stopendataprod.blob.core.windows.net/datasets/medicaid-provider-enrollment-segments/2026-07-24/dataset/medicaid-provider-enrollment-segments.parquet",
+      "checksum": "sha256:c763c53946e5f8822e46db47d2cbd0de09c153c6b7045b57504c461afa2ce92a",
+      "local_path": "raw/medicaid-provider-enrollment-segments.parquet",
+      "status": "verified",
+      "observed_sha256": "c763c53946e5f8822e46db47d2cbd0de09c153c6b7045b57504c461afa2ce92a",
+      "verified_at_utc": "2026-10-02T22:46:55.569699+00:00"
+    },
+    {
+      "key": "ndc",
+      "title": "Medicaid Provider Spending by NDC",
+      "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending-ndc/",
+      "release": "2026-07-24",
+      "name": "medicaid-provider-spending-ndc.parquet",
+      "format": "parquet",
+      "size": 234635252,
+      "url": "https://stopendataprod.blob.core.windows.net/datasets/medicaid-provider-spending-ndc/2026-07-24/dataset/medicaid-provider-spending-ndc.parquet",
+      "checksum": "sha256:a8fe08f7bde9cb4090df1c9795428b57680f0ad643b9371dbf1490e871b7c782",
+      "local_path": "raw/medicaid-provider-spending-ndc.parquet",
+      "status": "verified",
+      "observed_sha256": "a8fe08f7bde9cb4090df1c9795428b57680f0ad643b9371dbf1490e871b7c782",
+      "verified_at_utc": "2026-10-02T22:46:55.682680+00:00"
+    },
+    {
+      "key": "hcpcs",
+      "title": "Medicaid Provider Spending by HCPCS",
+      "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending/",
+      "release": "2026-02-09",
+      "name": "medicaid-provider-spending.parquet",
+      "format": "parquet",
+      "size": 3072545478,
+      "url": "https://stopendataprod.blob.core.windows.net/datasets/medicaid-provider-spending/2026-02-09/dataset/medicaid-provider-spending.parquet",
+      "checksum": "sha256:f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+      "local_path": "raw/medicaid-provider-spending.parquet",
+      "status": "verified",
+      "observed_sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+      "verified_at_utc": "2026-10-02T22:46:57.203019+00:00"
+    }
+  ]
+}
