@@ -6,6 +6,8 @@ This repository currently contains the architecture and supporting design docume
 
 ## Design documents
 
+- [Implementation roadmap: 18 iterations](docs/plan/README.md): task interfaces, dependencies, acceptance tests and pilot milestones.
+
 - [Detailed design specifications](docs/design/README.md): schemas, execution contracts, rules, API/case transactions, analyst experience, deployment and verification.
 
 - [Software architecture](docs/architecture/ARCHITECTURE.md): components, storage, pipelines, information model, APIs, deployment and delivery stages.

@@ -1,0 +1,75 @@
+# Fiscal Sentry implementation iterations
+
+Plan baseline: October 2, 2026. **18 iterations**, organized as 36 task-sized deliverables. This is an implementation roadmap, not a time estimate or a claim that the application has been built. Each iteration has exact proposed files/interfaces, failing-first fixture assertions, verification commands and an exit gate.
+
+Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). All tests/commands in these plans describe future implementation checks; the planning work verifies documentation consistency only.
+
+## Iteration ledger
+
+| Iteration | Plan | Depends on | Milestone | Status |
+|---|---|---|---|---|
+| 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | Planned |
+| 02 | [Operational catalog and artifact storage](02_CATALOG_AND_STORAGE.md) | 1 | First complete workflow | Planned |
+| 03 | [Verified source registration and downloads](03_SOURCE_INGESTION.md) | 2 | First complete workflow | Planned |
+| 04 | [Physical row lineage and typed facts](04_SOURCE_NORMALIZATION.md) | 3 | First complete workflow | Planned |
+| 05 | [Quality ledger and capability eligibility](05_QUALITY_AND_ELIGIBILITY.md) | 4 | First complete workflow | Planned |
+| 06 | [Count features and batch asset execution](06_FEATURES_AND_ORCHESTRATION.md) | 5 | First complete workflow | Planned |
+| 07 | [R001 rule registry and exact evaluation](07_GROWTH_RULE.md) | 6 | First complete workflow | Planned |
+| 08 | [Evidence bundles and atomic publication](08_EVIDENCE_AND_PUBLICATION.md) | 7 | First complete workflow | Planned |
+| 09 | [Authorized APIs and durable asynchronous jobs](09_API_AND_DURABLE_JOBS.md) | 8 | First complete workflow | Planned |
+| 10 | [Case review transactions and frozen exports](10_CASE_SERVICE.md) | 9 | First complete workflow | Planned |
+| 11 | [Analyst workspace and first complete workflow](11_ANALYST_APPLICATION.md) | 10 | First complete workflow | Planned |
+| 12 | [Reference observations and R002 status context](12_TEMPORAL_RECONCILIATION.md) | 11 | Context and recovery | Planned |
+| 13 | [Qualified product relationships and bounded graphs](13_RELATIONSHIP_EXPLORATION.md) | 12 | Context and recovery | Planned |
+| 14 | [Dependency invalidation, backfills and recovery](14_BACKFILLS_AND_RECOVERY.md) | 13 | Context and recovery | Planned |
+| 15 | [Deployment, restoration and evaluated pilot](15_PILOT_QUALIFICATION.md) | 14 | Pilot qualification | Planned |
+| 16 | [Conditional monetary cohorts](16_MONETARY_QUALIFICATION.md) | 15 | Conditional extension | Planned |
+| 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Planned |
+| 18 | [Conditional enriched entity linkage](18_ENTITY_LINKAGE.md) | 15 | Conditional extension | Planned |
+
+Status changes during execution must add commit IDs, the actual verification commands/results and links to a qualification report. “Planned” is not acceptance. Use in progress, verified, blocked or deferred as appropriate; do not mark live capability verified because only its blocked-state test passed.
+
+## Milestones and scope
+
+- **Iteration 08:** verified source-to-count-rule-to-evidence pipeline, accessible through a CLI and immutable catalog.
+- **Iteration 11:** first complete analyst workflow: inspect a signal, preserve its evidence, review a case and export a pinned version.
+- **Iteration 15:** operational pilot with full-source qualification, measured capacity, restoration rehearsal and independent investigation review.
+- **Iterations 16–18:** conditional extensions. Monetary semantics, suitable reviewed model data and enriched linkage attributes have independent prerequisites; these iterations need not run to release the count-based pilot.
+
+Iterations are ordered to minimize shared-interface churn. The default is sequential execution. The three optional extensions depend on the accepted pilot, not on each other; model experiments must not silently depend on unqualified monetary features. If execution is delegated later, isolate changes and preserve these dependencies.
+
+## Proposed code ownership
+
+| Area | Proposed root | Owner of behavior |
+|---|---|---|
+| Shared contracts/configuration | `src/fiscal_sentry/contracts/`, `runtime/` | Identity, manifests, exceptions, validated settings |
+| Operational database | `migrations/`, `src/fiscal_sentry/catalog/` | Constraints, repositories, publication |
+| Source and batch assets | `ingestion/`, `curation/`, `quality/`, `features/`, `pipelines/` under `src/fiscal_sentry/` | Integrity, original grains, capability populations, dbt/Dagster |
+| Detection/evidence | `src/fiscal_sentry/detection/`, `evidence/` | Versioned rule evaluation and frozen bundles |
+| Serving/review | `src/fiscal_sentry/api/`, `jobs/`, `queries/`, `cases/` | Authorization, durable requests, review transactions |
+| Analyst frontend | `web/` | Snapshot-aware views, conflicts, accessibility |
+| Deployment/operations | `deploy/`, `src/fiscal_sentry/operations/`, `scripts/` | Hosting, measurements, backups and restoration |
+| Conditional extensions | `src/fiscal_sentry/models/`, `linkage/` | Versioned experiments and reviewed identity candidates |
+
+The repository currently contains documents only. These paths establish future responsibilities and must not be reported as existing software. Reuse a shared module once introduced; do not create a second implementation in a later iteration.
+
+## Design acceptance trace
+
+| Design acceptance IDs | Implementing iterations |
+|---|---|
+| D01 / D02 / D03 | 01, 02, 03, 04, 14 |
+| Q01 / Q02 / Q03 / Q04 | 04, 05, 06; conditional monetary/linkage checks in 16, 18 |
+| T01 / T02 | 12 |
+| R01 / R02 / R03 | 06, 07 |
+| R04 | 13 |
+| E01 / E02 | 02, 08, 10; extension provenance in 16–18 |
+| P01 / P02 / P03 | 06, 08, 09, 14 |
+| A01 / A02 | 09, 10, 11, 15 |
+| C01 / C02 / C03 / C04 | 10, 11 |
+| O01 / O02 | 01, 06, 09, 13, 14, 15 |
+
+See [the acceptance specification](../design/VERIFICATION_AND_DELIVERY.md) for authoritative observable outcomes. Full-source counts and benchmarks are qualification gates in iteration 15; synthetic fixtures in earlier iterations do not replace them.
+
+## Execution boundary
+
+Prepare an implementation worktree/branch using the established repository workflow when execution is requested. Complete each task's test cycle, review its diff and commit focused changes. Never install dependencies or start live ingestion merely to mark these planning documents complete. Scheduling, deployments and external referrals require their own actual execution steps; this roadmap creates none.

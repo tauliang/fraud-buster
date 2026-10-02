@@ -2,6 +2,7 @@
 
 Start with the [software architecture](architecture/ARCHITECTURE.md), then use the [detailed design specifications](design/README.md) for module contracts and acceptance criteria.
 
+- [Implementation plans](plan/README.md): 18 iterations from source foundation to a qualified analyst pilot and conditional extensions.
 - [Data pipelines](architecture/DATA_PIPELINES.md): ingestion, quality gates, lineage, retries, publication and backfills.
 - [Detection and analyst review](architecture/DETECTION_AND_REVIEW.md): rules, model prerequisites, evidence and case workflow.
 - [Open source tools](architecture/OPEN_SOURCE_TOOLS.md): recommended stack and alternatives.
