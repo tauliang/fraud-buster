@@ -36,3 +36,23 @@ Additional decisions, in order:
 ## Deployment limits
 
 No live identity-provider claim mapping, shared HTTP deployment or private Dagster daemon is provisioned by this iteration. Deployment supplies the configured identity authority, cursor secret, persistent Dagster instance/job and submission adapter. Integration qualification uses signed synthetic identities, isolated PostgreSQL, real local Dagster execution and immutable synthetic Parquet/DuckDB artifacts. It does not claim live-source investigation findings or full-source query capacity. Large scans exceeding the pilot budget remain unavailable rather than returning a clean result.
+
+## Independent review and verified fix pass
+
+The one fresh whole-branch review reported four Important findings, no Critical/Minor findings. All four were confirmed by seven failing integration regressions before the fix pass:
+
+- `test_default_connection_cannot_lose_acknowledged_http_submission`: a default non-autocommit prototype previously acknowledged a savepoint without committing. Exclusive request connections now make the acceptance visible to independent workers before 202; rolling back the prototype preserves the acknowledged request. Concurrent HTTP retries record one request/outbox row.
+- `test_dataset_revision_metadata_is_scoped`: program, provider-role and cohort changes previously exposed revision provenance. Listing now filters all dimensions, and explicit unauthorized dataset filters return 403. Missing scope metadata fails closed.
+- `test_cancel_after_failed_dispatch_finishes_durable_request` and `test_lost_ack_cancellation_keeps_reconciling_until_external_ack`: cancellation now finalizes both operational records only after the deterministic external run is known stopped/absent; delayed acknowledgment retains a pending outbox and visible cancelling state. Real Dagster state tests cover absent, not-started, repeated, running/unacknowledged and acknowledged runs, plus mismatched inputs.
+- `test_history_rejects_oversized_input_before_hashing`: synchronous history now rejects inputs above the pilot scan budget before hash IO, uses the bounded executor and returns a capacity failure if the operator's row bound would truncate history.
+
+Post-fix focused suite: **68 passed, 93.56% branch-aware API/job coverage**, with every changed module above 80%. The reviewer did not rerun the full suite; the implementer runs the final whole-suite gate below. No findings were deferred.
+
+The four behaviors the reviewer explicitly set aside were ruled on:
+
+6. Live identity-provider configuration remains a deployment prerequisite; synthetic signature validation qualifies the boundary. If incorrect, complete that integration before shared release.
+7. Production Dagster job/config/submit/cancel adapters and persistent daemon are supplied by deployment; real local execution qualifies request behavior. If incorrect, implement and qualify the deployment adapter before release.
+8. Full-source latency/capacity remains iteration 15 qualification; resource limits are enforced now. If incorrect, adjust versioned bounds after measurement.
+9. Case commands and exports remain Epic 10. If incorrect, implement those before completing case review/export workflows.
+
+Final full command `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`: **541 passed in 89.55s, 91.86% branch-aware overall coverage**. Focused API/job coverage: **93.56%**, every changed module above 80%. `uv pip check`: **110 installed packages compatible**. Both story commits passed GitHub CI before the review-fix commit. The locked Starlette/httpx test client emits one upstream deprecation warning.

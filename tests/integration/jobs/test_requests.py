@@ -361,9 +361,10 @@ def test_cancelled_retry_does_not_launch_again(api_env):
     e=api_env;db=e['db'];who=actor(e,['administrator']);req=accept_request(db,who,'cancelled-retry',analysis(e))
     class Unavailable:
         def ensure_run(self,key,resolved): raise ConnectionError('Unavailable')
+        def cancel_run(self,key,resolved): return True
     assert dispatch_once(db,Unavailable())['status']=='retryable'
     assert cancel_request(db,who,req['request_id'])['cancel_requested'] is True
-    assert dispatch_once(db,None)['status']=='cancelled'
+    assert dispatch_once(db,Unavailable())['status']=='cancelled'
 
 
 def test_query_execution_is_interrupted_at_deadline(tmp_path):
@@ -396,3 +397,77 @@ def test_http_analysis_status_uses_durable_request_identity(api_env):
     assert read.status_code==200 and read.json()['status']=='queued'
     assert read.json()['resolved']['rule_versions'][0]['config']['minimum_lines']==100
     assert c.post(r.headers['Location']+'/cancel').json()['status']=='cancelled'
+
+
+def test_cancel_after_failed_dispatch_finishes_durable_request(api_env):
+    e=api_env;db=e['db'];who=actor(e,['administrator']);req=accept_request(db,who,'cancel-no-run',analysis(e))
+    class NoRun:
+        def ensure_run(self,key,resolved): raise ConnectionError('No run was created')
+        def cancel_run(self,key,resolved): return True
+    launcher=NoRun()
+    assert dispatch_once(db,launcher)['status']=='retryable'
+    cancel_request(db,who,req['request_id'])
+    assert dispatch_once(db,launcher)['status']=='cancelled'
+    assert get_request(db,who,req['request_id'])['status']=='cancelled'
+
+
+def test_lost_ack_cancellation_keeps_reconciling_until_external_ack(api_env):
+    e=api_env;db=e['db'];who=actor(e,['administrator']);req=accept_request(db,who,'cancel-lost-ack',analysis(e))
+    class ExternalRun:
+        acknowledged=False
+        def ensure_run(self,key,resolved): raise ConnectionError('External run exists but ACK was lost')
+        def cancel_run(self,key,resolved): return self.acknowledged
+    launcher=ExternalRun()
+    assert dispatch_once(db,launcher)['status']=='retryable'
+    cancel_request(db,who,req['request_id'])
+    assert dispatch_once(db,launcher)['status']=='cancelling'
+    assert get_request(db,who,req['request_id'])['status']=='dispatched'
+    assert db.execute('SELECT status FROM request_outbox WHERE request_id=%s',(req['request_id'],)).fetchone()[0]=='pending'
+    launcher.acknowledged=True
+    assert dispatch_once(db,launcher)['status']=='cancelled'
+    assert get_request(db,who,req['request_id'])['status']=='cancelled'
+
+
+def test_dagster_cancellation_reconciles_persistent_run_state():
+    from dagster import DagsterRunStatus
+    from fiscal_sentry.contracts.identity import canonical_id
+    from uuid import uuid5,NAMESPACE_URL
+    @op
+    def tiny(): return 1
+    @job(executor_def=in_process_executor)
+    def tiny_job(): tiny()
+    resolved={'version':1}
+    with DagsterInstance.ephemeral() as instance:
+        launcher=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None)
+        assert launcher.cancel_run('a'*64,resolved) is True  # no external run
+        identity=launcher.ensure_run('a'*64,resolved)
+        assert launcher.cancel_run('a'*64,resolved) is True  # not started
+        assert instance.get_run_by_id(identity).status==DagsterRunStatus.CANCELED
+        assert launcher.cancel_run('a'*64,resolved) is True  # repeated acknowledgment
+        with pytest.raises(IntegrityFailure): launcher.cancel_run('a'*64,{'version':2})
+        key='b'*64;running=str(uuid5(NAMESPACE_URL,'fiscal-sentry:'+key))
+        instance.create_run_for_job(tiny_job,run_id=running,status=DagsterRunStatus.STARTED,
+            tags={'dagster/run_key':key,'fiscal_sentry/input_hash':canonical_id('dispatch_inputs',resolved)})
+        pending=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None,cancel=lambda run:None)
+        assert pending.cancel_run(key,resolved) is False
+        acknowledged=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None,
+            cancel=lambda run:instance.report_run_canceled(run))
+        assert acknowledged.cancel_run(key,resolved) is True
+        assert instance.get_run_by_id(running).status==DagsterRunStatus.CANCELED
+
+
+def test_dagster_creation_ack_loss_reuses_created_run(monkeypatch):
+    @op
+    def tiny(): return 1
+    @job(executor_def=in_process_executor)
+    def tiny_job(): tiny()
+    with DagsterInstance.ephemeral() as instance:
+        original=instance.create_run_for_job
+        def lost_ack(*args,**kwargs):
+            original(*args,**kwargs)
+            raise ConnectionError('Synthetic lost creation response')
+        monkeypatch.setattr(instance,'create_run_for_job',lost_ack)
+        launcher=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None)
+        identity=launcher.ensure_run('a'*64,{'version':1})
+        assert instance.get_run_by_id(identity) is not None
+        assert len(instance.get_runs())==1

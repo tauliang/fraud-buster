@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from fiscal_sentry.api.auth import Authenticator
+from fiscal_sentry.api.connections import HttpConnections
 from fiscal_sentry.api.read_routes import register_reads
 from fiscal_sentry.contracts.errors import FiscalSentryError
 
@@ -15,13 +16,20 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     secret=services.get('cursor_secret')
     if not isinstance(secret,bytes) or len(secret)<32: raise ValueError('Cursor signing secret must contain at least 32 bytes')
     catalog=services['catalog']
+    connections=HttpConnections(services)
     app=FastAPI(title='Fiscal Sentry',version='1',docs_url=None,redoc_url=None)
     app.state.auth=auth;app.state.services=services;app.state.settings=settings
 
     @app.middleware('http')
     async def request_identity(request,call_next):
         request.state.request_id=str(uuid4())
-        response=await call_next(request)
+        try:
+            with connections.acquire() as connection:
+                request.state.connection=connection
+                request.state.catalog=catalog.bind(connection,settings)
+                response=await call_next(request)
+        except psycopg.Error:
+            response=error(request,'dependency_unavailable','Catalog is temporarily unavailable',503,True)
         response.headers['X-Request-ID']=request.state.request_id
         return response
 
@@ -48,5 +56,5 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
 
     register_reads(app,catalog,auth,secret)
     from fiscal_sentry.api.write_routes import register_writes
-    register_writes(app,services['connection'],auth)
+    register_writes(app,auth)
     return app

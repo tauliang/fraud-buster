@@ -2,6 +2,8 @@
 from datetime import date
 from decimal import Decimal
 import json
+from copy import copy
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import duckdb
 from psycopg.rows import dict_row
@@ -36,7 +38,12 @@ DATASET_IDS={'hcpcs':'medicaid-provider-spending','ndc':'medicaid-provider-spend
 
 
 class CatalogReads:
-    def __init__(self,connection): self.connection=connection
+    def __init__(self,connection,settings=None):
+        self.connection=connection;self.query_settings=settings or {}
+
+    def bind(self,connection,settings):
+        service=copy(self);service.connection=connection;service.query_settings=settings
+        return service
 
     def one(self,query,args=()):
         with self.connection.cursor(row_factory=dict_row) as cursor:
@@ -58,7 +65,19 @@ class CatalogReads:
         if dataset and dataset not in permitted: raise Forbidden('Identity has no access to this dataset')
         with self.connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute('SELECT revision_id,dataset_id,integrity_state,release_label,provenance FROM dataset_revision WHERE dataset_id=ANY(%s) ORDER BY dataset_id,revision_id',([DATASET_IDS.get(k,k) for k in ([dataset] if dataset else permitted)],))
-            return public([r|{'dataset':next((k for k,v in DATASET_IDS.items() if v==r['dataset_id']),r['dataset_id'])} for r in cursor.fetchall()])
+            rows=cursor.fetchall()
+        authorized=[]
+        for row in rows:
+            key=next((k for k,v in DATASET_IDS.items() if v==row['dataset_id']),row['dataset_id'])
+            scope=row['provenance'].get('scope',{})
+            # Missing metadata does not become a wildcard authorization grant.
+            dimensions={'dataset':key,'program':scope.get('program'),
+                'provider_role':scope.get('role'),'cohort':scope.get('cohort')}
+            try: actor.require_scope(dimensions)
+            except Forbidden: continue
+            authorized.append(row|{'dataset':key})
+        if dataset and rows and not authorized: raise Forbidden('Identity has no access to these revisions')
+        return public(authorized)
 
     def signals(self,snapshot,actor,filters,after,limit):
         self.snapshot(snapshot,actor)
@@ -93,12 +112,19 @@ class CatalogReads:
         outputs=payload['context']['feature_manifest']['outputs']
         output=next(o for o in outputs if o['schema_version']=='hcpcs-monthly-v1')
         artifact={k:output[k] for k in ('contract_version','root','uri','sha256','bytes','state')}
+        from fiscal_sentry.jobs.query_worker import Capacity,limits,_execute
+        if artifact['bytes']>100*1024**2: raise Capacity('History input exceeds the pilot scan budget')
         if not verify_artifact(artifact): raise IntegrityFailure('Pinned monthly artifact is unavailable')
-        with duckdb.connect(':memory:') as query:
-            rows=query.execute('''SELECT month,sum(lines)::BIGINT FROM read_parquet(?)
-                WHERE billing_npi=? AND month>=? AND month<=? GROUP BY month ORDER BY month''',
-                [str(artifact_path(artifact)),npi,start,end]).fetchall()
-        counts={str(month)[:7]:count for month,count in rows}
+        budget=limits(self.query_settings)
+        statement="""SELECT month,sum(lines)::BIGINT AS lines FROM read_parquet(?)
+            WHERE billing_npi=? AND month>=? AND month<=? GROUP BY month ORDER BY month"""
+        try:
+            with TemporaryDirectory(prefix='history-') as folder:
+                path,_,_,truncated=_execute(statement,[str(artifact_path(artifact)),npi,start,end],budget,Path(folder))
+                if truncated: raise Capacity('History response exceeds configured query bounds')
+                with path.open('rb') as source: counts={row['month'][:7]:row['lines'] for row in map(json.loads,source)}
+        except TimeoutError: raise Capacity('History query exceeded its execution deadline') from None
+        except duckdb.Error: raise IntegrityFailure('Pinned history query failed') from None
         month=start; result=[]
         while month<=end:
             key=month.isoformat()[:7]; count=counts.get(key)
