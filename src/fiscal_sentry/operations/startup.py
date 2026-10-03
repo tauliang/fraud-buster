@@ -11,6 +11,8 @@ from fiscal_sentry.api.catalog import CatalogReads
 
 
 def load_settings(env):
+    if env.get("FISCAL_LOCAL_DEMO", "false") != "false":
+        raise ValueError("Shared startup refuses local demo configuration")
     if env.get('FISCAL_HOST_ROOTS_JSON'):
         from fiscal_sentry.operations.host_paths import check_attestation
         check_attestation(json.loads(env['FISCAL_HOST_ROOTS_JSON']))
