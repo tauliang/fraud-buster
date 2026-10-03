@@ -15,3 +15,19 @@ Focused command: `python -m pytest tests/integration/features/test_monthly.py --
 Supporting strict schemas and dbt wheel resources are included with this story. The bounded materialization contract from Epic 05 remains; larger cohorts require measured capacity or out-of-core qualification. The existing clean dedicated checkout is reused.
 
 Full predecessor suite before Story 06.1 commit: **350 passed, 91.02% branch-aware coverage**.
+
+Story 06.1 pushed commit: `f397b4f`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37086108223).
+
+## Story 06.2: Dagster assets with private build ownership
+
+`build_assets` materializes real Dagster foundation/count assets. A root-level nonblocking admission lock enforces the initial one-build pilot. Each run/attempt has a separate private directory, permanent owner/input identity and writer lock. Each private dbt database also has a writer lock. Four initial threads and explicit memory/spill/time ceilings are passed to dbt/DuckDB. A different owner or changed input/configuration cannot reuse an attempt; use a new attempt/run. A missing owner marker fences output publication.
+
+Execution receipts store complete validated asset manifests and deterministic receipt identities. Matching retries verify pinned source and output artifacts before reuse. Failed/blocked builds have no completed assets or invented zero features. Unexpected programmer errors propagate. The CLI `fiscal-sentry build --input-manifest PATH` consumes a JSON envelope containing `inputs` and `context`. Dagster definitions are loadable and their configured resource claims the same private ownership before execution.
+
+P02 execution basis/O02: synthetic January fixture materializes count and lineage artifacts, a retry returns the exact receipt, and a new configuration/run gets a new fingerprint/asset version. Contract failure blocks the count graph, while unresolved money leaves qualified counts available. Lost sources, corrupt receipts, missing output evidence, failed storage and competing/stale owners fail visibly. Source-loss-on-retry, missing-owner-before-publication, initial admission and normalized/raw NPI mismatch regressions each reproduced RED and then passed GREEN. A test was corrected after inspecting Dagster's direct propagation of programmer errors.
+
+Focused suite: **29 passed, 91.03% branch-aware coverage across the feature, pipeline, ownership and CLI modules**. Each new module exceeds 80%. Shared synthetic fixtures moved to the integration conftest; the dbt executor was extracted without changing monthly aggregation semantics.
+
+Private completion does not activate a catalog snapshot or channel. This local POSIX implementation requires a catalog fencing coordinator before distributed workers. Larger cohorts retain Epic 05's explicit materialization bound.
+
+Final Story 06.2 verification: **371 tests passed, 91.30% branch-aware full-package coverage**; each new module exceeds 80%. Serialized policy timestamps round-trip through strict JSON-mode validation (RED→GREEN). The packaged wheel successfully executed real Dagster/dbt models and a verified retry outside the source checkout.

@@ -19,6 +19,9 @@ dependencies = [
   "pydantic>=2.10,<3",
 ]
 
+[project.scripts]
+fiscal-sentry = "fiscal_sentry.cli:main"
+
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "uv==0.12.22"]
 

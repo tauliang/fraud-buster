@@ -35,6 +35,7 @@ class RunContext(BaseModel):
     artifact_root: str
     resource_limits: Limits
     owner_token: str
+    owned_attempt: bool=False
 
     def semantic_inputs(self):
         return self.model_dump(include={'revision_ids','reference_ids','transform_commit','policy_hashes',

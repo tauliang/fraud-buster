@@ -70,7 +70,7 @@ assert load_feature(result, '2018-01')['lines'] == 30
 - Produces: `build_assets(resolved_inputs: dict[str, object], context: dict[str, object]) -> dict[str, object]` — validated asset manifests and execution state.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_separate_build_roots_and_failed_contract` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_separate_build_roots_and_failed_contract` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert root_for(run_a) != root_for(run_b)
@@ -78,13 +78,13 @@ result = build_assets(contract_failed_input, run_context)
 assert result['features_built'] is False
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/pipelines/test_assets.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/pipelines/test_assets.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fiscal-sentry build --input-manifest PATH for the foundation/count chain.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fiscal-sentry build --input-manifest PATH for the foundation/count chain.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/pipelines/test_assets.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P02 execution basis/O02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/pipelines/test_assets.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P02 execution basis/O02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 dagster assets with private build ownership`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 dagster assets with private build ownership`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 

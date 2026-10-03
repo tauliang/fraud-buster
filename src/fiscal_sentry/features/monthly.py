@@ -1,24 +1,23 @@
 """Build count-only monthly features from a reverified complete cohort."""
 from collections import defaultdict
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-import shutil
-import subprocess
 import tempfile
 from urllib.parse import unquote, urlparse
 
-import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
-import yaml
 
 from fiscal_sentry.contracts.errors import CapabilityBlocked, IntegrityFailure
 from fiscal_sentry.contracts.identity import canonical_id, canonical_json
 from fiscal_sentry.contracts.manifests import validate_manifest
 from fiscal_sentry.features.contracts import CountInput, RunContext
+from fiscal_sentry.curation.common import npi
+from fiscal_sentry.quality.contracts import QualityPolicy
 from fiscal_sentry.quality.ledger import build_ledger
-from fiscal_sentry.quality.eligibility import evaluate_capability
+from fiscal_sentry.quality.eligibility import DecisionPolicy, evaluate_capability
 from fiscal_sentry.quality.validation import validate_ledger
 from fiscal_sentry.storage.artifacts import commit_artifact, verify_artifact
 
@@ -39,7 +38,8 @@ def validate_count_inputs(input_manifest,context):
         raise ValueError('Assessment or facts differ from pinned run inputs')
     if ledger['capability']!='count_history' or ledger['scope']['dataset']!='hcpcs' or ledger['scope']['provider_role']!='billing':
         raise ValueError('Monthly counts require HCPCS billing scope')
-    decision=evaluate_capability('count_history',{'ledger':ledger},data['capability']['policy_basis'])
+    policy=DecisionPolicy.model_validate_json(canonical_json(data['capability']['policy_basis'])).model_dump()
+    decision=evaluate_capability('count_history',{'ledger':ledger},policy)
     if decision!=data['capability']:
         raise ValueError('Capability record does not match its recomputed decision')
     if not data['foundation_checks'] or any(v!='passed' for v in data['foundation_checks'].values()):
@@ -50,7 +50,7 @@ def validate_count_inputs(input_manifest,context):
         raise IntegrityFailure('Typed facts are inaccessible or corrupt')
     path=artifact_path(data['facts'])
     metadata=pq.read_metadata(path)
-    max_rows=data['quality_policy'].get('max_rows',100000)
+    max_rows=QualityPolicy.model_validate(data['quality_policy']).max_rows
     if metadata.num_rows!=ledger['input_rows'] or metadata.num_rows>max_rows:
         raise ValueError('Facts do not match the complete bounded cohort')
     rows=pq.read_table(path).to_pylist()
@@ -59,45 +59,20 @@ def validate_count_inputs(input_manifest,context):
     return data,run,rows
 
 
-def _dbt_build(folder,qualified,limits):
-    # A unique temporary database has one writer. Pipeline execution additionally
-    # fences the whole attempt, including this subprocess, in iteration 06.
-    project=Path(__file__).parents[3]
-    if not (project/'dbt_project.yml').exists():
-        project=Path(__file__).parent/'dbt'
-    shutil.copyfile(project/'dbt_project.yml',folder/'dbt_project.yml')
-    shutil.copytree(project/'models',folder/'models')
-    profile={'fiscal_sentry':{'target':'build','outputs':{'build':{'type':'duckdb',
-        'path':str(folder/'counts.duckdb'),'threads':limits.threads,'settings':{
-        'memory_limit':f'{limits.memory_mb}MB','max_temp_directory_size':f'{limits.spill_mb}MB',
-        'temp_directory':str(folder/'spill')}}}}}
-    (folder/'profiles.yml').write_text(yaml.safe_dump(profile))
-    executable=shutil.which('dbt')
-    if executable is None:
-        raise RuntimeError('Locked dbt executable is unavailable')
-    variables={'qualified_path':"'"+str(qualified).replace("'","''")+"'"}
-    execution=subprocess.run([executable,'build','--project-dir',str(folder),'--profiles-dir',str(folder),
-        '--vars',json.dumps(variables),'--no-use-colors'],cwd=folder,capture_output=True,text=True,
-        timeout=limits.timeout_seconds)
-    (folder/'dbt-output.log').write_text(execution.stdout+execution.stderr)
-    if execution.returncode!=0:
-        raise IntegrityFailure('dbt count build or contract checks failed')
-    results=json.loads((folder/'target/run_results.json').read_text())
-    if not results['results'] or any(r['status'] not in ('success','pass') for r in results['results']):
-        raise IntegrityFailure('dbt emitted incomplete or failed checks')
-    with duckdb.connect(str(folder/'counts.duckdb'),read_only=True) as db:
-        return db.execute('select * from hcpcs_monthly order by billing_npi, program, hcpcs, month').to_arrow_table()
-
-
 def _publish(path,root,rows,schema,bounds):
     artifact=commit_artifact(path,root,hashlib.sha256(path.read_bytes()).hexdigest())
     return artifact | {'rows':rows,'schema_version':schema,'partition_bounds':bounds}
 
 
 def build_count_features(input_manifest: dict[str,object],context: dict[str,object]) -> dict[str,object]:
+    started_at=datetime.now(timezone.utc)
     data,run,rows=validate_count_inputs(input_manifest,context)
     selected={v['source_row_id'] for v in data['ledger']['row_sets']['selected']['locators']}
     qualified=[r for r in rows if r['source_row_id'] in selected]
+    for row in qualified:
+        for role in ('billing_npi','servicing_npi'):
+            if row.get(role)!=npi(row.get(role+'_raw',row.get(role)))[0]:
+                raise ValueError('Normalized identity does not match the qualified source identity')
     root=Path(run.artifact_root)
     basis=canonical_id('aggregation',{'expression':'sum(released_lines)','group_by':
         ['billing_npi','program','hcpcs','service_month'],'feature_contract':'hcpcs-monthly-v1'})
@@ -106,7 +81,8 @@ def build_count_features(input_manifest: dict[str,object],context: dict[str,obje
         folder=Path(temporary)
         staged=folder/'qualified.parquet'
         pq.write_table(pa.Table.from_pylist(qualified),staged)
-        table=_dbt_build(folder,staged,run.resource_limits)
+        from fiscal_sentry.pipelines.dbt_runner import run_dbt
+        table=run_dbt(folder,staged,run.resource_limits)
         features=table.to_pylist()
         groups=defaultdict(list)
         for row in qualified:
@@ -132,6 +108,8 @@ def build_count_features(input_manifest: dict[str,object],context: dict[str,obje
             'aggregation_hash':basis,'features':lineage,'source_row_sets':data['ledger']['row_sets'],
             'primary_exclusions':data['ledger']['primary_exclusions']}
         (folder/'lineage.json').write_bytes(canonical_json(payload))
+        from fiscal_sentry.runtime.build_context import assert_attempt_owner
+        assert_attempt_owner(run.model_dump())
         outputs=[_publish(folder/'monthly.parquet',root,len(features),'hcpcs-monthly-v1',bounds),
             _publish(folder/'lineage.json',root,len(qualified),'feature-lineage-v1',bounds)]
     return validate_manifest({'contract_version':1,'asset_name':'hcpcs_monthly','asset_version':version,
@@ -141,4 +119,5 @@ def build_count_features(input_manifest: dict[str,object],context: dict[str,obje
         'scope':data['ledger']['scope'],'aggregation_basis':'sum_qualified_released_lines',
         'policy_hashes':run.policy_hashes,'config_hashes':run.config_hashes,
         'transform_commit':run.transform_commit,'dependency_lock_hash':run.dependency_lock_hash,
-        'runtime_version':run.runtime_version})
+        'runtime_version':run.runtime_version,'resource_limits':run.resource_limits.model_dump(),
+        'started_at':started_at,'completed_at':datetime.now(timezone.utc)})
