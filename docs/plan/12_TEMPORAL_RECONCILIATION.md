@@ -69,24 +69,24 @@ assert match_month(subject, '2020-02', midmonth_action, policy)['temporal_status
 - Produces: `evaluate_status(match: dict[str, object], rule: dict[str, object]) -> dict[str, object]` — contextual evaluation/candidate or blocked policy result.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_absence_and_later_action_do_not_allege_improper_payment` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_absence_and_later_action_do_not_allege_improper_payment` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert evaluate_status(no_public_match, rule)['candidate'] is None
 assert evaluate_status(later_action_only, rule)['candidate'] is None
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_status.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_status.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Register R002 and package action/enrollment source locators and scope with evidence. No policy mapping means blocked capability, not a fabricated mapping. Add provider timeline and status queue views preserving Medicare/Medicaid distinction, boundary ambiguity and reference observation date; do not compute loss.
+- [x] **Step 3: Implement the declared interface and module boundary.** Register R002 and package action/enrollment source locators and scope with evidence. No policy mapping means blocked capability, not a fabricated mapping. Add provider timeline and status queue views preserving Medicare/Medicaid distinction, boundary ambiguity and reference observation date; do not compute loss.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/detection/test_status.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `T02/E01`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/detection/test_status.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `T02/E01`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 12 r002 evaluator and dated exhibits`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 12 r002 evaluator and dated exhibits`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.

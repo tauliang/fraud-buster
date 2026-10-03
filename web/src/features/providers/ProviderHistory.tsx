@@ -1,3 +1,4 @@
+import { StatusContext } from '../references/StatusContext';
 import { api, type Lead } from '../../api/client';
 import { useResource } from '../../api/useResource';
 export function ProviderHistory({lead,snapshotId}:{lead:Lead,snapshotId:string}){
@@ -6,5 +7,5 @@ export function ProviderHistory({lead,snapshotId}:{lead:Lead,snapshotId:string})
  {resource.loading&&<p role="status">Loading provider history…</p>}
  {resource.error&&<div role="alert">{resource.error.message}<button onClick={resource.retry}>Retry history</button></div>}
  {resource.data&&<><table><caption>Released lines by calendar month; gaps remain unavailable</caption><thead><tr><th>Month</th><th>Released lines</th><th>Availability</th><th>Amount class</th></tr></thead><tbody>{resource.data.items.map(item=><tr key={item.month}><th>{item.month}</th><td>{item.released_lines===null?'Unavailable — missing or suppressed':item.released_lines.toLocaleString('en-US')}</td><td>{item.status}</td><td>Unqualified source diagnostic</td></tr>)}</tbody></table><details><summary>Provider scope and coverage</summary><pre>{JSON.stringify({scope:resource.data.scope,coverage:resource.data.coverage},null,2)}</pre></details></>}
- <p>Enrollment and action history: unavailable until reference interpretation is qualified.</p></section>;
+ <StatusContext key={snapshotId+lead.subject.npi} snapshotId={snapshotId} npi={lead.subject.npi}/></section>;
 }

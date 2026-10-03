@@ -57,6 +57,7 @@ def match_month(subject:dict[str,object],month:str,references:list[dict[str,obje
     if not isinstance(references,list) or len(references)>model.max_reference_rows:raise ValueError('Reference population exceeds the complete pilot budget')
     if model.fixture_only and person.cohort!='fictional':raise ValueError('Synthetic policy cannot match a live cohort')
     refs=[validate_reference(value,policy_hash) for value in references]
+    if any(item['scope']['cohort']!=person.cohort for item in refs):raise ValueError('Reference and activity cohorts must agree')
     locators=[item['locator']['source_row_id'] for item in refs]
     if len(locators)!=len(set(locators)):raise ValueError('Reference physical locators must be distinct')
     refs.sort(key=lambda item:item['reference_id'])

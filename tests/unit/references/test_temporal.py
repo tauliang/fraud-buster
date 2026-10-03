@@ -128,3 +128,14 @@ def test_invalid_policy_metadata_locator_and_scope_contracts():
     from fiscal_sentry.references.temporal import validate_match
     result=match_month(subject(),'2020-02',[],policy());assert validate_match(result)==result
     with pytest.raises(ValueError):validate_match(result|{'match_id':'d'*64})
+
+def test_reference_cohort_cannot_be_mixed_with_activity():
+    from copy import deepcopy
+    policy=json.loads(Path('config/status-mappings/synthetic.v1.json').read_text())
+    policy['fixture_only']=False
+    person={'npi':'1234567893','role':'billing','program':'Medicaid','dataset':'hcpcs','cohort':'fictional','revision_ids':['a'*64],'state':None}
+    row={'npi':person['npi'],'state':'NY','status_code':'A','status_description':'Synthetic active','raw_start':'2020-01-01','raw_end':'2020-12-31',
+      'source_revision_id':'b'*64,'row_group':0,'row_in_group':0,'physical_ordinal':0,
+      'source_row_id':canonical_id('source_row',{'revision_id':'b'*64,'row_group':0,'row_in_group':0})}
+    ref=interpret_reference('enrollment',row,{'cohort':'other','observed':'2026-03-02'},policy)
+    with pytest.raises(ValueError):match_month(person,'2020-02',[ref],policy)
