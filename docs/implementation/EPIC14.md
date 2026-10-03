@@ -22,6 +22,12 @@ Acceptance P01/P02/P03/O01 retention: lost acknowledgement reattaches the same e
 
 Tests: corrected the analysis fixture to its required administrator role, then observed seven behavioral RED failures against the empty recovery interface. Missing heartbeat/observation interface observed RED before implementation. Focused final: **12 passed**, branch-aware coverage **90.23%** (recovery 89%, retention 92%). Milestone checks before review: Python **659 passed**, branch-aware coverage **92.14%**; frontend **67 passed**, all per-file 80% gates; TypeScript/Vite build passed (existing large-chunk advisory); Playwright **7 passed** in 13.3 seconds. Locked Python dependencies: 111 compatible packages.
 
+## Final review
+
+The fresh reviewer found one Important ownership race: the old outbox key could dispatch/cancel after recovery created a new generation. Both actual dispatcher interleaving regressions failed before the fix. The dispatcher now holds a pilot advisory session fence across its external RPC. Recovery must acquire the corresponding transaction fence before ownership change, atomically retire pending/leased submission and record the current generation key. Acknowledged cancellation requests address the current generation. The real Dagster fixture confirms no original execution is launched and the current execution is canceled; an expired row lease cannot bypass an in-flight RPC. Affected recovery/predecessor job suite: **53 passed**, branch-aware coverage **90.86%**, every affected module above 80%.
+
+The reviewer reported no Critical or Minor findings. The three declined judgments are recorded as rulings 5–7 below. Final verification after the fix: **661 Python tests passed**, branch-aware coverage **92.13%**, and **7 browser tests passed** in 13.0 seconds. Frontend coverage/build and the locked dependency check passed before the backend-only fix as recorded above. Story #41 commit `6bbc3fa` and story #42 commit `afdb109` were pushed individually. GitHub Actions [run 37135716009](https://github.com/tauliang/fiscal-sentry/actions/runs/37135716009) ran zero steps; its annotation reports failed account payments or a spending limit that must be increased. Local checks passed; hosted CI remains externally blocked.
+
 ## Rulings I made
 
 1. Reuse the clean dedicated checkout, branching from updated main after PR #67 merged. Cost: concurrent branch work needs another checkout.
@@ -29,3 +35,7 @@ Tests: corrected the analysis fixture to its required administrator role, then o
 
 3. Recovery addresses accepted request UUIDs while completion manifests retain publication UUIDs. Cost: operator tooling must distinguish request, execution and publication IDs.
 4. Collection deletes only failed/cancelled staging and retains all completed objects. Cost: completed orphan storage grows until an explicit retirement policy is implemented.
+
+5. Automatic daemon scheduling and production Dagster deployment remain in iteration 15. Cost: an operator must invoke reconciliation/heartbeats until deployment is configured.
+6. Analytical rebuild execution remains in existing builders outside `plan_backfill`. Cost: callers must orchestrate scheduled assets before publication.
+7. Completed orphan retirement remains deferred pending an explicit retention policy. Cost: completed orphan disk usage grows.

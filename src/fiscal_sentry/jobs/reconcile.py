@@ -8,6 +8,7 @@ from fiscal_sentry.contracts.identity import canonical_id
 from fiscal_sentry.contracts.errors import IntegrityFailure,StaleVersion,IdempotencyConflict
 from fiscal_sentry.catalog.publication import PublicationManifest,publish_snapshot
 from fiscal_sentry.jobs.requests import TERMINAL
+from fiscal_sentry.jobs.dispatcher import DISPATCH_FENCE
 
 
 class Observation(Strict):
@@ -37,13 +38,16 @@ def _public(row):
 def claim_recovery_attempt(connection,run_id:str,lease_seconds=60)->dict[str,object]:
     if type(lease_seconds) is not int or not 1<=lease_seconds<=300:raise ValueError('Recovery lease is outside bounds')
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('SELECT pg_try_advisory_xact_lock(%s)',(DISPATCH_FENCE,))
+        if not cursor.fetchone()['pg_try_advisory_xact_lock']:raise IdempotencyConflict('Dispatcher submission is still in flight')
         request=_request(cursor,run_id)
         if request['status'] in TERMINAL:raise IdempotencyConflict('Terminal requests cannot claim another writer')
         cursor.execute('SELECT *,lease_until>now() AS live FROM recovery_attempt WHERE request_id=%s FOR UPDATE',(run_id,));existing=cursor.fetchone()
         if existing and existing['state']=='active':
             if not existing['live']:raise StaleVersion('Expiry does not grant takeover; reconcile executor first')
             existing.pop('live');return _public(existing)
-        cursor.execute('SELECT run_key FROM request_outbox WHERE request_id=%s FOR UPDATE',(run_id,));base=cursor.fetchone()['run_key']
+        cursor.execute('SELECT run_key FROM request_outbox WHERE request_id=%s FOR UPDATE',(run_id,));cursor.fetchone()
+        base=canonical_id('request_run',{'request_id':run_id,'body_hash':request['body_hash']})
         attempt=1 if existing is None else existing['attempt']+1
         key=base if attempt==1 else canonical_id('recovery_attempt_key',{'request_run_key':base,'attempt':attempt})
         inputs=canonical_id('dispatch_inputs',request['resolved']);owner=uuid4();execution=uuid5(NAMESPACE_URL,'fiscal-sentry:'+key)
@@ -52,6 +56,7 @@ def claim_recovery_attempt(connection,run_id:str,lease_seconds=60)->dict[str,obj
           ON CONFLICT(request_id) DO UPDATE SET attempt=EXCLUDED.attempt,owner_token=EXCLUDED.owner_token,
           input_hash=EXCLUDED.input_hash,run_key=EXCLUDED.run_key,execution_id=EXCLUDED.execution_id,lease_until=EXCLUDED.lease_until,state='active',snapshot_id=NULL
           RETURNING *''',(run_id,attempt,owner,inputs,key,execution,lease_seconds));row=cursor.fetchone()
+        cursor.execute("UPDATE request_outbox SET run_key=%s,status='acked',lease_token=NULL,lease_until=NULL,error_code=NULL WHERE request_id=%s",(key,run_id))
         cursor.execute("UPDATE analysis_request SET status='running',stage='reconciling',execution_id=%s,error_code=NULL WHERE request_id=%s",(str(execution),run_id))
     return _public(row)
 

@@ -200,3 +200,55 @@ def test_corrupt_completion_does_not_change_request_or_active_snapshot(api_env):
         with pytest.raises(IntegrityFailure):reconcile_run(db,identity,state|{'status':'success'},{'completion':e['publication']})
         assert db.execute('SELECT status FROM analysis_request WHERE request_id=%s',(identity,)).fetchone()[0]=='running'
     finally:path.write_bytes(original)
+
+
+def test_recovery_generation_fences_old_dispatch_and_cancels_current_executor(api_env):
+    from dagster import DagsterInstance,op,job
+    from fiscal_sentry.jobs.dispatcher import dispatch_once,DagsterLauncher
+    from fiscal_sentry.jobs.requests import cancel_request
+    from fiscal_sentry.jobs.reconcile import observe_executor
+    @op
+    def nothing():return 1
+    @job
+    def recovery_job():nothing()
+    e=api_env;db=e['db'];identity,first,state=setup(e)
+    db.execute("UPDATE recovery_attempt SET lease_until=now()-interval '1 second' WHERE request_id=%s",(identity,))
+    reconcile_run(db,identity,state|{'status':'missing'},{})
+    current=claim_recovery_attempt(db,identity)
+    resolved=db.execute('SELECT resolved FROM analysis_request WHERE request_id=%s',(identity,)).fetchone()[0]
+    who={'sub':'fictional-analyst','roles':['administrator'],'data_scopes':[{k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')}]}
+    with DagsterInstance.ephemeral() as instance:
+        launcher=DagsterLauncher(instance,recovery_job,lambda _: {},lambda _:None)
+        launcher.ensure_run(current['run_key'],resolved)
+        assert dispatch_once(db,launcher)['status']=='idle'
+        assert instance.get_run_by_id(first['execution_id']) is None
+        cancel_request(db,who,identity)
+        assert dispatch_once(db,launcher)['status']=='cancelled'
+        assert observe_executor(instance,current)['status']=='canceled'
+        assert instance.get_run_by_id(first['execution_id']) is None
+
+
+def test_recovery_takeover_is_blocked_while_dispatch_rpc_is_in_flight(api_env):
+    from threading import Thread,Event
+    import psycopg
+    from psycopg import sql
+    from fiscal_sentry.jobs.dispatcher import dispatch_once
+    e=api_env;db=e['db'];identity,_,_=setup(e)
+    db.execute("UPDATE request_outbox SET status='pending' WHERE request_id=%s",(identity,))
+    started=Event();release=Event();result=[]
+    schema=db.execute('SELECT current_schema()').fetchone()[0]
+    class SlowLauncher:
+        def ensure_run(self,key,resolved):
+            started.set();assert release.wait(10)
+            from uuid import uuid5,NAMESPACE_URL
+            return str(uuid5(NAMESPACE_URL,'fiscal-sentry:'+key))
+    def dispatch():
+        with psycopg.connect(db.info.dsn,autocommit=True) as other:
+            other.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
+            result.append(dispatch_once(other,SlowLauncher()))
+    thread=Thread(target=dispatch);thread.start();assert started.wait(10)
+    try:
+        db.execute("UPDATE request_outbox SET lease_until=now()-interval '1 second' WHERE request_id=%s",(identity,))
+        with pytest.raises(IdempotencyConflict):claim_recovery_attempt(db,identity)
+    finally:release.set();thread.join(10)
+    assert result[0]['status']=='dispatched'

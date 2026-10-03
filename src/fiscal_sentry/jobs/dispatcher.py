@@ -47,13 +47,14 @@ class DagsterLauncher:
         return self.instance.get_run_by_id(identity).status in {DagsterRunStatus.SUCCESS,DagsterRunStatus.FAILURE,DagsterRunStatus.CANCELED}
 
 
-def dispatch_once(connection,launcher,lease_seconds=30):
+def _dispatch_once(connection,launcher,lease_seconds=30):
     if type(lease_seconds) is not int or not 1<=lease_seconds<=300: raise ValueError('Invalid dispatch lease')
     token=uuid4()
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('''SELECT o.*,r.resolved,r.status AS request_status,r.cancel_requested
             FROM request_outbox o JOIN analysis_request r USING(request_id)
-            WHERE o.kind='analysis' AND (o.status='pending' OR (o.status='leased' AND o.lease_until<=now()))
+            WHERE o.kind='analysis' AND r.status NOT IN ('complete','partial','failed','blocked','cancelled')
+              AND (o.status='pending' OR (o.status='leased' AND o.lease_until<=now()) OR (o.status='acked' AND r.cancel_requested))
             ORDER BY r.requested_at,o.request_id FOR UPDATE OF o,r SKIP LOCKED LIMIT 1''')
         row=cursor.fetchone()
         if row is None: return {'status':'idle'}
@@ -91,3 +92,14 @@ def dispatch_once(connection,launcher,lease_seconds=30):
         if updated is None: return {'status':'lease_lost','request_id':str(row['request_id'])}
         connection.execute("UPDATE analysis_request SET status='dispatched',stage='dagster',error_code=NULL,execution_id=%s WHERE request_id=%s AND status='dispatched'",(execution,row['request_id']))
     return {'status':'dispatched','request_id':str(row['request_id']),'execution_id':execution}
+
+
+# One analytical dispatcher in the initial pilot. Hold the session lock across
+# the external RPC; an expired row lease cannot fence an RPC still in flight.
+DISPATCH_FENCE=int(canonical_id('operational_lock',{'name':'analysis_dispatch_recovery'})[:15],16)
+
+
+def dispatch_once(connection,launcher,lease_seconds=30):
+    if not connection.execute('SELECT pg_try_advisory_lock(%s)',(DISPATCH_FENCE,)).fetchone()[0]:return {'status':'busy'}
+    try:return _dispatch_once(connection,launcher,lease_seconds)
+    finally:connection.execute('SELECT pg_advisory_unlock(%s)',(DISPATCH_FENCE,))
