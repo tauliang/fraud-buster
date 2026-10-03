@@ -1,6 +1,6 @@
 # Iteration 14: Dependency invalidation, backfills and recovery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Historical corrections can be rebuilt without rewriting cases.
 
@@ -42,7 +42,7 @@
 - Produces: `plan_backfill(old_manifest: dict[str, object], new_manifest: dict[str, object], dependencies: dict[str, object]) -> dict[str, object]` — affected partitions,rolling windows/models and reuse plan.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_historical_month_and_reference_changes_invalidate_dependents` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_historical_month_and_reference_changes_invalidate_dependents` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 plan = plan_backfill(old, corrected_month, dependencies)
@@ -50,13 +50,13 @@ assert expected_rolling_windows <= set(plan['growth_windows'])
 assert trained_model_id in plan['models_to_reevaluate']
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/pipelines/test_invalidation.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/pipelines/test_invalidation.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Fixture changes one historical month used by a model and several nine-month windows; another changes only references. Compare logical summaries after full replacement-file scan, not label-only append. Reuse only matching verified fingerprints. Build private backfill outputs, report candidate differences and retain old evidence.
+- [x] **Step 3: Implement the declared interface and module boundary.** Fixture changes one historical month used by a model and several nine-month windows; another changes only references. Compare logical summaries after full replacement-file scan, not label-only append. Reuse only matching verified fingerprints. Build private backfill outputs, report candidate differences and retain old evidence.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/pipelines/test_invalidation.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D02/R02/P02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/pipelines/test_invalidation.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D02/R02/P02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 14 versioned invalidation planning`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 14 versioned invalidation planning`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Run reconciliation and reference-aware cleanup
 
