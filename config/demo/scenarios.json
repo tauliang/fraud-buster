@@ -1,0 +1,11 @@
+{
+  "version": "local-demo-v1",
+  "cohort": "fictional",
+  "billing_npi": "1234567893",
+  "servicing_npi": "1000000004",
+  "months": "2018-01 through 2018-10",
+  "released_lines": [20, 22, 24, 26, 28, 30, 101, 120, 150, 180],
+  "relationship_observed": "2026-07-24",
+  "reference_observed": "2026-03-02",
+  "description": "Fictional count growth, dated cross-program context, bounded product co-occurrence and a manual identity proposal. No confirmed fraud or qualified payment analysis."
+}

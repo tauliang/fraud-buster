@@ -25,6 +25,7 @@ def register_demo_auth(app,settings,private_key):
         # These scopes are intentionally limited to fictional data in two datasets.
         scopes=[{'dataset':dataset,'program':'Medicaid','provider_role':role,'cohort':'fictional'}
                 for dataset,roles in [('hcpcs',('billing','servicing')),('ndc',('billing','prescribing'))] for role in roles]
+        scopes.append({'dataset':'revoked','program':'Medicare','provider_role':'provider','cohort':'fictional'})
         token=jwt.encode({'iss':settings['oidc_issuer'],'aud':settings['oidc_audience'],
             'sub':'demo-'+body.persona,'iat':now,'exp':expiry,'roles':[body.persona],'data_scopes':scopes},
             private_key,algorithm='RS256',headers={'kid':'local-v1'})

@@ -10,6 +10,7 @@ from fiscal_sentry.operations.startup import load_settings
 from fiscal_sentry.api.app import create_app
 from fiscal_sentry.api.catalog import CatalogReads
 from fiscal_sentry.api.demo_auth import register_demo_auth
+from fiscal_sentry.contracts.errors import IntegrityFailure
 
 
 def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
@@ -49,7 +50,7 @@ def make_local_app(settings,secret,services,private_key=None):
             from fiscal_sentry.operations.demo_seed import verify_local_receipt
             with services['connection_factory']() as connection:verify_local_receipt(connection,settings)
             return {'state':'ready','fictional':True}
-        except (psycopg.Error,OSError,ValueError):
+        except (psycopg.Error,OSError,ValueError,IntegrityFailure):
             return JSONResponse({'state':'unavailable','dependency':'local_bootstrap'},status_code=503)
     register_demo_auth(app,settings,private_key)
     app.mount('/',create_app(settings,api_services))
