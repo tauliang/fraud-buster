@@ -1,0 +1,32 @@
+name: Epic foundation checks
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DO_NOT_TRACK: '1'
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.12.22'
+          enable-cache: true
+      - name: Install the pinned Python runtime
+        run: uv python install 3.12.14
+      - name: Install the locked project and development dependencies
+        run: uv sync --locked --python 3.12.14
+      - name: Check declared dependencies
+        run: uv pip check
+      - name: Test contracts, settings and the real Dagster/dbt/Parquet boundary
+        run: uv run --locked python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q

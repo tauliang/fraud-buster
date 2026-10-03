@@ -10,7 +10,7 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 
 | Iteration | Plan | Depends on | Milestone | Status |
 |---|---|---|---|---|
-| 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | In progress; [verification](../implementation/EPIC01.md) |
+| 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | Implemented on `feat/epic01`; [verification](../implementation/EPIC01.md), PR review pending |
 | 02 | [Operational catalog and artifact storage](02_CATALOG_AND_STORAGE.md) | 1 | First complete workflow | Planned |
 | 03 | [Verified source registration and downloads](03_SOURCE_INGESTION.md) | 2 | First complete workflow | Planned |
 | 04 | [Physical row lineage and typed facts](04_SOURCE_NORMALIZATION.md) | 3 | First complete workflow | Planned |

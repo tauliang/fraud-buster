@@ -69,20 +69,20 @@ assert canonical_id('config', {'a': 1}) != canonical_id('revision', {'a': 1})
 - Produces: `validate_settings(values: dict[str, str]) -> dict[str, object]` — validated resource/auth/root settings.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_shared_mode_rejects_development_identity` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_shared_mode_rejects_development_identity` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 with pytest.raises(ValueError):
     validate_settings({'FISCAL_AUTH_MODE': 'local', 'FISCAL_BIND': '0.0.0.0'})
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/runtime/test_config.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/runtime/test_config.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create pyproject.toml, dependency lock, package initialization, tests/conftest.py and .github/workflows/ci.yml in this task. Resolve a compatible Python runtime, Dagster, dbt Core Python v1, dbt-duckdb, DuckDB, PyArrow, FastAPI and PostgreSQL client set; prove one tiny Parquet/dbt integration before locking. Choose and document the exact runtime version, do not use an unpinned latest image. Test missing roots, negative limits, unsafe binding and unknown settings.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create pyproject.toml, dependency lock, package initialization, tests/conftest.py and .github/workflows/ci.yml in this task. Resolve a compatible Python runtime, Dagster, dbt Core Python v1, dbt-duckdb, DuckDB, PyArrow, FastAPI and PostgreSQL client set; prove one tiny Parquet/dbt integration before locking. Choose and document the exact runtime version, do not use an unpinned latest image. Test missing roots, negative limits, unsafe binding and unknown settings.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/runtime/test_config.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `O02 configuration basis`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/runtime/test_config.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `O02 configuration basis`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 01 runtime configuration and integration lock`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 01 runtime configuration and integration lock`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
