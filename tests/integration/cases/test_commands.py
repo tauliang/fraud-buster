@@ -185,3 +185,29 @@ def test_retry_checks_actor_and_current_scope(api_env):
     b={'command_id':'retry','type':'add_note','expected_version':1,'reason':'Note','parameters':{'note':'Pinned'},'evidence_refs':[]}
     apply_command(e['db'],c['case_id'],actor(e),b)
     with pytest.raises(Forbidden): apply_command(e['db'],c['case_id'],actor(e,'another'),b)
+
+
+@pytest.mark.parametrize('stage',['request','approve'])
+def test_readiness_rejects_unavailable_evidence(api_env,stage):
+    from fiscal_sentry.features.monthly import artifact_path
+    from fiscal_sentry.contracts.errors import IntegrityFailure
+    e=api_env;c=reviewing(e)
+    if stage=='approve': c=command(e,c,'request_external_readiness',conclusion='Review frozen evidence')
+    path=artifact_path(c['signals'][0]['bundle']['files'][0]['artifact']);original=path.read_bytes()
+    try:
+        path.unlink();path.write_bytes(b'Corrupt before readiness decision')
+        with pytest.raises(IntegrityFailure):
+            if stage=='request': command(e,c,'request_external_readiness',conclusion='Review frozen evidence')
+            else: command(e,c,'approve_readiness',actor(e,'fictional-reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
+        assert get_case(e['db'],c['case_id'],actor(e))['version']==c['version']
+        assert e['db'].execute('SELECT count(*) FROM review_approval').fetchone()==(0,)
+    finally: path.write_bytes(original);path.chmod(0o444)
+
+
+@pytest.mark.parametrize('representation',['hex','uppercase'])
+def test_duplicate_case_uuid_alias_is_rejected(api_env,representation):
+    from uuid import UUID
+    e=api_env;c=new_case(e)
+    alias=UUID(c['case_id']).hex if representation=='hex' else c['case_id'].upper()
+    with pytest.raises(ValueError): command(e,c,'close',disposition='duplicate',duplicate_case_id=alias)
+    assert get_case(e['db'],c['case_id'],actor(e))['state']=='open'

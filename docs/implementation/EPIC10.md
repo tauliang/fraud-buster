@@ -51,3 +51,25 @@ Focused Story 10.2 verification after download tamper regression: **42 case/expo
 GitHub Actions run 37127392810 for Story 10.1 was refused before runner allocation: the account reports failed recent payments or a spending limit requiring attention. It ran no test steps. Local verification continues; this account-level prerequisite must be repaired to run hosted CI.
 
 Story 10.2 final full verification: `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` passed **583 tests in 105.10s, 91.89% branch-aware overall coverage**. Focused case/routes suite passed 42 tests at 92.20%; every new module exceeds 80%. `uv pip check`: 110 compatible packages. Story 10.1 commit: `c56539904f65291507373c2620a4f31ca0615fb3`.
+
+## Independent review and fix pass
+
+The whole-branch reviewer found three Important issues and no Critical/Minor findings. Seven regressions failed before the single fix pass, then all 49 case/export tests passed at 92.66% branch-aware coverage, every new module above 80%:
+
+- Corrupt evidence before either readiness request or reviewer approval now raises IntegrityFailure, preserving version and recording no approval.
+- Hyphenless/uppercase UUID aliases for the current case cannot close it as its own duplicate.
+- Export event deltas contain each decision once, alongside one historical case projection. Acceptance checks database UTF-8 sizes before fetching state/history; oversized requests create no job. Workers check basis size before fetching and use streaming JSON with a byte limit, returning a recorded capacity failure with no artifact.
+
+Operator ceilings stay at 100 MiB and may be lowered, never raised by client JSON. The reviewer is not rerun; the regression suite verifies the fix pass.
+
+The reviewer's five declined-to-judge behaviors were ruled on in order:
+
+8. Shared throughput, daemon supervision and distributed scheduling remain deployment qualification. Cost if wrong: qualify those integrations before shared release.
+9. Offline binary embedding stays outside the JSON audit package. Cost if wrong: add a versioned offline exhibit format.
+10. Live-source analytical qualification and referral delivery stay outside Epic 10; readiness sends nothing. Cost if wrong: qualify live findings and human referral processes before use.
+11. A retention sweeper remains future work; deployment retains referenced storage and catalog chains. Cost if wrong: qualify hold/reference inventory before any deletion.
+12. Export POST retries replay the original queued acceptance identity; GET reports current durable state. Cost if wrong: clients must refresh status to distinguish replay from a fresh job.
+
+Story 10.2 commit: `46176426d74a527065588fb63278b7ce67d853cc`. Its hosted CI run 37127817276 was also refused before runner allocation for the same account billing/spending issue.
+
+Final post-review verification: **590 tests passed in 103.93s, 91.94% branch-aware overall coverage**. Focused cases/routes: **49 passed, 92.66%**, every new module above 80%. All three review findings are fixed; none are deferred. The full suite includes affected authentication, request/job, publication, immutable-artifact and analytical regressions. The locked test-client deprecation warning remains.

@@ -4,10 +4,11 @@ from uuid import UUID
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fiscal_sentry.api.auth import principal
-from fiscal_sentry.contracts.errors import Forbidden, StaleVersion, IdempotencyConflict
+from fiscal_sentry.contracts.errors import Forbidden, StaleVersion, IdempotencyConflict, IntegrityFailure
 from fiscal_sentry.contracts.identity import canonical_id
 from fiscal_sentry.cases.service import get_case, review_role, pin_signal, insert_signal, event
 from fiscal_sentry.cases.transitions import normalize, target
+from fiscal_sentry.evidence.verify import verify_bundle
 
 
 def basis(case, conclusion, evidence_refs):
@@ -31,6 +32,8 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         state=target(case['state'],kind)
         allowed={s['bundle_id'] for s in case['signals']}
         if not set(body['evidence_refs'])<=allowed: raise ValueError('Evidence is not attached to this case')
+        if kind in {'request_external_readiness','approve_readiness'} and any(not verify_bundle(item['bundle']) for item in case['signals']):
+            raise IntegrityFailure('Readiness evidence is unavailable')
         if kind=='add_note':
             correction=params['corrects_sequence']
             if correction is not None and correction>case['last_event_sequence']: raise ValueError('Correction event is unavailable')
@@ -43,7 +46,7 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         elif kind=='close':
             if case['state']=='in_review' and not body['evidence_refs']: raise ValueError('Closing review requires supporting evidence')
             if params['disposition']=='duplicate':
-                if not params['duplicate_case_id'] or params['duplicate_case_id']==case_id: raise ValueError('Duplicate case reference is required')
+                if not params['duplicate_case_id'] or UUID(params['duplicate_case_id'])==UUID(case['case_id']): raise ValueError('Duplicate case reference is required')
                 get_case(connection,params['duplicate_case_id'],actor)
             elif params['duplicate_case_id'] is not None: raise ValueError('Duplicate reference requires duplicate disposition')
             case['disposition']=params['disposition']

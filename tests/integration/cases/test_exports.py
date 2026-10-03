@@ -180,3 +180,29 @@ def test_download_rejects_evidence_tampered_after_build(api_env):
         with pytest.raises(IntegrityFailure): download_export(e['db'],j['job_id'],actor(e))
         assert e['db'].execute('SELECT count(*) FROM export_download').fetchone()==(0,)
     finally: path.write_bytes(original);path.chmod(0o444)
+
+
+def test_export_events_do_not_repeat_cumulative_case_state(api_env):
+    e=api_env;c=new_case(e)
+    for i in range(5): c=command(e,c,'add_note',note=f'Fictional note {i}')
+    j=request_export(e['db'],c['case_id'],actor(e),c['version']);build(e,j)
+    data=package(e,j)
+    assert len(data['events'])==6 and len(data['case']['notes'])==5
+    assert all('result' not in item for item in data['events'])
+    assert data['events'][-1]['parameters']['note']=='Fictional note 4'
+
+
+def test_export_acceptance_rejects_oversized_basis_without_job(api_env):
+    from fiscal_sentry.contracts.errors import FiscalSentryError
+    e=api_env;c=new_case(e)
+    for _ in range(3): c=command(e,c,'add_note',note='Fictional'*1000)
+    with pytest.raises(FiscalSentryError) as exc:
+        request_export(e['db'],c['case_id'],actor(e),c['version'],budget_bytes=1024)
+    assert exc.value.code=='capacity_exceeded'
+    assert e['db'].execute('SELECT count(*) FROM export_job').fetchone()==(0,)
+
+
+def test_export_worker_records_bounded_serialization_failure(api_env):
+    e=api_env;c=new_case(e);j=request_export(e['db'],c['case_id'],actor(e),1)
+    result=run_export(e['db'],j['job_id'],Path(e['settings']['artifact_root']),budget_bytes=1024)
+    assert result['state']=='failed' and result['error_code']=='capacity_exceeded' and result['artifact'] is None

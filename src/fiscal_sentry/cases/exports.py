@@ -10,6 +10,7 @@ from fiscal_sentry.contracts.identity import canonical_id
 from fiscal_sentry.features.monthly import artifact_path
 from fiscal_sentry.storage.artifacts import verify_artifact
 from fiscal_sentry.evidence.verify import verify_bundle
+from fiscal_sentry.cases.limits import Capacity, MAX_EXPORT_BYTES, export_budget
 
 
 def response(row):
@@ -18,26 +19,44 @@ def response(row):
         'state':row['state'],'artifact':public(row['artifact']),'error_code':row['error_code']}
 
 
-def request_export(connection, case_id:str, actor:dict[str,object], expected_version:int)->dict[str,object]:
+# Event deltas contain decisions once; cumulative projections stay in the audit DB.
+_EVENT_DELTA="""jsonb_build_object('event_id',event_id,'sequence',sequence,'command_id',command_id,
+    'actor',actor,'type',type,'before_version',before_version,'after_version',after_version,
+    'reason',reason,'evidence_refs',evidence_refs,'parameters',parameters,
+    'body_hash',body_hash,'occurred_at',occurred_at)"""
+
+
+def request_export(connection, case_id:str, actor:dict[str,object], expected_version:int, *, budget_bytes=MAX_EXPORT_BYTES)->dict[str,object]:
     if type(expected_version) is not int or expected_version<1: raise ValueError('Invalid case version')
-    person=principal(actor);review_role(person)
+    budget=export_budget(budget_bytes);UUID(case_id)
+    person=principal(actor);review_role(person);person.require_action('read')
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
-        case=get_case(connection,case_id,actor,lock=True)
-        if case['version']!=expected_version: raise StaleVersion('Case version has changed')
-        cursor.execute('SELECT * FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
+        catalog=CatalogReads(connection)
+        metadata=catalog.one('SELECT version,octet_length(payload::text) AS bytes FROM review_case WHERE case_id=%s FOR UPDATE',(case_id,))
+        # Scope checks read only tiny scope projections, before loading the case.
+        cursor.execute("SELECT pinned->'scope' AS scope FROM case_signal WHERE case_id=%s",(case_id,))
+        scopes=cursor.fetchall()
+        if not scopes: raise IntegrityFailure('Case has no pinned evidence')
+        for item in scopes: person.require_scope(item['scope'])
+        if metadata['version']!=expected_version: raise StaleVersion('Case version has changed')
+        cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
         existing=cursor.fetchone()
         if existing:
             return response(existing)|{'state':'queued','artifact':None,'error_code':None}
-        # Read all events through the pinned sequence, not a paginated current read.
-        cursor.execute('''SELECT event_id,sequence,actor,type,before_version,after_version,reason,evidence_refs,parameters,result,occurred_at
-            FROM review_event WHERE case_id=%s AND sequence<=%s ORDER BY sequence''',(case_id,expected_version))
-        events=[{k:str(v) if k=='event_id' else v.isoformat() if k=='occurred_at' else v for k,v in row.items()} for row in cursor.fetchall()]
-        if len(events)!=expected_version or events[-1]['result']!=case:
-            raise IntegrityFailure('Historical case events do not match current state')
+        cursor.execute(f'SELECT COALESCE(sum(octet_length(({_EVENT_DELTA})::text)),0) AS bytes, count(*) AS count FROM review_event WHERE case_id=%s AND sequence<=%s',(case_id,expected_version))
+        size=cursor.fetchone()
+        if metadata['bytes']+size['bytes']+4096>budget:
+            raise Capacity('Case history exceeds the export input budget')
+        if size['count']!=expected_version: raise IntegrityFailure('Historical case event sequence is incomplete')
+        matches=catalog.one('SELECT e.result=c.payload AS matches FROM review_event e JOIN review_case c USING(case_id) WHERE e.case_id=%s AND e.sequence=%s',(case_id,expected_version))
+        if not matches['matches']: raise IntegrityFailure('Historical case events do not match current state')
+        case=get_case(connection,case_id,actor)
+        cursor.execute(f'SELECT {_EVENT_DELTA} AS delta FROM review_event WHERE case_id=%s AND sequence<=%s ORDER BY sequence',(case_id,expected_version))
+        events=[row['delta'] for row in cursor.fetchall()]
         basis={'contract_version':1,'case_version':expected_version,'last_event_sequence':expected_version,'case':case,'events':events}
         identity=str(uuid4())
-        cursor.execute('''INSERT INTO export_job(job_id,case_id,principal_id,pinned_version,last_event_sequence,basis_hash,basis,state)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,'queued') RETURNING *''',
+        cursor.execute("""INSERT INTO export_job(job_id,case_id,principal_id,pinned_version,last_event_sequence,basis_hash,basis,state)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,'queued') RETURNING *""",
             (identity,case_id,person.sub,expected_version,expected_version,canonical_id('case_export',basis),Jsonb(basis)))
         return response(cursor.fetchone())
 
