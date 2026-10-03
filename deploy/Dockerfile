@@ -1,0 +1,15 @@
+FROM python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e
+ENV UV_COMPILE_BYTECODE=1 DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false PATH=/app/.venv/bin:$PATH
+WORKDIR /app
+RUN pip install --no-cache-dir uv==0.12.22
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY src ./src
+COPY config ./config
+COPY models ./models
+COPY dbt_project.yml ./
+RUN uv sync --locked --no-dev && useradd --uid 10001 --create-home fiscal
+COPY deploy/entrypoint.py /app/entrypoint.py
+USER 10001:10001
+ENTRYPOINT ["python", "/app/entrypoint.py"]
+CMD ["uvicorn", "fiscal_sentry.operations.startup:application", "--factory", "--host", "0.0.0.0", "--port", "8000"]

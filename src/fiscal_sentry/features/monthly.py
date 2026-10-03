@@ -23,7 +23,8 @@ from fiscal_sentry.storage.artifacts import commit_artifact, verify_artifact
 
 
 def artifact_path(manifest):
-    return Path(unquote(urlparse(manifest['uri']).path))
+    from fiscal_sentry.storage.mounts import artifact_path as resolved_path
+    return resolved_path(manifest)
 
 
 def validate_count_inputs(input_manifest,context):
