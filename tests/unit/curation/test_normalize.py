@@ -67,6 +67,15 @@ def test_amount_rounding_and_unknowns(amount, expected, status):
         assert 'source_amount:negative_adjustment' in cell['flags']
 
 
+@pytest.mark.parametrize('dataset', ['hcpcs', 'ndc'])
+def test_negative_subcent_adjustments_keep_their_flag(dataset):
+    cell = normalize_cell(dataset, spending(source_amount=-0.004), POLICY)
+    assert cell['amount_decimal'] == Decimal('-0.00')
+    assert cell['source_amount_raw'] == -0.004
+    assert cell['amount_rounding_difference'] == '-0.004'
+    assert 'source_amount:negative_adjustment' in cell['flags']
+
+
 def test_month_and_counts_preserve_invalid_originals():
     cell = normalize_cell('hcpcs', spending(service_month='2024-2', released_lines=-5, beneficiaries=None), POLICY)
     assert cell['service_month_raw'] == '2024-2'

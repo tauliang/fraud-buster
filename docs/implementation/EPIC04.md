@@ -29,3 +29,13 @@ Normalization policy requires an explicit version and rejects unknown settings. 
 Q03 fixture basis: fictional inputs include blank/all-zero/malformed/bad-checksum identifiers, ambiguous `1234-567-89`, malformed `2024-13`, nonfinite amounts, and positive/negative 1.005 ties. Expected decimal results are 1.01 and -1.01. Four two-row Parquet fixtures retain distinct physical identities and all original types. A reviewed additive string column remains preserved. The additive-column regression failed before aligning the writer with the existing adapter's string-valued additive types, then passed.
 
 Focused verification: `.venv/bin/python -m pytest tests/unit/curation/test_normalize.py --cov=fiscal_sentry.curation --cov-branch --cov-fail-under=80 -q`: **48 passed, 92.03% branch-aware curation coverage**. Initial RED was the missing normalization module. The complete suite passed **288 tests, 91.48% branch-aware coverage** before this story was committed. Final review follows.
+
+Story 04.2 pushed commit: `27400d8`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37083927198).
+
+## Final review and acceptance
+
+The independent whole-branch review found one important defect: negative subcent observations rounded to zero cents lost their adjustment flag. HCPCS and NDC tests with `-0.004` failed before the fix and passed after checking the original finite amount's sign. The decimal stays `-0.00`, its raw value and `-0.004` rounding difference remain available, and the negative-adjustment flag survives.
+
+Final verification: `PATH="$PWD/.venv/bin:$PATH" DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false .venv/bin/python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`: **290 passed, 91.49% branch-aware coverage**. Every new curation module exceeds 80%. An offline-built wheel imports the reader, normalization and writer interfaces from an isolated temporary directory and passes the subcent-flag smoke assertion. No minor findings are deferred. Full-source performance and live interpretation qualification remain later iteration gates.
+
+The review also considered two boundary decisions. Input hash verification and mutation prevention remain the caller's verified read-only revision contract; moving them into curation would require hash revalidation and mutation checks. Monetary qualification, product/registry resolution and live enrollment methodology remain diagnostic, unresolved or unsupported under the approved design; enabling those capabilities requires reviewed policies and new versioned artifacts.

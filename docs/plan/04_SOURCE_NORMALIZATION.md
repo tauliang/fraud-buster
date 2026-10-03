@@ -1,6 +1,6 @@
 # Iteration 04: Physical row lineage and typed facts Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Deterministic original-grain facts retaining all source values.
 
@@ -89,7 +89,7 @@ assert cell['amount_decimal'] is None
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.

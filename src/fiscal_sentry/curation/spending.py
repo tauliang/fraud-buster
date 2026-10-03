@@ -1,4 +1,5 @@
 """Shared spending diagnostics, kept at the released source grain."""
+from decimal import Decimal
 from fiscal_sentry.curation.common import amount, count, month, normalize_npi
 
 
@@ -17,6 +18,6 @@ def normalize_spending(row, policy, role):
         'metric_class': 'source_diagnostic', 'currency_assumption': policy.currency_assumption})
     if status != 'valid':
         result['flags'].append('source_amount:'+status)
-    elif value < 0:
+    elif Decimal(str(row['source_amount'])) < 0:
         result['flags'].append('source_amount:negative_adjustment')
     return result
