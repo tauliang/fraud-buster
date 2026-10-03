@@ -94,3 +94,18 @@ test('qualified NDC graph caps nodes, preserves full denominator, and expands ex
  await expect(graph.getByText('2 visible nodes · 1 visible edges · 0 hidden nodes · 0 hidden edges')).toBeVisible();
  await expect(page.getByLabel('Relationship role')).toHaveValue('billing');
 });
+
+test('human link review pins evidence without guessing the missing source NPI',async({page,request})=>{
+ const fixture=await bootstrap(request);await login(page,fixture.reviewer);
+ await page.getByRole('button',{name:'Link review',exact:true}).click();
+ await page.getByLabel('Proposal ID').fill(fixture.link_proposal_id);await page.getByRole('button',{name:'Open proposal',exact:true}).click();
+ await expect(page.getByText('Missing source NPI',{exact:true})).toBeVisible();
+ await expect(page.getByText('Fictional review fixture',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Accept link',exact:true})).toBeDisabled();
+ await page.getByLabel('Review reason').fill('Fictional evidence reviewed; source identifier remains missing.');
+ await page.getByRole('button',{name:'Accept link',exact:true}).click();
+ await expect(page.getByText(/Recorded accept at identity view version 1/)).toBeVisible();
+ await expect(page.getByText('Missing source NPI',{exact:true})).toBeVisible();
+ const response=await request.get('http://127.0.0.1:8081/v1/link-proposals/'+fixture.link_proposal_id,{headers:{Authorization:'Bearer '+fixture.reviewer}});
+ expect(response.ok()).toBeTruthy();expect((await response.json()).current_view_version).toBe(1);
+});

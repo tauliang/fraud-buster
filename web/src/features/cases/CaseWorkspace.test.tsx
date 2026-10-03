@@ -1,4 +1,4 @@
-import {render,screen} from '@testing-library/react';
+import {render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {it,expect,vi} from 'vitest';
 import {CaseWorkspace} from './CaseWorkspace';
@@ -22,7 +22,7 @@ function fixture(changes:Record<string,unknown>={}){
   return Response.json({code:'not_found'},{status:404});
  }));return s;
 }
-async function ready(){expect(await screen.findByRole('heading',{name:/Case workspace/})).toHaveFocus();await screen.findByText('State: open');}
+async function ready(){await screen.findByRole('heading',{name:/Case workspace/});await waitFor(()=>expect(screen.getByRole('heading',{name:/Case workspace/})).toHaveFocus());await screen.findByText('State: open');}
 async function action(name:string){await userEvent.clear(screen.getByLabelText('Decision rationale'));await userEvent.type(screen.getByLabelText('Decision rationale'),'Recorded rationale');await userEvent.click(screen.getByRole('button',{name}));}
 it('test_review_conflict_and_old_evidence preserves drafts and requires explicit reapplication',async()=>{
  const s=fixture({stale:true});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();await userEvent.type(screen.getByLabelText('Review note'),'unsaved explanation');await action('Save review note');

@@ -53,3 +53,11 @@ it('opens relationship exploration when there is no authorized HCPCS snapshot',a
  await userEvent.click(await screen.findByRole('button',{name:'Providers'}));
  expect(await screen.findByRole('heading',{name:'Product relationship exploration'})).toBeVisible();
 });
+
+it('opens bounded link review with blocked live generation',async()=>{
+ mockApi({noSnapshots:true});render(<App/>);
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
+ await userEvent.click(await screen.findByRole('button',{name:'Link review'}));
+ expect(await screen.findByRole('heading',{name:'Link review'})).toBeVisible();
+ expect(screen.getByText(/Live candidate generation is blocked/)).toBeVisible();
+});

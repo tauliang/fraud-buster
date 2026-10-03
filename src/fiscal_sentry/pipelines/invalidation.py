@@ -125,3 +125,45 @@ def plan_backfill(old_manifest:dict[str,object],new_manifest:dict[str,object],de
       'logical_summaries':{'old':before,'new':after},'scanned_rows':{'old':old_rows,'new':new_rows},
       'candidate_difference':{'added':sorted(new_candidates-old_candidates),'removed':sorted(old_candidates-new_candidates),'unchanged':sorted(old_candidates&new_candidates)}}
     return payload|{'plan_id':canonical_id('backfill_plan',payload)}
+
+
+class LinkGraph(Graph):
+    base_fingerprints: dict[Text,Hash]
+
+    @model_validator(mode='after')
+    def complete_semantic_inputs(self):
+        if set(self.base_fingerprints)!={a.asset_id for a in self.assets}:
+            raise ValueError('Each asset requires its qualified source/configuration input fingerprint')
+        return self
+
+
+def plan_link_invalidation(old_view_hash: str,new_view_hash: str,dependencies: dict[str,object])->dict[str,object]:
+    """Versioned reference invalidation using the iteration-14 bounded asset DAG."""
+    from pydantic import TypeAdapter
+    TypeAdapter(Hash).validate_python(old_view_hash);TypeAdapter(Hash).validate_python(new_view_hash)
+    graph=LinkGraph.model_validate(dependencies)
+    assets={a.asset_id:a for a in graph.assets}
+    if len(assets)!=len(graph.assets) or set(graph.cached_outputs)-set(assets):
+        raise ValueError('Duplicate or unknown dependency asset')
+    pending=set(assets);order=[]
+    while pending:
+        ready=sorted(k for k in pending if set(assets[k].depends_on)<=set(order))
+        if not ready:raise ValueError('Dependency graph is cyclic or incomplete')
+        order.extend(ready);pending.difference_update(ready)
+    invalidated=set();fingerprints={};reusable=[]
+    for key in order:
+        asset=assets[key]
+        if (old_view_hash!=new_view_hash and asset.uses_references) or set(asset.depends_on)&invalidated:
+            invalidated.add(key)
+        inputs={'base_fingerprint':graph.base_fingerprints[key],'asset':asset.model_dump(),'identity_view_hash':new_view_hash if asset.uses_references else None,
+                'parents':{p:fingerprints[p] for p in asset.depends_on}}
+        fingerprints[key]=canonical_id('linkage_asset_inputs',inputs)
+        cached=graph.cached_outputs.get(key)
+        if cached and key not in invalidated and cached.fingerprint==fingerprints[key] and verify_artifact(cached.artifact.model_dump()):
+            reusable.append(key)
+    payload={'contract_version':1,'publication':'private','old_view_hash':old_view_hash,'new_view_hash':new_view_hash,
+             'invalidated_assets':sorted(invalidated),'retained_assets':sorted(set(assets)-invalidated),
+             'asset_fingerprints':fingerprints,'reuse_assets':sorted(reusable),
+             'rebuild_assets':sorted(set(assets)-set(reusable)),'source_facts_modified':False,
+             'existing_cases_modified':False}
+    return payload|{'plan_id':canonical_id('linkage_invalidation_plan',payload)}
