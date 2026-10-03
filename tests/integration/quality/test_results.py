@@ -68,6 +68,27 @@ def test_changed_decision_version_retains_old_result(db,assessment):
     assert first['quality_ids']==second['quality_ids']
 
 
+@pytest.mark.parametrize('money_first',[False,True])
+def test_count_and_monetary_assessments_coexist_and_retry(db,assessment,money_first):
+    root,snapshot,count_ledger,count_decision=assessment
+    scope=count_ledger['scope']
+    row=count_ledger['row_sets']['selected']['locators'][0] | {
+        'dataset':'hcpcs','program':'Medicaid','policy_hash':'b'*64,'billing_npi_raw':'1234567893',
+        'servicing_npi_raw':'1234567893','hcpcs':'A0001','service_month':date(2024,1,1),
+        'released_lines':21,'beneficiaries':11,'amount_status':'nonfinite','flags':['source_amount:nonfinite']}
+    policy={'version':'quality-v1','scope':scope,'minimum_lines':11,'minimum_beneficiaries':11,'suppression_basis':'fixture'}
+    money_ledger=build_ledger([row],'monetary_comparison',policy)
+    money_decision=evaluate_capability('monetary_comparison',{'ledger':money_ledger},{'version':'decision-v1','expected_scope':scope})
+    assert count_decision['status']=='available' and money_decision['status']=='blocked'
+    pairs=[(count_ledger,count_decision),(money_ledger,money_decision)]
+    if money_first:
+        pairs.reverse()
+    first=[record_quality_results(db,snapshot,ledger,decision,root) for ledger,decision in pairs]
+    assert db.execute('SELECT count(*) FROM quality_result').fetchone()[0]==2
+    assert db.execute('SELECT count(*) FROM capability_result').fetchone()[0]==2
+    assert first==[record_quality_results(db,snapshot,ledger,decision,root) for ledger,decision in pairs]
+
+
 def test_conflicting_quality_key_is_rejected(db,assessment):
     root,snapshot,ledger,decision=assessment
     record_quality_results(db,snapshot,ledger,decision,root)

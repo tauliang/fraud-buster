@@ -12,7 +12,7 @@ def validate_ledger(value):
     if identity!=canonical_id('quality_ledger',detached):
         raise ValueError('Ledger identity does not match its population')
     scope=Scope.model_validate(value['scope']).model_dump()
-    if value['scope_hash']!=canonical_id('quality_scope',scope) or value['root_scope_hash']!=value['scope_hash']:
+    if value['scope_hash']!=canonical_id('quality_assessment_scope',{'scope':scope,'capability':value['capability']}) or value['root_scope_hash']!=canonical_id('quality_scope',scope):
         raise ValueError('Ledger scope does not match its pinned root population')
     counts=['input_rows','retained_rows','structurally_rejected_rows','selected_rows']
     if any(type(value.get(name)) is not int or value[name]<0 for name in counts):

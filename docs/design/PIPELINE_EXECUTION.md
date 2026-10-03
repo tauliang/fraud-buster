@@ -64,6 +64,8 @@ Reconcile rows at each stage, exclusion populations for every capability, and de
 
 Iteration 05 materializes a declared complete cohort within a versioned row budget (100,000 by default, explicitly overridable). Oversized or interrupted inputs fail rather than returning partial assessments. Complete sorted locator manifests cover primary exclusions and overlapping flags. Full-source qualification must measure an adequate bound or introduce out-of-core execution; splitting a public spending grain across arbitrary chunks cannot establish duplicate resolution.
 
+Quality assessment scope hashes include the capability so count and monetary assessments can coexist for one revision and check version. The root scope hash identifies their shared declared population independently of capability. Count eligibility requires a passed suppression check; failed checks block even when some rows remain selected. Ordinary invalid-count rows can be excluded with disclosed coverage.
+
 Capability decisions pin the complete quality scope and input assessment. Monetary approval covers the root scope, not a dashboard-filtered subset, and includes interpretation, adjustment, denominator, unresolved-value and reviewer evidence. Approval records and the explicit run timestamp come from trusted pipeline configuration; the future API authenticates reviewer authority. Quality issue artifacts are a separate namespace from anomaly candidates. Catalog writes publish the verified complete issue artifact before atomic immutable assessment/decision records; failed catalog transactions leave no partial result.
 
 ## Temporal joins

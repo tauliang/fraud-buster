@@ -71,6 +71,8 @@ def evaluate_capability(capability: str, metrics: dict[str, object], policy: dic
             reasons.append('unsupported_count_source')
         if checks.get('suppression')=='not_evaluated':
             reasons.append('source_methodology_unavailable')
+        elif checks.get('suppression')!='passed':
+            reasons.append('source_suppression_check_failed')
     if capability=='monetary_comparison':
         approval=model.approval
         if approval is None:

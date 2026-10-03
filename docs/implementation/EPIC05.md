@@ -32,3 +32,13 @@ Migration `002_quality_payloads.sql` adds complete assessment/decision payload r
 Q01 fixture: one fictional HCPCS row has valid counts and unresolved money. Count status is available and monetary status is blocked. A separate synthetic, explicitly qualified monetary population becomes available only with a matching unexpired policy and readable evidence. Unknown reference matches remain exploratory, structural failure blocks, policy changes produce new identities, and deleting review evidence blocks availability. Six real PostgreSQL fixtures cover retries, retained decisions, key conflicts, rollback, missing artifacts and tamper rejection.
 
 Verification: the full suite passed **338 tests, 91.34% branch-aware coverage**. Every new module exceeds 80%. The focused quality/catalog suite initially passed 41 tests with 87.39% coverage; seven additional validation/approval tests subsequently passed in the full suite. Final review follows after the story commit.
+
+Story 05.2 pushed commit: `f6a27bb`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37085308123).
+
+## Final review and verification
+
+One fresh whole-branch review found two important issues and no critical or minor findings. Three regression cases failed before the fixes and then passed: count and monetary assessments now coexist and retry in either persistence order, and a failed suppression check blocks count eligibility even when a qualified subset remains. Assessment scope includes capability; monetary approval still covers the capability-independent root population.
+
+The complete final suite passed **341 tests with 91.36% branch-aware coverage**. Every new module exceeds 80%: quality contracts 85%, ledger 91%, validation 93%, eligibility 93%, and catalog persistence 87%. Tests use synthetic policy/evidence and real local PostgreSQL; unavailable live qualification prerequisites remain blocked.
+
+Review decisions: reviewer authentication stays at the later API boundary (cost if wrong: add authority and analyst authorization before external deployment); full-source execution retains the explicit bounded-cohort contract (cost if wrong: measure a larger budget or implement an out-of-core ledger before qualification); ordinary invalid-count exclusions may leave a qualified subset with disclosed coverage (cost if wrong: tighten policy and publish new assessments). Failed suppression checks block eligibility.

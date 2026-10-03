@@ -15,19 +15,33 @@ QUALITY={'version':'quality-v1','scope':SCOPE,'minimum_lines':11,'minimum_benefi
 POLICY={'version':'decision-v1','expected_scope':SCOPE}
 
 
-def metrics(capability='count_history', **changes):
+def metrics(capability='count_history', *, extra_row=None, **changes):
     row={'source_revision_id':'a'*64,'source_row_id':canonical_id('source_row',{'revision_id':'a'*64,'row_group':0,'row_in_group':0}),
         'row_group':0,'row_in_group':0,'physical_ordinal':0,'policy_hash':'b'*64,'dataset':'hcpcs','program':'Medicaid',
         'billing_npi_raw':'1234567893','billing_npi':'1234567893','servicing_npi_raw':'1234567893','servicing_npi':'1234567893',
         'hcpcs':'A0001','service_month':date(2024,1,1),'released_lines':21,'beneficiaries':11,
         'amount_status':'nonfinite','flags':[]} | changes
-    return {'ledger':build_ledger([row],capability,QUALITY),'reference_status':'unknown'}
+    rows=[row]
+    if extra_row is not None:
+        second=row | extra_row | {'row_in_group':1,'physical_ordinal':1,'hcpcs':'A0002',
+            'source_row_id':canonical_id('source_row',{'revision_id':'a'*64,'row_group':0,'row_in_group':1})}
+        rows.append(second)
+    return {'ledger':build_ledger(rows,capability,QUALITY),'reference_status':'unknown'}
 
 
 def test_amount_uncertainty_does_not_block_counts():
     data=metrics()
     assert evaluate_capability('count_history',data,POLICY)['status']=='available'
     assert evaluate_capability('monetary_comparison',data,POLICY)['status']=='blocked'
+
+
+def test_failed_suppression_blocks_even_a_nonempty_qualified_subset():
+    data=metrics(extra_row={'beneficiaries':10})
+    assert data['ledger']['selected_rows']==1
+    assert data['ledger']['checks']['suppression']=='failed'
+    result=evaluate_capability('count_history',data,POLICY)
+    assert result['status']=='blocked'
+    assert 'source_suppression_check_failed' in result['reasons']
 
 
 def test_structural_failure_blocks_every_capability():

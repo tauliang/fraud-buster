@@ -45,7 +45,8 @@ def build_ledger(rows, capability: str, policy: dict[str, object]) -> dict[str, 
     if capability not in CAPABILITIES:
         raise ValueError('Unknown quality capability')
     scope = model.scope.model_dump()
-    scope_hash = canonical_id('quality_scope',scope)
+    root_scope_hash = canonical_id('quality_scope',scope)
+    scope_hash = canonical_id('quality_assessment_scope',{'scope':scope,'capability':capability})
     profiles, cache = {}, {}
     records, grains, seen, normalization = [], defaultdict(list), set(), set()
     spending = scope['dataset'] in ('hcpcs','ndc')
@@ -131,7 +132,7 @@ def build_ledger(rows, capability: str, policy: dict[str, object]) -> dict[str, 
         'amount_semantics':'not_evaluated' if overlap['unresolved_amount_semantics'] else ('passed' if capability=='monetary_comparison' else 'not_evaluated')}
     checks.update({'upstream:'+key:value for key,value in model.upstream_checks.items()})
     result = {'contract_version':1,'kind':'source_quality','capability':capability,'scope':scope,
-        'scope_hash':scope_hash,'root_scope_hash':scope_hash,'policy_hash':canonical_id('quality_policy',model.model_dump()),
+        'scope_hash':scope_hash,'root_scope_hash':root_scope_hash,'policy_hash':canonical_id('quality_policy',model.model_dump()),
         'policy_version':model.version,'input_rows':len(records),'retained_rows':len(records)-exclusions.get('structural_failure',0),
         'structurally_rejected_rows':exclusions.get('structural_failure',0),'selected_rows':selected,
         'primary_exclusions':exclusions,'overlapping_flags':dict(sorted(overlap.items())),
