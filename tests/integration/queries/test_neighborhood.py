@@ -119,3 +119,13 @@ def test_query_capacity_failure_is_not_a_partial_graph(db,tmp_path):
     f=graph_fixture(db,tmp_path,3)
     with neighborhood_context(CatalogReads(db,{'query_row_limit':1}),f['actor']):
         with pytest.raises(Capacity):select_neighborhood(f['manifest']['snapshot_id'],f['subject'],{'nodes':100,'edges':500})
+
+
+def test_connected_subject_with_all_edges_hidden_is_not_disconnected(db,tmp_path):
+    f=graph_fixture(db,tmp_path,3)
+    with neighborhood_context(CatalogReads(db),f['actor']):
+        graph=select_neighborhood(f['manifest']['snapshot_id'],f['subject'],{'nodes':1,'edges':500})
+    assert graph['edges']==[] and len(graph['nodes'])==1
+    assert graph['hidden_nodes']==3 and graph['hidden_edges']==3 and graph['truncated']
+    assert graph['disconnected'] is False
+    assert graph['coverage'][0]['known_denominator_lines']==39

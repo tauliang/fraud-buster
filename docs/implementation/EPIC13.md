@@ -24,9 +24,17 @@ The Providers screen has an independent relationship snapshot selector, explicit
 
 Acceptance R04/O02: 105 fictional counterparties produce 100 displayed nodes, 99 edges and six hidden nodes/edges at default limits. The known denominator remains 6,720 lines and 24 unknown billing-counterparty lines remain visible. Explicit billing-role expansion returns two nodes and one edge. Retry, changed revision, role authorization, disconnected selection, invalid limits, capacity failure and corrupt evidence fixtures pass. The real browser renders Cytoscape and exercises the table and expansion.
 
-Verification: backend import and behavioral RED fixtures preceded implementation; viewer and NDC-only navigation regressions also failed before their fixes. Focused backend: 7 passed, branch-aware coverage 94.94% (publication 91%, neighborhood 100%). Full Python suite: 635 passed, 92.15% branch-aware coverage. Frontend: 66 passed with every source file meeting its 80% gates; RelationshipGraph statements 90.74%, branches 94.11%, functions 83.33%, lines 95.65%. TypeScript/Vite build passes. Playwright: 7 passed, including predecessor case/export/reference workflows.
+Verification: backend import and behavioral RED fixtures preceded implementation; viewer and NDC-only navigation regressions also failed before their fixes. Focused backend: 8 passed, branch-aware coverage 94.94% (publication 91%, neighborhood 100%). Full Python suite: 636 passed, 92.15% branch-aware coverage. Frontend: 67 passed with every source file meeting its 80% gates; RelationshipGraph statements 90.74%, branches 94.11%, functions 83.33%, lines 95.65%. TypeScript/Vite build passes. Playwright: 7 passed, including predecessor case/export/reference workflows.
 
 Live product interpretation remains blocked pending reviewed dated source/product mappings. Synthetic qualification does not establish full-source performance; that gate belongs to iteration 15. This exploration creates no R003 allegation thresholds or case attachments.
+
+## Final review and delivery
+
+A fresh read-only whole-branch reviewer found one Important P2 and no Critical/Minor findings or declined judgments. With a one-node bound, all edges were hidden and the API incorrectly called the subject disconnected. The new `test_connected_subject_with_all_edges_hidden_is_not_disconnected` failed on that false status, then passed after deriving disconnection from the full scoped edge count. A viewer regression confirms fully hidden known edges retain their truncation label without claiming no known edges.
+
+Final verification after the fix: Python **636 passed**, branch-aware coverage **92.15%**; focused publication/neighborhood **8 passed**, **94.94%**; frontend **67 passed**, all per-file 80% gates passed; TypeScript/Vite build passed; Playwright **7 passed** in 13.5 seconds. The build reports its large-chunk advisory (795.72 kB before gzip). Locked Python dependencies: 111 compatible packages.
+
+Story commits: #38 `a0c8a5b`, #39 `144c52e`. Both were pushed individually. GitHub Actions run [37134242961](https://github.com/tauliang/fiscal-sentry/actions/runs/37134242961) failed before running any steps: its annotation states recent account payments failed or the spending limit must be increased. This is an external CI blocker; local verification above succeeded.
 
 ## Rulings I made
 

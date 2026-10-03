@@ -87,7 +87,7 @@ def select_neighborhood(snapshot_id:str,subject:dict[str,object],limits:dict[str
     return {'contract_version':1,'snapshot_id':snapshot_id,'scope':manifest['scope'],'subject':person.model_dump(),
       'nodes':[root]+[nodes[key] for key in sorted(nodes) if key!=root['node_id']], 'edges':edges,
       'hidden_nodes':hidden_nodes,'hidden_edges':hidden_edges,'truncated':hidden_edges>0 or hidden_nodes>0,
-      'disconnected':not edges,'limits':bounds.model_dump(),'coverage':coverage,'concentration_scope':'known_subset',
+      'disconnected':total['total_edges']==0,'limits':bounds.model_dump(),'coverage':coverage,'concentration_scope':'known_subset',
       'source_observed':manifest['source_observed'],'reference_observed':manifest['reference_observed'],
       'primary_exclusions':manifest['primary_exclusions'],'unassigned_role_lines':manifest['unassigned_role_lines'],
       'status':'exploratory','limitations':manifest['limitations'],'edge_meaning':'observed role co-occurrence'}
