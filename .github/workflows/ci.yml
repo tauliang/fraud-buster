@@ -58,3 +58,9 @@ jobs:
       - name: Build the browser workspace
         working-directory: web
         run: npm run build
+      - name: Install the pinned Chromium test browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Verify the real API and PostgreSQL browser workflow
+        working-directory: web
+        run: npm run e2e

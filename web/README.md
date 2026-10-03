@@ -16,3 +16,15 @@ Sign in with a verified OIDC bearer token, or use the server's explicitly config
 Snapshots come from authorized published releases. Evidence and case views use their pinned snapshot IDs. Missing and suppressed counts appear as unavailable; amounts are source diagnostics. Source preview requests return at most 100 rows per exhibit. Contributing-row and role co-occurrence requests use the existing bounded query jobs; refresh shows their durable status and configured limits. The co-occurrence table caps its visible neighborhood at 100 nodes and 500 edges and makes no ownership claim. Workers must process accepted query and export jobs; queued work is visible until they do.
 
 Vitest enforces at least 80% statements, branches, functions and lines **for every production module**, excluding only the DOM entry point and test helpers. Fixtures use fictional identities and immutable analytical inputs. Real API/PostgreSQL browser acceptance is documented with the case workflow.
+
+## Real browser acceptance
+
+```sh
+# From the repository root, first install locked Python development dependencies.
+uv sync --locked --python 3.12.14
+# From web:
+npx playwright install chromium
+npm run e2e
+```
+
+Put PostgreSQL `initdb` and `pg_ctl` on PATH or supply `FISCAL_TEST_DATABASE_URL` pointing to an isolated test database. Playwright starts a loopback API fixture and Vite server, creates a fresh database schema, signs fictional OIDC identities, builds actual synthetic Parquet/dbt publications, and invokes real query/export workers. Test-only control routes exist exclusively in `tests/integration/browser/serve.py`; the production application has none. Tests shut the server down before database cleanup. Unit tests and acceptance use no live HHS data or saved private notes.

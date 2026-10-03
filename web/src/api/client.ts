@@ -24,7 +24,7 @@ export class APIError extends Error {
   super(labels[code] || (status===503?'Service temporarily unavailable':'Request could not be completed'));
  }
 }
-export async function request<T>(path:string,schema:z.ZodType<T>,init:RequestInit={},expectedSnapshot?:string):Promise<T>{
+export async function authenticatedFetch(path:string,init:RequestInit={}):Promise<Response>{
  if(!path.startsWith('/v1/'))throw new APIError('invalid_input',400);
  let response:Response;
  try{response=await fetch(path,{...init,cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json',...init.headers,...(token?{Authorization:'Bearer '+token}:{})}});}catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new APIError('dependency_unavailable',503);}
@@ -33,6 +33,10 @@ export async function request<T>(path:string,schema:z.ZodType<T>,init:RequestIni
   if(response.status===401){setToken('');window.dispatchEvent(new Event('sentry-session-expired'));}
   throw new APIError(code,response.status);
  }
+ return response;
+}
+export async function request<T>(path:string,schema:z.ZodType<T>,init:RequestInit={},expectedSnapshot?:string):Promise<T>{
+ const response=await authenticatedFetch(path,init);
  try{const value=await response.json();envelopeSchema.parse(value);if(expectedSnapshot&&value.snapshot_id!==expectedSnapshot)throw new Error('Wrong snapshot');return schema.parse(value);}catch{throw new APIError('invalid_response',503);}
 }
 export const api={

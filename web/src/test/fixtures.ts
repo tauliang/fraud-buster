@@ -11,8 +11,12 @@ export function mockApi(changes:Record<string,unknown>={}){
   const url=String(input);state.urls.push(url);
   const requested=url.includes('/quality')?url.split('/')[3]:new URL(url,'http://localhost').searchParams.get('snapshot') || SNAPSHOT;
   const wrap=(data:unknown)=>({...envelope(data),snapshot_id:state.wrongSnapshot?'9'.repeat(64):requested});
+  if(url==='/v1/session'&&state.sessionError)return Response.json({code:'dependency_unavailable'},{status:503});
   if(url==='/v1/session')return state.sessionFails?Response.json({code:'unauthenticated'},{status:401}):Response.json(envelope({principal:{sub:'fictional-analyst',roles:['analyst'],data_scopes:[scope]}}));
   if(url==='/v1/snapshots')return state.snapshotsFail?Response.json({code:'dependency_unavailable'},{status:503}):Response.json(envelope({items:state.noSnapshots?[]:[{snapshot_id:SNAPSHOT,scope,channel:'pilot',rule_hash:'1'.repeat(64),config_hash:'2'.repeat(64)}]}));
+  if(url==='/v1/cases'){state.caseRequests??=[];state.caseRequests.push(init);return state.caseCreationFails?Response.json({code:'dependency_unavailable'},{status:503}):Response.json(envelope(reviewCase()));}
+  if(url.includes('/events?'))return Response.json(envelope({items:[],next_after:null}));
+  if(url.startsWith('/v1/cases/'))return Response.json(envelope(reviewCase()));
   if(url.startsWith('/v1/analysis-runs/'))return state.runFail?Response.json({code:'not_found'},{status:404}):Response.json(envelope({status:'complete',stage:'complete'}));
   if(url.includes('/quality'))return Response.json(wrap(state.health));
   if(url==='/v1/datasets'&&state.sourcesFail)return Response.json({code:'dependency_unavailable'},{status:503});
@@ -26,3 +30,5 @@ export function mockApi(changes:Record<string,unknown>={}){
  }));
  return state;
 }
+
+export function reviewCase(){return {contract_version:1,case_id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',version:1,state:'open',disposition:null,assignee:'fictional-analyst',title:'Count investigation',signals:[{signal_id:'b'.repeat(64),snapshot_id:SNAPSHOT,bundle_id:'3'.repeat(64),scope,signal:lead(),bundle:{bundle_id:'3'.repeat(64),scope,preview_limit:9,files:[]}}],notes:[],readiness:null,approval_basis_hash:null,last_event_sequence:1};}

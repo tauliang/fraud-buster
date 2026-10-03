@@ -1,0 +1,71 @@
+"""Explicit Playwright-only fixture server. Never imported by the production app."""
+from pathlib import Path
+from uuid import uuid4
+import uvicorn
+from fastapi import Request
+from fiscal_sentry.cases.commands import apply_command
+from fiscal_sentry.cases.service import get_case
+from fiscal_sentry.cases.export_worker import run_export
+from fiscal_sentry.jobs.query_worker import run_query
+from fiscal_sentry.catalog.publication import publish_snapshot
+from fiscal_sentry.features.monthly import artifact_path
+
+
+def test_browser_server(api_env):
+    e=api_env;app=e['app']
+    config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
+    server=uvicorn.Server(config)
+
+    @app.get('/__test__/bootstrap')
+    def bootstrap():
+        return {'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
+                'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id']}
+
+    @app.post('/__test__/compete/{case_id}')
+    def compete(case_id:str,request:Request):
+        actor=app.state.auth(request).model_dump();connection=request.state.connection
+        case=get_case(connection,case_id,actor)
+        return apply_command(connection,case_id,actor,{'command_id':str(uuid4()),'type':'add_note',
+            'expected_version':case['version'],'reason':'Competing session review',
+            'evidence_refs':[], 'parameters':{'note':'Another session saved an observation'}})
+
+    @app.post('/__test__/activate')
+    def activate(request:Request):
+        current=request.state.connection.execute("SELECT generation FROM snapshot_channel WHERE channel_name='pilot'").fetchone()[0]
+        return publish_snapshot(request.state.connection,e['clean'],'pilot',current)
+
+    @app.post('/__test__/restore')
+    def restore(request:Request):
+        current=request.state.connection.execute("SELECT generation FROM snapshot_channel WHERE channel_name='pilot'").fetchone()[0]
+        return publish_snapshot(request.state.connection,e['publication'],'pilot',current)
+
+    @app.post('/__test__/build')
+    def build(request:Request):
+        connection=request.state.connection;actor=app.state.auth(request).model_dump()
+        exports=connection.execute("SELECT job_id FROM export_job WHERE state='queued'").fetchall()
+        for row in exports:run_export(connection,str(row[0]),Path(e['settings']['artifact_root']))
+        jobs=connection.execute("SELECT request_id FROM analysis_request WHERE endpoint='query' AND status='queued' AND principal_id=%s",(actor['sub'],)).fetchall()
+        for row in jobs:run_query(connection,str(row[0]),actor,e['settings'])
+        return {'exports':len(exports),'queries':len(jobs)}
+
+    originals={}
+    @app.post('/__test__/evidence/{mode}')
+    def evidence(mode:str):
+        if mode not in {'tamper','restore'}: raise ValueError('Invalid fixture operation')
+        paths={artifact_path(item['artifact']) for bundle in e['publication']['bundles'] for item in bundle['files'] if item['path']=='lineage/contributing-rows.parquet'}
+        for path in paths:
+            if mode=='tamper':
+                originals.setdefault(path,path.read_bytes());path.unlink();path.write_bytes(b'tampered synthetic exhibit')
+            elif path in originals:
+                path.unlink();path.write_bytes(originals[path]);path.chmod(0o444)
+        return {'evidence':mode}
+
+    @app.post('/__test__/shutdown')
+    def shutdown():
+        server.should_exit=True
+        return {'stopped':True}
+
+    try: server.run()
+    finally:
+        for path,content in originals.items():
+            path.unlink(missing_ok=True);path.write_bytes(content);path.chmod(0o444)

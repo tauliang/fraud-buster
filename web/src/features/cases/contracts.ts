@@ -1,0 +1,6 @@
+import {z} from 'zod';
+import {leadSchema,bundleSchema,scopeSchema} from '../../api/client';
+export const caseSchema=z.object({case_id:z.string().uuid(),version:z.number().int().positive(),state:z.enum(['open','triaged','in_review','ready_for_external_review','closed']),disposition:z.string().nullable(),assignee:z.string(),title:z.string(),signals:z.array(z.object({signal_id:z.string(),snapshot_id:z.string(),bundle_id:z.string(),scope:scopeSchema,signal:leadSchema,bundle:bundleSchema})).min(1),notes:z.array(z.object({note:z.string(),corrects_sequence:z.number().nullable(),actor:z.string(),sequence:z.number()})),readiness:z.object({submitter:z.string(),conclusion:z.string(),basis_hash:z.string(),evidence_refs:z.array(z.string())}).nullable(),approval_basis_hash:z.string().nullable(),last_event_sequence:z.number().int().positive()});
+export const eventsSchema=z.object({items:z.array(z.object({sequence:z.number(),type:z.string(),actor:z.string(),reason:z.string(),occurred_at:z.string().datetime({offset:true})})),next_after:z.number().nullable()});
+export type Case=z.infer<typeof caseSchema>;
+export type Command={command_id:string,type:string,expected_version:number,reason:string,evidence_refs:string[],parameters:Record<string,unknown>};

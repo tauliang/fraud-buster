@@ -4,6 +4,8 @@ Fiscal Sentry is a proposed analyst tool for investigating possible waste, fraud
 
 Epic 01 adds tested identity/manifest contracts, validated runtime settings and a locked Python environment. See [local development](docs/implementation/LOCAL_DEVELOPMENT.md) to install and test it, or [the software architecture](docs/architecture/ARCHITECTURE.md) for the complete planned application.
 
+Epic 11 adds the React analyst workspace with pinned evidence, conflict-preserving case review and verified exports. See [browser development and acceptance](web/README.md) and [Epic 11 verification evidence](docs/implementation/EPIC11.md).
+
 ## Design documents
 
 - [Implementation roadmap: 18 iterations](docs/plan/README.md): task interfaces, dependencies, acceptance tests and pilot milestones.
