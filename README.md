@@ -4,11 +4,27 @@ Fiscal Sentry is a proposed analyst tool for investigating possible waste, fraud
 
 Epic 01 adds tested identity/manifest contracts, validated runtime settings and a locked Python environment. See [local development](docs/implementation/LOCAL_DEVELOPMENT.md) to install and test it, or [the software architecture](docs/architecture/ARCHITECTURE.md) for the complete planned application.
 
+## Run locally with Docker
+
+From the repository root, start the complete local application:
+
+```sh
+docker compose up --build -d
+```
+
+Open [http://localhost:8080](http://localhost:8080) and choose the fictional analyst or reviewer. The stack initializes its catalog and private credentials, publishes fictional count leads and evidence, and runs query/export workers automatically. Docker with Compose v2 is the only host runtime needed; tested with 8 GiB allocated to Docker.
+
+Use `docker compose up --build --wait --wait-timeout 300` to wait for readiness. Cold image builds include additional download time. Only the loopback web port is exposed; cases, publications and artifacts persist in named volumes through `docker compose down` and later startup.
+
+Set `FISCAL_PORT=8181` to change the port without rebuilding. `docker compose down --volumes` is a **destructive reset** of the local store. The [local runbook](docs/runbooks/local-compose.md) covers the demo journey, status/logs, resource overrides, read-only external `HHS_DATA_ROOT`, recovery and authentication. The [shared deployment](deploy/compose.yaml) retains its HTTPS/OIDC and host-root controls.
+
+These are fictional investigation leads. Real-source qualification, monetary claims, model promotion and live probabilistic linkage have separate acceptance gates. See [Epic 19 verification](docs/implementation/EPIC19.md).
+
 Epic 11 adds the React analyst workspace with pinned evidence, conflict-preserving case review and verified exports. See [browser development and acceptance](web/README.md) and [Epic 11 verification evidence](docs/implementation/EPIC11.md).
 
 ## Design documents
 
-- [Implementation roadmap: 18 iterations](docs/plan/README.md): task interfaces, dependencies, acceptance tests and pilot milestones.
+- [Implementation roadmap: 19 iterations](docs/plan/README.md): task interfaces, dependencies, acceptance tests and pilot milestones.
 
 - [Detailed design specifications](docs/design/README.md): schemas, execution contracts, rules, API/case transactions, analyst experience, deployment and verification.
 
@@ -29,7 +45,7 @@ Source files remain outside Git and should be accessed through a configurable da
 
 Current data-quality findings affect the architecture: placeholder drug codes dominate raw drug amounts; both spending files contain extreme payment values requiring reconciliation; many identifiers are missing; and the 2026 Medicare revocation snapshot cannot supply a complete historical Medicaid eligibility determination. The system therefore records eligibility and blocked analyses explicitly alongside reviewable results.
 
-The first delivery slice is a verified source release, qualified count-based features, one explainable rule, frozen evidence, and an analyst-reviewed case. Full application implementation follows review of these design documents.
+The first delivery slice is a verified source release, qualified count-based features, one explainable rule, frozen evidence, and an analyst-reviewed case. The local Docker profile now exposes this workflow with fictional data.
 
 ## Raw source data on disk
 
