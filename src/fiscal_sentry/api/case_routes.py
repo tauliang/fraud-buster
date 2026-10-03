@@ -1,0 +1,53 @@
+"""Authenticated case decisions and durable export request/download routes."""
+from fastapi import Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+from fiscal_sentry.api.catalog import public
+from fiscal_sentry.cases.service import create_case, get_case, list_events
+from fiscal_sentry.cases.commands import apply_command
+from fiscal_sentry.cases.exports import request_export, get_export, download_export
+
+class ExportRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    expected_version:int=Field(ge=1)
+
+
+def register_cases(app,auth):
+    def envelope(request,result):
+        return public(result)|{'request_id':request.state.request_id}
+
+    @app.post('/v1/cases')
+    async def create(request:Request):
+        who=auth(request).model_dump();key=request.headers.get('Idempotency-Key')
+        result=create_case(request.state.connection,who,key,await request.json())
+        return JSONResponse(envelope(request,result),status_code=201,headers={'Location':'/v1/cases/'+result['case_id']})
+
+    @app.get('/v1/cases/{case_id}')
+    def read(case_id:str,request:Request):
+        return envelope(request,get_case(request.state.connection,case_id,auth(request).model_dump()))
+
+    @app.get('/v1/cases/{case_id}/events')
+    def events(case_id:str,request:Request,after:int=0,limit:int=100):
+        result=list_events(request.state.connection,case_id,auth(request).model_dump(),after,limit)
+        return envelope(request,{'contract_version':1,'items':result,'next_after':result[-1]['sequence'] if len(result)==limit else None})
+
+    @app.post('/v1/cases/{case_id}/events')
+    async def command(case_id:str,request:Request):
+        who=auth(request).model_dump()
+        return envelope(request,apply_command(request.state.connection,case_id,who,await request.json()))
+
+    @app.post('/v1/cases/{case_id}/exports')
+    async def export(case_id:str,request:Request):
+        who=auth(request).model_dump();body=ExportRequest.model_validate(await request.json())
+        result=request_export(request.state.connection,case_id,who,body.expected_version)
+        return JSONResponse(envelope(request,result),status_code=202,headers={'Location':'/v1/exports/'+result['job_id']})
+
+    @app.get('/v1/exports/{job_id}')
+    def status(job_id:str,request:Request):
+        return envelope(request,get_export(request.state.connection,job_id,auth(request).model_dump()))
+
+    @app.get('/v1/exports/{job_id}/download')
+    def download(job_id:str,request:Request):
+        content=download_export(request.state.connection,job_id,auth(request).model_dump())
+        return Response(content,media_type='application/json',headers={
+            'Content-Disposition':f'attachment; filename="case-export-{job_id}.json"','Cache-Control':'no-store'})

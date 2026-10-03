@@ -1,6 +1,6 @@
 # Iteration 10: Case review transactions and frozen exports Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Audited human decisions with safe concurrency and second review.
 
@@ -42,7 +42,7 @@
 - Produces: `apply_command(connection, case_id: str, actor: dict[str, object], command: dict[str, object]) -> dict[str, object]` — new case version and append-only event or conflict.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_case_conflict_and_second_review_basis` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_case_conflict_and_second_review_basis` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert apply_command(db, case_id, analyst_a, first_command)['version'] == 2
@@ -52,13 +52,13 @@ with pytest.raises(Forbidden):
     apply_command(db, case_id, submitter, self_approval)
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/cases/test_commands.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/cases/test_commands.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Add migrations/004_cases_events.sql for review_case, case_signal, review_event, review_approval and export_job, cases/service.py and cases/transitions.py. Encode all detailed-design transitions, independent disposition, assignment/role checks, idempotent command body hashes, approvals bound to material basis and invalidation after material edits. Notes increment version; corrections append events. Test C03 basis invalidation and repeat command without duplicate events.
+- [x] **Step 3: Implement the declared interface and module boundary.** Add migrations/004_cases_events.sql for review_case, case_signal, review_event, review_approval and export_job, cases/service.py and cases/transitions.py. Encode all detailed-design transitions, independent disposition, assignment/role checks, idempotent command body hashes, approvals bound to material basis and invalidation after material edits. Notes increment version; corrections append events. Test C03 basis invalidation and repeat command without duplicate events.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/cases/test_commands.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C01/C02/C03`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/cases/test_commands.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C01/C02/C03`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 10 transactional case commands`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 10 transactional case commands`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Pinned case exports
 
@@ -72,7 +72,7 @@ with pytest.raises(Forbidden):
 - Produces: `request_export(connection, case_id: str, actor: dict[str, object], expected_version: int) -> dict[str, object]` — async export job pinned to version/event sequence.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_export_does_not_change_when_case_is_edited` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_export_does_not_change_when_case_is_edited` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 job = request_export(db, case_id, analyst, 4)
@@ -81,17 +81,17 @@ assert build_export(job)['case_version'] == 4
 assert build_export(job)['last_event_sequence'] == pinned_sequence
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/cases/test_exports.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/cases/test_exports.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create cases/export_worker.py and API case/export routes. Include case events, source references, bundle manifests and file hashes. Test unauthorized download, unavailable bundle, repeated job and exact historical export after snapshot replacement. Readiness is not external dispatch; implement no messaging connector.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create cases/export_worker.py and API case/export routes. Include case events, source references, bundle manifests and file hashes. Test unauthorized download, unavailable bundle, repeated job and exact historical export after snapshot replacement. Readiness is not external dispatch; implement no messaging connector.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/cases/test_exports.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C04/E02/A02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/cases/test_exports.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C04/E02/A02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 10 pinned case exports`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 10 pinned case exports`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
