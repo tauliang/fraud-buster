@@ -34,3 +34,20 @@ CI includes locked Python/Node installation, per-module browser coverage, build 
 4. Display related-case counts and unqualified reference timelines as not evaluated until the service supplies those observations. Cost: those discovery conveniences remain unavailable; the UI does not invent a count or reconciliation result.
 
 5. Simulate the competing review through a second session of the assigned analyst, because case edits require assignment. Cost: browser acceptance does not pretend that an unassigned second identity has edit authority; distinct reviewer authorization remains separately exercised.
+
+## Final branch review and fix verification
+
+A fresh `gpt-6-astra` reviewer inspected the complete branch read-only and found two Important failures, with no Critical or deferred Minor findings. The session-expiry handler now clears in-flight creation state, so reauthentication can create a case. A new bounded query clears the previous job; the accepted job owns its template, so a lost acknowledgment cannot refresh or reinterpret an older job's rows under another template. Both template-switch directions have regressions.
+
+The three new assertions failed against the original implementation, then passed after the fixes. Final Vitest: 56 passed; statements 97.96%, branches 94.78%, functions 98.62%, lines 100%, every module above 80%. TypeScript/Vite build passed. Full Python: 592 passed at 91.95% branch-aware coverage. All five real Chromium/API/PostgreSQL acceptance flows were rerun after the fixes.
+
+The reviewer explicitly set aside the following; the executor retained each as a ruling, in this order:
+
+6. Live source qualification and production OIDC/worker deployment remain outside the synthetic milestone. Cost: real-source scale and deployed identity/workers remain unqualified.
+7. Hosted CI cannot be established from local success while account billing blocks execution. Cost: remote qualification remains unknown until the account issue is resolved.
+8. Related-case counts and qualified enrollment/action timelines retain the earlier unavailable-state ruling. Cost: those discovery conveniences remain unavailable until upstream observations exist.
+9. Complete archive discovery beyond 100 snapshots retains the documented bounded pilot contract. Cost: older releases outside that list need a future archive browser.
+10. Richer run management, advanced queue filters and graphical provider visualization remain beyond the two stories' concrete scope. Cost: those broader design conveniences remain future work; scoped tables and durable read views are implemented.
+11. Lockfile transitive internals use pinned dependencies and compatible-runtime/test qualification without third-party source audit. Cost: dependency implementations are not independently audited.
+
+No minor findings were deferred. No live deployment or full-source qualification is claimed.

@@ -41,3 +41,8 @@ it('reports safe sign-in transport failures and fences late case creation after 
  let release!:(value:Response)=>void;vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cases'?new Promise<Response>(resolve=>{release=resolve;}):original(url,init)));
  await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await userEvent.click(screen.getByRole('button',{name:'Sign out'}));await act(async()=>release(Response.json(envelope(reviewCase()))));expect(screen.getByLabelText('Access token')).toBeVisible();expect(screen.queryByRole('heading',{name:/Case workspace/})).toBeNull();
 });
+it('recovers case creation after the creation request expires the verified session',async()=>{
+ mockApi();const original=globalThis.fetch;let expired=true;vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cases'&&expired?Promise.resolve(Response.json({code:'unauthenticated'},{status:401})):original(url,init)));
+ render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByLabelText('Access token');expired=false;
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));expect(await screen.findByTestId('case-id')).toHaveTextContent(reviewCase().case_id);expect(screen.queryByText('Creating pinned case…')).toBeNull();
+});
