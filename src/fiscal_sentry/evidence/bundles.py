@@ -49,49 +49,8 @@ def reproduce(candidate,context):
     result=evaluate_rule_snapshot(data['feature_manifest'],batch)
     if result['outcome']!='completed_with_signals' or person not in result['candidates']:
         raise IntegrityFailure('Candidate cannot be reproduced from the pinned count snapshot')
-    sources=data['sources']
-    if sorted(s['revision_id'] for s in sources)!=run.revision_ids:
-        raise IntegrityFailure('Original sources do not cover the exact revision scope')
+    originals=verify_original_inputs(data,run,typed)
     indexed={r['source_row_id']:r for r in typed}
-    if len(indexed)!=len(typed):
-        raise IntegrityFailure('Typed source locators are not unique')
-    originals={}; observed=set()
-    for source in sources:
-        adapter=source['adapter']; artifact=source['artifact']; revision=source['revision_id']
-        if adapter['key']!='hcpcs' or adapter['program']!='Medicaid' or revision!=canonical_id('dataset_revision',
-            {'dataset_id':adapter['dataset_id'],'artifact_hash':artifact['sha256']}) or not verify_artifact(artifact):
-            raise IntegrityFailure('Original source identity or bytes cannot be verified')
-        mappings=adapter['required_columns']
-        if len({c['logical'] for c in mappings.values()})!=len(mappings):
-            raise IntegrityFailure('Original source mappings are ambiguous')
-        parquet=pq.ParquetFile(artifact_path(artifact))
-        try:
-            schema=parquet.schema_arrow
-            expected={k:v['type'] for k,v in mappings.items()} | adapter['allowed_additive_columns']
-            if {f.name:str(f.type) for f in schema}!=expected:
-                raise IntegrityFailure('Original source schema differs from its pinned mapping')
-            if parquet.metadata.num_rows>len(typed):
-                raise IntegrityFailure('Original source exceeds the bounded typed population')
-        finally:
-            parquet.close()
-        for located in read_located_batches(artifact_path(artifact),revision):
-            for original in located.to_pylist():
-                row_id=original['source_row_id']
-                cell=indexed.get(row_id)
-                if cell is None or row_id in observed:
-                    raise IntegrityFailure('Original physical rows differ from the typed population')
-                logical={column['logical']:original[name] for name,column in mappings.items()}
-                normalized=normalize_cell('hcpcs',logical,source['normalization_policy'])
-                normalized['program']=adapter['program']
-                for key,value in original.items():
-                    if key not in cell or not same_value(cell[key],value):
-                        raise IntegrityFailure('Typed original fields or physical coordinates differ from source')
-                for key in normalized_schema('hcpcs').names:
-                    if key not in cell or not same_value(cell[key],normalized[key]):
-                        raise IntegrityFailure('Typed normalization differs from original source calculation')
-                observed.add(row_id); originals[row_id]=original
-    if observed!=set(indexed):
-        raise IntegrityFailure('Original source population is incomplete')
     lineage=json.loads(artifact_path(person['evidence_rows']['lineage_artifact']).read_bytes())
     selected=set(person['evidence_rows']['feature_ids'])
     locators=sorted([loc for feature in lineage['features'] if feature['feature_id'] in selected
@@ -155,3 +114,51 @@ def package_evidence(candidate: dict[str,object],context: dict[str,object]) -> d
         encoded=canonical_json(payload); staged=Path(folder)/'manifest.json'; staged.write_bytes(encoded)
         artifact=commit_artifact(staged,root,hashlib.sha256(encoded).hexdigest())
     return json.loads(canonical_json(payload | {'bundle_id':canonical_id('evidence_bundle',payload),'manifest_artifact':artifact}))
+
+
+def verify_original_inputs(data,run,typed):
+    """Shared source-cell verification also covers assessments without signals."""
+    sources=data['sources']
+    if sorted(s['revision_id'] for s in sources)!=run.revision_ids:
+        raise IntegrityFailure('Original sources do not cover the exact revision scope')
+    indexed={r['source_row_id']:r for r in typed}
+    if len(indexed)!=len(typed):
+        raise IntegrityFailure('Typed source locators are not unique')
+    originals={}; observed=set()
+    for source in sources:
+        adapter=source['adapter']; artifact=source['artifact']; revision=source['revision_id']
+        if adapter['key']!='hcpcs' or adapter['program']!='Medicaid' or revision!=canonical_id('dataset_revision',
+            {'dataset_id':adapter['dataset_id'],'artifact_hash':artifact['sha256']}) or not verify_artifact(artifact):
+            raise IntegrityFailure('Original source identity or bytes cannot be verified')
+        mappings=adapter['required_columns']
+        if len({c['logical'] for c in mappings.values()})!=len(mappings):
+            raise IntegrityFailure('Original source mappings are ambiguous')
+        parquet=pq.ParquetFile(artifact_path(artifact))
+        try:
+            schema=parquet.schema_arrow
+            expected={k:v['type'] for k,v in mappings.items()} | adapter['allowed_additive_columns']
+            if {f.name:str(f.type) for f in schema}!=expected:
+                raise IntegrityFailure('Original source schema differs from its pinned mapping')
+            if parquet.metadata.num_rows>len(typed):
+                raise IntegrityFailure('Original source exceeds the bounded typed population')
+        finally:
+            parquet.close()
+        for located in read_located_batches(artifact_path(artifact),revision):
+            for original in located.to_pylist():
+                row_id=original['source_row_id']
+                cell=indexed.get(row_id)
+                if cell is None or row_id in observed:
+                    raise IntegrityFailure('Original physical rows differ from the typed population')
+                logical={column['logical']:original[name] for name,column in mappings.items()}
+                normalized=normalize_cell('hcpcs',logical,source['normalization_policy'])
+                normalized['program']=adapter['program']
+                for key,value in original.items():
+                    if key not in cell or not same_value(cell[key],value):
+                        raise IntegrityFailure('Typed original fields or physical coordinates differ from source')
+                for key in normalized_schema('hcpcs').names:
+                    if key not in cell or not same_value(cell[key],normalized[key]):
+                        raise IntegrityFailure('Typed normalization differs from original source calculation')
+                observed.add(row_id); originals[row_id]=original
+    if observed!=set(indexed):
+        raise IntegrityFailure('Original source population is incomplete')
+    return originals

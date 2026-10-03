@@ -70,7 +70,7 @@ assert verify_bundle(tampered_bundle) is False
 - Produces: `publish_snapshot(connection, manifest: dict[str, object], channel: str | None, expected_generation: int | None) -> dict[str, object]` — ready snapshot, immutable signal index and activation result.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_crash_retry_and_stale_activation` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_crash_retry_and_stale_activation` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert publish_snapshot(db, manifest, 'pilot', old_generation)['activated'] is False
@@ -78,13 +78,13 @@ assert count_signals(db, manifest['snapshot_id']) == expected_signal_count
 assert old_reader_result == old_expected_result
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/catalog/test_publication.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/catalog/test_publication.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Add migrations/002_signals_evidence.sql for signal, evidence_bundle and rule_evaluation tables, with immutable payload checks, foreign keys and required indexes. Inject failures before and within transaction, repeat publication, and read old DuckDB concurrently. Hash mismatches on identical IDs fail rather than overwrite. Close writers before readiness; stage compact records if needed and activate readiness/pointer transactionally. Do not create cases automatically.
+- [x] **Step 3: Implement the declared interface and module boundary.** Add migrations/003_signals_evidence.sql for signal, evidence_bundle and rule_evaluation tables, with immutable payload checks, foreign keys and required indexes. Inject failures before and within transaction, repeat publication, and read old DuckDB concurrently. Hash mismatches on identical IDs fail rather than overwrite. Close writers before readiness; stage compact records if needed and activate readiness/pointer transactionally. Do not create cases automatically.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/catalog/test_publication.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P01/P02/P03`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/catalog/test_publication.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P01/P02/P03`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 08 ready snapshot and compare-and-swap activation`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 08 ready snapshot and compare-and-swap activation`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
