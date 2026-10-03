@@ -1,6 +1,7 @@
+import { MonetaryEvidence, type MonetaryResult } from '../monetary/MonetaryEvidence';
 import { api, type Health } from '../../api/client';
 import { useResource } from '../../api/useResource';
-export function DataHealth({health}:{health:Health}){
+export function DataHealth({health,monetary}:{health:Health;monetary?:MonetaryResult}){
  const sources=useResource('datasets',signal=>api.datasets(signal));
  const scope=health.ledger.scope;const revisions=sources.data?.items.filter(r=>scope.revision_ids.includes(r.revision_id));
  return <section aria-labelledby="health-heading"><h2 id="health-heading">Data health</h2>
@@ -11,6 +12,6 @@ export function DataHealth({health}:{health:Health}){
  {sources.loading&&<p role="status">Loading source revisions…</p>}
  {sources.error&&<div role="alert">{sources.error.message}<button onClick={sources.retry}>Retry sources</button></div>}
  {revisions&&<table><caption>Registered source revisions</caption><thead><tr><th>Revision</th><th>Integrity</th><th>Release date</th><th>Schema version</th></tr></thead><tbody>{revisions.map(r=><tr key={r.revision_id}><td>{r.revision_id}</td><td>{r.integrity_state}</td><td>{String((r.provenance.source_dates as Record<string,unknown> | undefined)?.release || 'Not recorded')}</td><td>{String(r.provenance.schema_version || 'Not recorded')}</td></tr>)}</tbody></table>}
- <p>Amounts are unreconciled source diagnostics; monetary comparison is not qualified.</p>
+ <MonetaryEvidence result={monetary}/>
  <details><summary>Coverage and conservation ledger</summary><pre>{JSON.stringify({ledger:health.ledger,coverage:health.capability.coverage},null,2)}</pre></details></section>;
 }
