@@ -34,3 +34,15 @@ Unknown names, nonstring values, missing roots, unsupported modes, nonpositive l
 `input_fingerprint(payload)` sorts the declared revision/reference sets and rejects duplicates. The caller must supply the complete resolved semantic inputs and exclude runtime attempt IDs. Other arrays, including feature order, remain ordered.
 
 `validate_manifest(payload)` validates a version-one asset manifest and returns a detached JSON snapshot. Complete manifests require resolved inputs, output hashes/counts/schema/partition metadata and passed checks. Building and failed manifests can contain partial outputs or failed/not-evaluated checks. Artifact hashing and durable immutability are enforced by later storage/publication work.
+
+## PostgreSQL integration tests
+
+Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FISCAL_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
+
+Apply `migrations/001_catalog.sql` once in a transaction, in the application schema. These are forward migrations, not an idempotent startup script. Schema migration privileges belong to the operator; application writes use the repository interfaces.
+
+## Local artifact publication
+
+Use closed staging files and an existing absolute publication root. The repository copies staged bytes into root-local scratch before publication, so the atomic operation stays on one filesystem even if build scratch is elsewhere. Published files are read-only content-addressed objects; matching retries verify the old object instead of replacing it. Descriptor-relative no-follow opens protect the publication namespace against symlink escapes. Keep the root under operator control: an administrator can still replace files, and verification detects corruption rather than preventing privileged tampering.
+
+Use `verify_artifact` with pinned, trusted catalog manifests. It returns false for corrupt or unavailable objects. Callers must show an integrity/unavailable outcome, never a clean-result claim. Publication IO errors propagate; a retry can reuse an already-linked, verified object after an interrupted acknowledgement. This storage implementation requires POSIX filesystem operations on Linux/macOS; remote object stores are later work.
