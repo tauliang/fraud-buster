@@ -42,7 +42,7 @@
 - Produces: `resolve_rule(rule_id: str, config: dict[str, object]) -> dict[str, object]` — immutable rule/config contract and hash.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_config_changes_identity_and_rejects_unknown_fields` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_config_changes_identity_and_rejects_unknown_fields` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert resolve_rule('R001', config_a)['config_hash'] != resolve_rule('R001', config_b)['config_hash']
@@ -50,13 +50,13 @@ with pytest.raises(ValueError):
     resolve_rule('R001', {'unknown_threshold': 1})
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_registry.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_registry.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create detection/contracts.py defining evaluation outcome and candidate fields from the detailed design. Validate capability requirements, feature version, subject role, unit and missingness behavior. R001 defaults are six baseline months, three scoring months, strict 4x ratio and minimum 100 lines.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create detection/contracts.py defining evaluation outcome and candidate fields from the detailed design. Validate capability requirements, feature version, subject role, unit and missingness behavior. R001 defaults are six baseline months, three scoring months, strict 4x ratio and minimum 100 lines.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/detection/test_registry.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R01 configuration basis`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/detection/test_registry.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R01 configuration basis`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 07 registry and configuration resolution`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 07 registry and configuration resolution`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Exact nine-month evaluator
 
