@@ -27,14 +27,14 @@ Commands ran against the implementation; skips are listed separately.
 
 | Verification | Result |
 |---|---|
-| `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing -q` | 857 passed, 5 opt-in Docker tests skipped, 3 existing dependency warnings; 92.06% branch-inclusive coverage |
+| `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing -q` | 861 passed, 5 opt-in Docker tests skipped, 3 existing dependency warnings; 92.07% branch-inclusive coverage |
 | `npm --prefix web run coverage` | 83 tests passed; 96.80% statements, 93.48% branches; all per-module 80% gates passed |
 | `npm --prefix web run build` | Passed; existing large-chunk advisory remains |
 | `npm --prefix web run e2e` | Existing eight PostgreSQL/API browser tests passed |
-| Colima, `FISCAL_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` | All five actual lifecycle tests passed in 93.21 s, including both compiled-browser tests |
-| Docker Desktop, same command with `DOCKER_CONTEXT=desktop-linux FISCAL_ACCEPTANCE_PORT=18074` | All five actual lifecycle tests passed in 93.56 s, including both compiled-browser tests |
+| Colima, `FISCAL_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` | All five actual lifecycle tests passed in 94.31 s, including both compiled-browser tests |
+| Docker Desktop, same command with `DOCKER_CONTEXT=desktop-linux FISCAL_ACCEPTANCE_PORT=18074` | All five actual lifecycle tests passed in 95.85 s, including both compiled-browser tests |
 
-Changed/new Python modules exceed the requested 80% branch-inclusive coverage: bootstrap 96.12%, local startup 98.84%, demo seed 98.73%, demo auth 97.30%, shared startup 86.54%, worker 85.71%.
+Changed/new Python modules exceed the requested 80% branch-inclusive coverage: bootstrap 96.12%, local startup 98.97%, demo seed 98.73%, demo auth 97.30%, shared startup 86.54%, worker 85.71%, query worker 92.47%.
 
 The five opt-in tests build unique projects and disposable volumes. They exercise fresh/repeat startup; automatic contributing-row queries and verified exports; `down/up` persistence; queued-job recovery and a real process crash; database outage; refused migration checksum changes; unauthorized identities/actions and owner scopes; and the full compiled UI journey. No application service runs pytest, Vite or fixture-server controls. Browser traces are disabled to keep bearer tokens out of trace artifacts; lifecycle diagnostics redact secrets/tokens.
 
@@ -76,3 +76,16 @@ A separate Docker Desktop project mounted the existing four HHS Parquet sources 
 4. Refuse every untracked schema; use a fresh local store or verified tracked restore. Earlier shared catalogs have no trustworthy migration checksum ledger. **Cost if wrong:** migrating one needs separately reviewed adoption tooling.
 
 The approved plan does not require idle Dagster services for the local case workflow; real pipeline publication occurs in bootstrap, and existing background workers execute accepted query/export jobs. Shared orchestration remains available in its existing profile. Full-source performance qualification, confirmed-fraud conclusions, shared hosting, external referrals and live conditional capabilities are not claimed here.
+
+## Final review and focused fixes
+
+A fresh read-only reviewer found no Critical findings, two Important findings and no Minor findings. Both Important findings were fixed in one pass: seed feature execution and registered query execution now honor configured analytical budgets; external raw-directory access is checked at application startup and each readiness check. Four regression tests reproduced the prior failures, including permission restoration without seeding or modifying sources. Query time, row and output ceilings remain bounded. Feature contracts express memory/spill in whole decimal MB, so byte ceilings are rounded down.
+
+The reviewer declined to judge four matters; these are the explicit rulings:
+
+5. Keep full-source performance and live-data qualification outside this local evaluation epic — no automatic qualification or full-source performance claim is made — cost if wrong: source qualification and performance work must precede live evaluation.
+6. Keep shared-hosting operational acceptance outside this local evaluation epic — its authentication boundary was reviewed, but shared deployment was not exercised — cost if wrong: shared deployment needs separate operational acceptance.
+7. Leave native Linux x86_64 compatibility unverified and issue #73 open until its CI gate runs — GitHub billing prevented execution — cost if wrong: a Linux-specific failure could require follow-up fixes before acceptance.
+8. Keep live monetary/model/probabilistic-link activation gated — the local fixtures do not authorize these capabilities on live data — cost if wrong: capability activation needs separate validation and implementation.
+
+Post-review verification: 61 focused tests passed; the full Python suite passed 861 tests with 92.07% coverage; all 83 UI tests and coverage gates passed; Docker Desktop passed all five lifecycle tests in 95.85 s and Colima in 94.31 s, each including both browser workflows. A disposable read-only Docker bind was additionally tested as UID 10001: permission removal was rejected, restoration recovered access and source bytes were unchanged. No minor findings were deferred.

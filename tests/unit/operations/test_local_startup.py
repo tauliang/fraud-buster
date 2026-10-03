@@ -48,3 +48,14 @@ def test_real_factory_reads_persisted_signer_and_reports_catalog_outage(tmp_path
     assert client.get('/health/ready').status_code==503
     assert client.post('/v1/demo/session',json={'persona':'analyst'}).status_code==200
     assert client.get('/v1/session').status_code==503
+
+
+def test_external_root_must_be_readable_at_startup(tmp_path):
+    from fiscal_sentry.operations.local import load_local_settings
+    values=env(tmp_path)|{'FISCAL_EXTERNAL_RAW':'true','FISCAL_SEED_DEMO':'false'}
+    raw=Path(values['HHS_DATA_ROOT']);raw.chmod(0)
+    try:
+        with pytest.raises((OSError,ValueError)):load_local_settings(values)
+    finally:raw.chmod(0o700)
+    settings,_=load_local_settings(values)
+    assert settings['external_raw'] and not settings['seed_demo']

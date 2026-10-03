@@ -15,6 +15,14 @@ from fiscal_sentry.api.demo_auth import register_demo_auth
 from fiscal_sentry.contracts.errors import IntegrityFailure
 
 
+def verify_external_raw(settings):
+    if settings.get('external_raw'):
+        root=Path(settings['raw_root'])
+        if not os.access(root,os.R_OK|os.X_OK):raise ValueError('External raw directory is unreadable')
+        # Open as the current application UID, without modifying or qualifying sources.
+        with os.scandir(root) as entries:next(entries,None)
+
+
 def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
     if env.get('FISCAL_LOCAL_DEMO')!='true':raise ValueError('Local startup requires explicit FISCAL_LOCAL_DEMO=true')
     for flag in ('FISCAL_EXTERNAL_RAW','FISCAL_SEED_DEMO'):
@@ -34,6 +42,7 @@ def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
     settings,secret=load_settings(values)
     settings.update(local_demo=True,seed_demo=seed,external_raw=external,signing_key=root/'signing_key',
                     require_worker=True,migrations_root=Path(env.get('FISCAL_MIGRATIONS_ROOT','/app/migrations')))
+    verify_external_raw(settings)
     return settings,secret
 
 
@@ -51,6 +60,7 @@ def make_local_app(settings,secret,services,private_key=None):
     @app.get('/health/ready')
     def ready():
         try:
+            verify_external_raw(settings)
             from fiscal_sentry.operations.demo_seed import verify_local_receipt
             with connections.acquire() as connection:
                 if 'migrations_root' in settings:

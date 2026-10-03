@@ -66,7 +66,7 @@ FISCAL_ANALYTICS_MEMORY_LIMIT=512MiB FISCAL_SPILL_LIMIT=2GiB \
   docker compose up --wait --wait-timeout 300
 ```
 
-Use `http://localhost:8181` for that port. For durable overrides, copy `.env.example` to `.env` and edit it. The example has no credentials. Defaults are two analytical threads, 256 MiB analytical memory and 1 GiB spill; container limits are 2 GiB bootstrap, 1 GiB API and 2 GiB worker. Leave memory/disk headroom. Invalid budgets fail before application startup. Keep the same overrides/project name for later lifecycle commands.
+Use `http://localhost:8181` for that port. For durable overrides, copy `.env.example` to `.env` and edit it. The example has no credentials. Defaults are two analytical threads, 256 MiB analytical memory and 1 GiB spill; container limits are 2 GiB bootstrap, 1 GiB API and 2 GiB worker. Seed features round memory/spill down to whole decimal MB; registered queries apply the byte ceilings directly. Leave memory/disk headroom. Invalid budgets fail before application startup. Keep the same overrides/project name for later lifecycle commands.
 
 ## Optional external HHS files
 

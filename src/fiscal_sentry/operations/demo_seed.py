@@ -43,7 +43,10 @@ def _context(semantic,settings):
     return semantic|{'run_id':str(uuid4()),'attempt':1,'fingerprint':input_fingerprint(semantic),
         'snapshot_id':input_fingerprint(semantic),'build_root':str(settings['build_root']),
         'artifact_root':str(settings['artifact_root']),'owner_token':str(uuid4()),
-        'resource_limits':{'threads':2,'memory_mb':256,'spill_mb':256,'timeout_seconds':120}}
+        # Feature contracts use decimal MB; round down so a configured byte ceiling is never exceeded.
+        'resource_limits':{'threads':settings.get('analytics_threads',2),
+            'memory_mb':settings.get('analytics_memory_limit_bytes',256*1024**2)//1_000_000,
+            'spill_mb':settings.get('spill_limit_bytes',256*1024**2)//1_000_000,'timeout_seconds':120}}
 
 
 def _counts(db,settings,scenario,work,minimum_lines=100,channel="local-demo"):
@@ -78,7 +81,10 @@ def _counts(db,settings,scenario,work,minimum_lines=100,channel="local-demo"):
     bundles=[package_evidence(candidate,context) for candidate in evaluation['candidates']]
     by_signal={b['signal_id']:b['bundle_id'] for b in bundles}
     staged=work/f'analysis-{minimum_lines}.duckdb'
-    with duckdb.connect(str(staged)) as writer:
+    with duckdb.connect(str(staged),config={'threads':settings.get('analytics_threads',2),
+            'memory_limit':f"{settings.get('analytics_memory_limit_bytes',256*1024**2)}B",
+            'max_temp_directory_size':f"{settings.get('spill_limit_bytes',256*1024**2)}B",
+            'temp_directory':str(Path(settings['build_root'])/'seed-spill')}) as writer:
         writer.execute('CREATE TABLE signal_index(signal_id VARCHAR,bundle_id VARCHAR,payload_json VARCHAR)')
         writer.execute('CREATE TABLE evaluation_index(evaluation_id VARCHAR,payload_json VARCHAR)')
         for candidate in evaluation['candidates']:

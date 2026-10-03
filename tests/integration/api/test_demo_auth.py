@@ -84,3 +84,25 @@ def test_real_environment_factory_checks_worker_and_migration_receipts(db,tmp_pa
     assert client.get('/v1/demo/config').json()['starting_points'] is None
     db.execute("UPDATE local_migration SET sha256=repeat('0',64) WHERE name='001_catalog.sql'")
     assert client.get('/health/ready').status_code==503
+
+
+def test_unseeded_readiness_checks_external_directory_and_recovers(db,tmp_path,signing_key):
+    from fiscal_sentry.operations.demo_seed import seed_local_demo
+    from fiscal_sentry.api.catalog import CatalogReads
+    from fiscal_sentry.operations.local import make_local_app
+    raw=tmp_path/'raw';raw.mkdir();source=raw/'source';source.write_bytes(b'unchanged')
+    cfg={'local_demo':True,'external_raw':True,'seed_demo':False,'raw_root':raw,
+         'auth_mode':'oidc','bind':'0.0.0.0','oidc_issuer':'https://local.example.test',
+         'oidc_audience':'local','oidc_jwks_url':'https://local.example.test/keys'}
+    seed_local_demo(db,cfg)
+    client=TestClient(make_local_app(cfg,b'x'*32,{'catalog':CatalogReads(db),'connection':db},private_key=signing_key),base_url='http://127.0.0.1')
+    assert client.get('/health/ready').status_code==200
+    raw.chmod(0)
+    try:
+        response=client.get('/health/ready')
+        assert response.status_code==503
+        assert str(raw) not in response.text
+    finally:raw.chmod(0o700)
+    assert client.get('/health/ready').status_code==200
+    assert source.read_bytes()==b'unchanged'
+    assert db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==0
