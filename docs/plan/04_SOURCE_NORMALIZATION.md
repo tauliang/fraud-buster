@@ -70,7 +70,7 @@ assert rows[0]['payload'] == rows[1]['payload']
 - Produces: `normalize_cell(dataset: str, row: dict[str, object], policy: dict[str, object]) -> dict[str, object]` — normalized cell, preserved originals and flags.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_normalization_preserves_raw_and_unknown` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_normalization_preserves_raw_and_unknown` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 cell = normalize_cell('ndc', malformed_row, policy)
@@ -79,13 +79,13 @@ assert cell['product_status'] == 'unvalidated'
 assert cell['amount_decimal'] is None
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/curation/test_normalize.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/curation/test_normalize.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Fixture uses ambiguous NDC, blank identifier and nonfinite amount. Test identifier trimming without padding, sentinel dates, malformed month, negative adjustments and decimal tie rounding away from zero including negative ties. Create source-specific normalization modules rather than one growing conditional function; write typed Parquet with row conservation.
+- [x] **Step 3: Implement the declared interface and module boundary.** Fixture uses ambiguous NDC, blank identifier and nonfinite amount. Test identifier trimming without padding, sentinel dates, malformed month, negative adjustments and decimal tie rounding away from zero including negative ties. Create source-specific normalization modules rather than one growing conditional function; write typed Parquet with row conservation.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/curation/test_normalize.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q03 normalization basis`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/curation/test_normalize.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q03 normalization basis`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 04 normalization without destructive repair`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 04 normalization without destructive repair`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 

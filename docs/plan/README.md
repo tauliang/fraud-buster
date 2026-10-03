@@ -13,7 +13,7 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 | 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | Verified on `feat/epic01`; commits `74a6914`, `2ad563a`; [acceptance evidence](../implementation/EPIC01.md) |
 | 02 | [Operational catalog and artifact storage](02_CATALOG_AND_STORAGE.md) | 1 | First complete workflow | Verified on `feat/epic02`; commits `0674e0d`, `2ac7124`; [acceptance evidence](../implementation/EPIC02.md) |
 | 03 | [Verified source registration and downloads](03_SOURCE_INGESTION.md) | 2 | First complete workflow | Verified on `feat/epic03`; story commits `3f7e0cd`, `f2fe3eb`; [acceptance evidence](../implementation/EPIC03.md) includes the review fix and 223 passing tests |
-| 04 | [Physical row lineage and typed facts](04_SOURCE_NORMALIZATION.md) | 3 | First complete workflow | Planned |
+| 04 | [Physical row lineage and typed facts](04_SOURCE_NORMALIZATION.md) | 3 | First complete workflow | Implemented on `feat/epic04`; [acceptance evidence](../implementation/EPIC04.md), final review pending |
 | 05 | [Quality ledger and capability eligibility](05_QUALITY_AND_ELIGIBILITY.md) | 4 | First complete workflow | Planned |
 | 06 | [Count features and batch asset execution](06_FEATURES_AND_ORCHESTRATION.md) | 5 | First complete workflow | Planned |
 | 07 | [R001 rule registry and exact evaluation](07_GROWTH_RULE.md) | 6 | First complete workflow | Planned |
