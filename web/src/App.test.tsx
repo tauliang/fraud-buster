@@ -1,0 +1,48 @@
+import { act,render,screen,waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect,it,vi } from 'vitest';
+import { App } from './App';
+import { mockApi,reviewCase,envelope } from './test/fixtures';
+it('signs in with verified claims, selects a release and signs out',async()=>{
+ mockApi({});render(<App/>);
+ await userEvent.type(screen.getByLabelText('Access token'),'fictional-token');
+ await userEvent.click(screen.getByRole('button',{name:'Sign in'}));
+ expect(await screen.findByText('Signed in as fictional-analyst')).toBeVisible();
+ await screen.findByRole('button',{name:/Inspect/});
+ await userEvent.click(screen.getByRole('button',{name:'Data health'}));
+ await userEvent.click(screen.getByRole('button',{name:'Providers'}));
+ expect(screen.getByText(/Select a signal to inspect/)).toBeVisible();
+ await userEvent.click(screen.getByRole('button',{name:'Runs'}));
+ await userEvent.type(screen.getByLabelText('Run ID'),'fictional-run');await userEvent.click(screen.getByRole('button',{name:'Open run'}));
+ expect(await screen.findByText('Stage: complete')).toBeVisible();
+ await userEvent.click(screen.getByRole('button',{name:'Sign out'}));
+ expect(screen.getByLabelText('Access token')).toHaveValue('');
+});
+it('shows sign-in failures and empty authorized releases',async()=>{
+ const state=mockApi({sessionFails:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again');state.sessionFails=false;state.noSnapshots=true;
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
+ expect(await screen.findByText('No authorized published snapshots are available')).toBeVisible();
+});
+it('offers retry for failed snapshot discovery and rejects failed run reads',async()=>{
+ const state=mockApi({snapshotsFail:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
+ await screen.findByRole('alert');state.snapshotsFail=false;await userEvent.click(screen.getByRole('button',{name:'Retry snapshots'}));
+ await screen.findByRole('button',{name:/Inspect/});await userEvent.click(screen.getByRole('button',{name:'Runs'}));
+ state.runFail=true;await userEvent.type(screen.getByLabelText('Run ID'),'bad');await userEvent.click(screen.getByRole('button',{name:'Open run'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Request could not be completed');
+});
+
+it('creates an exact pinned case, retries lost acknowledgment and opens cases by ID',async()=>{
+ const state=mockApi({caseCreationFails:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByRole('button',{name:'Retry case creation'});state.caseCreationFails=false;await userEvent.click(screen.getByRole('button',{name:'Retry case creation'}));await screen.findByRole('heading',{name:/Case workspace/});expect(state.caseRequests[0].body).toBe(state.caseRequests[1].body);expect(state.caseRequests[0].headers).toEqual(state.caseRequests[1].headers);
+ await userEvent.type(screen.getByLabelText('Review note'),'kept in memory');await userEvent.click(screen.getByRole('button',{name:'Leads'}));await userEvent.click(screen.getByRole('button',{name:'Cases'}));expect(screen.getByLabelText('Review note')).toHaveValue('kept in memory');await userEvent.type(screen.getByLabelText('Case ID'),reviewCase().case_id);await userEvent.click(screen.getByRole('button',{name:'Open case'}));
+});
+it('reports safe sign-in transport failures and fences late case creation after sign-out',async()=>{
+ const state=mockApi({sessionError:true});const original=globalThis.fetch;render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));expect(await screen.findByRole('alert')).toHaveTextContent('Service temporarily unavailable');state.sessionError=false;await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));
+ let release!:(value:Response)=>void;vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cases'?new Promise<Response>(resolve=>{release=resolve;}):original(url,init)));
+ await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await userEvent.click(screen.getByRole('button',{name:'Sign out'}));await act(async()=>release(Response.json(envelope(reviewCase()))));expect(screen.getByLabelText('Access token')).toBeVisible();expect(screen.queryByRole('heading',{name:/Case workspace/})).toBeNull();
+});
+it('recovers case creation after the creation request expires the verified session',async()=>{
+ mockApi();const original=globalThis.fetch;let expired=true;vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cases'&&expired?Promise.resolve(Response.json({code:'unauthenticated'},{status:401})):original(url,init)));
+ render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByLabelText('Access token');expired=false;
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));expect(await screen.findByTestId('case-id')).toHaveTextContent(reviewCase().case_id);expect(screen.queryByText('Creating pinned case…')).toBeNull();
+});

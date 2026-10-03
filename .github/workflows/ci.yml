@@ -44,3 +44,23 @@ jobs:
         run: uv pip check
       - name: Test contracts, settings, PostgreSQL and the analytical stack
         run: uv run --locked python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the locked browser workspace
+        working-directory: web
+        run: npm ci
+      - name: Test every browser module with the 80 percent coverage gate
+        working-directory: web
+        run: npm run coverage
+      - name: Build the browser workspace
+        working-directory: web
+        run: npm run build
+      - name: Install the pinned Chromium test browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Verify the real API and PostgreSQL browser workflow
+        working-directory: web
+        run: npm run e2e

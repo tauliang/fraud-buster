@@ -101,6 +101,28 @@ class CatalogReads:
         if not verify_bundle(bundle): raise IntegrityFailure('Pinned signal evidence is unavailable')
         return public(row['payload']|{'snapshot_id':row['snapshot_id'],'evidence':bundle,'evidence_status':'available'})
 
+    def preview(self,identity,actor,limit):
+        """Bounded source/typed exhibits; raw values remain text, including NaN."""
+        if not 1<=limit<=1000: raise ValueError('Preview limit must be between 1 and 1000')
+        signal=self.signal(identity,actor)
+        bundle=self.one('SELECT payload FROM evidence_bundle WHERE bundle_id=%s',(signal['evidence']['bundle_id'],))['payload']
+        import pyarrow.parquet as pq
+        def rows(name):
+            item=next(f for f in bundle['files'] if f['path']==name)
+            if item['artifact']['bytes']>100*1024**2: raise IntegrityFailure('Preview input exceeds the pilot budget')
+            result=[]
+            try:
+                for batch in pq.ParquetFile(artifact_path(item['artifact'])).iter_batches(batch_size=limit):
+                    result.extend({k:None if v is None else str(v) for k,v in row.items()} for row in batch.to_pylist())
+                    break
+            except (OSError,ValueError): raise IntegrityFailure('Preview input is unavailable') from None
+            return result,item['rows']
+        original,preview_count=rows('exhibits/source-preview.parquet')
+        normalized,total=rows('lineage/contributing-rows.parquet')
+        return {'snapshot_id':signal['snapshot_id'],'scope':signal['scope'],'original':original,
+                'normalized':normalized,'preview_rows':preview_count,'evidence_rows':total,
+                'truncated':len(original)<total or len(normalized)<total,'limit':limit}
+
     def quality(self,snapshot,actor):
         payload=self.snapshot(snapshot,actor); count=payload['context']['count_input']
         return public({'checks':count['foundation_checks'],'ledger':count['ledger'],'capability':count['capability'],

@@ -1,6 +1,6 @@
 # Iteration 11: Analyst workspace and first complete workflow Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** An analyst can inspect a lead, review a case and export evidence.
 
@@ -42,20 +42,20 @@
 - Produces: `LeadQueue({snapshotId}: {snapshotId: string}) -> ReactElement` — health,lead,signal/provider views with coverage context.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_blocked_and_missing_are_not_empty_results` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_blocked_and_missing_are_not_empty_results` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```typescript
 expect(screen.getByText('Analysis blocked')).toBeVisible();
 expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `cd web && npm test -- --run src/features/leads/LeadQueue.test.tsx`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `cd web && npm test -- --run src/features/leads/LeadQueue.test.tsx`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create web/package.json, lockfile, src/api/client.ts, src/features/health and src/features/providers. Use Vitest/Testing Library with deterministic fixtures. Show snapshot/date/role, exact growth values, missing-month gaps, source diagnostic labels and truncated-preview limits. Cursor/filter changes reset pagination; render accessible table alternatives and errors instead of empty queues.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create web/package.json, lockfile, src/api/client.ts, src/features/health and src/features/providers. Use Vitest/Testing Library with deterministic fixtures. Show snapshot/date/role, exact growth values, missing-month gaps, source diagnostic labels and truncated-preview limits. Cursor/filter changes reset pagination; render accessible table alternatives and errors instead of empty queues.
 
-- [ ] **Step 4: Run `cd web && npm test -- --run src/features/leads/LeadQueue.test.tsx` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q01/R02/A02 UI`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `cd web && npm test -- --run src/features/leads/LeadQueue.test.tsx` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q01/R02/A02 UI`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 11 snapshot-aware health and lead screens`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 11 snapshot-aware health and lead screens`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Case workspace and end-to-end path
 
@@ -69,24 +69,24 @@ expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
 - Produces: `CaseWorkspace({caseId}: {caseId: string}) -> ReactElement` — draft-preserving review workflow and audit history.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_review_conflict_and_old_evidence` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_review_conflict_and_old_evidence` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```typescript
 await expect(page.getByText('Case changed; review the latest version')).toBeVisible();
 await expect(page.getByLabel('Review note')).toHaveValue('unsaved explanation');
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `cd web && npx playwright test e2e/review.spec.ts`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `cd web && npx playwright test e2e/review.spec.ts`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Use Playwright synthetic API/database fixtures. Complete source → signal → attached case → disposition → pinned export. Simulate competing analyst update, preserve draft, require explicit reapply; simulate new snapshot while old case stays pinned. Test second-review UI, invalidated approval, keyboard focus, loading/failure and safe download. No unrestricted browser persistence of notes.
+- [x] **Step 3: Implement the declared interface and module boundary.** Use Playwright synthetic API/database fixtures. Complete source → signal → attached case → disposition → pinned export. Simulate competing analyst update, preserve draft, require explicit reapply; simulate new snapshot while old case stays pinned. Test second-review UI, invalidated approval, keyboard focus, loading/failure and safe download. No unrestricted browser persistence of notes.
 
-- [ ] **Step 4: Run `cd web && npx playwright test e2e/review.spec.ts` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C01/C03/C04 UI`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `cd web && npx playwright test e2e/review.spec.ts` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `C01/C03/C04 UI`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 11 case workspace and end-to-end path`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 11 case workspace and end-to-end path`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.

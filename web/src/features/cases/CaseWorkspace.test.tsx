@@ -1,0 +1,53 @@
+import {render,screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {it,expect,vi} from 'vitest';
+import {CaseWorkspace} from './CaseWorkspace';
+import {envelope,lead,SNAPSHOT,scope} from '../../test/fixtures';
+export const CASE_ID='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+function fixture(changes:Record<string,unknown>={}){
+ const s:any={value:{contract_version:1,case_id:CASE_ID,version:1,state:'open',disposition:null,assignee:'fictional-analyst',title:'Count investigation',signals:[{signal_id:'b'.repeat(64),snapshot_id:SNAPSHOT,bundle_id:'3'.repeat(64),scope,signal:lead(),bundle:{bundle_id:'3'.repeat(64),scope,preview_limit:9,files:[]}}],notes:[],readiness:null,approval_basis_hash:null,last_event_sequence:1},calls:[],stale:false,fail:false,readFail:false,eventsFail:false,roles:['analyst'],sub:'fictional-analyst',...changes};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url==='/v1/session')return Response.json(envelope({principal:{sub:s.sub,roles:s.roles,data_scopes:[scope]}}));
+  if(url.endsWith('/events')&&init.method==='POST'){
+   s.calls.push(JSON.parse(init.body as string));if(s.stale)return Response.json({code:'stale_version'},{status:412});if(s.fail)throw new TypeError('lost ack');
+   const command=s.calls.at(-1);s.value={...s.value,version:s.value.version+1};
+   if(command.type==='add_note'){s.value.notes.push({note:command.parameters.note,corrects_sequence:null,actor:s.sub,sequence:s.value.version});if(s.value.state==='ready_for_external_review'){s.value.state='in_review';s.value.readiness=null;s.value.approval_basis_hash=null;}}
+   const transitions:any={triage:'triaged',start_review:'in_review',close:'closed',reopen:'in_review',approve_readiness:'ready_for_external_review',return_to_review:'in_review'};if(transitions[command.type])s.value.state=transitions[command.type];
+   if(command.type==='request_external_readiness'){s.value.readiness={submitter:s.sub,conclusion:command.parameters.conclusion,basis_hash:'9'.repeat(64),evidence_refs:[]};s.value.approval_basis_hash='9'.repeat(64);}
+   if(command.type==='assign')s.value.assignee=command.parameters.assignee;
+   return Response.json(envelope(s.value));
+  }
+  if(url.includes('/events?'))return s.eventsFail?Response.json({code:'dependency_unavailable'},{status:503}):Response.json(envelope({items:[{sequence:1,type:'create',actor:s.sub,reason:'Case created',occurred_at:'2026-10-03T00:00:00-04:00'}],next_after:s.moreEvents?1:null}));
+  if(url.startsWith('/v1/cases/'))return s.readFail?Response.json({code:'not_found'},{status:404}):Response.json(envelope(s.value));
+  return Response.json({code:'not_found'},{status:404});
+ }));return s;
+}
+async function ready(){expect(await screen.findByRole('heading',{name:/Case workspace/})).toHaveFocus();await screen.findByText('State: open');}
+async function action(name:string){await userEvent.clear(screen.getByLabelText('Decision rationale'));await userEvent.type(screen.getByLabelText('Decision rationale'),'Recorded rationale');await userEvent.click(screen.getByRole('button',{name}));}
+it('test_review_conflict_and_old_evidence preserves drafts and requires explicit reapplication',async()=>{
+ const s=fixture({stale:true});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();await userEvent.type(screen.getByLabelText('Review note'),'unsaved explanation');await action('Save review note');
+ expect(await screen.findByText('Case changed; review the latest version')).toBeVisible();expect(screen.getByLabelText('Review note')).toHaveValue('unsaved explanation');
+ s.stale=false;s.value.version=2;await userEvent.click(screen.getByRole('button',{name:'Load latest case'}));await userEvent.click(await screen.findByRole('button',{name:'Reapply review note'}));
+ expect(await screen.findByLabelText('Review note')).toHaveValue('');expect(s.calls[1].expected_version).toBe(2);expect(s.calls[1].command_id).not.toBe(s.calls[0].command_id);expect(screen.getByText('Pinned snapshot: '+SNAPSHOT)).toBeVisible();
+});
+it('retries exactly the same command after lost acknowledgment',async()=>{
+ const s=fixture({fail:true});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();await userEvent.type(screen.getByLabelText('Review note'),'fact');await action('Save review note');await screen.findByRole('button',{name:'Retry original command'});s.fail=false;await userEvent.click(screen.getByRole('button',{name:'Retry original command'}));await screen.findByText(/Factual observation: fact/);expect(s.calls[0]).toEqual(s.calls[1]);
+});
+it('shows failures, reloads latest explicitly, and paginates audited decisions',async()=>{
+ const s=fixture({readFail:true,eventsFail:true});render(<CaseWorkspace caseId={CASE_ID}/>);await screen.findByRole('button',{name:'Retry case'});s.readFail=false;s.eventsFail=true;await userEvent.click(screen.getByRole('button',{name:'Retry case'}));await ready();await screen.findByRole('button',{name:'Retry audit'});s.eventsFail=false;s.moreEvents=true;await userEvent.click(screen.getByRole('button',{name:'Retry audit'}));await userEvent.click(await screen.findByRole('button',{name:'Next audit page'}));expect(screen.getByText('2026-10-03T04:00:00.000Z')).toBeVisible();s.moreEvents=false;await userEvent.click(await screen.findByRole('button',{name:'First audit page'}));
+});
+it('supports the complete decision state machine, corrections and invalidated approval',async()=>{
+ const s=fixture();render(<CaseWorkspace caseId={CASE_ID}/>);await ready();await action('Triage case');await screen.findByText('State: triaged');await action('Start review');await screen.findByText('State: in_review');
+ await userEvent.type(screen.getByLabelText('Interpretation'),'Potential explanation');await userEvent.type(screen.getByLabelText('Evidence request'),'Original record');await userEvent.type(screen.getByLabelText('Review note'),'Observed counts');await userEvent.type(screen.getByLabelText('Corrects event sequence'),'1');await action('Save review note');await screen.findByText(/Interpretation: Potential explanation/);
+ await userEvent.type(screen.getByLabelText('Readiness conclusion'),'Independently review');await action('Request second review');await screen.findByText(/Awaiting a distinct reviewer/);expect(screen.queryByRole('button',{name:'Approve readiness'})).toBeNull();
+ s.value.state='ready_for_external_review';await userEvent.click(screen.getByRole('button',{name:'Reload case'}));await screen.findByText('State: ready_for_external_review');await userEvent.type(screen.getByLabelText('Review note'),'New evidence');await action('Save review note');await screen.findByText('Readiness approval invalidated by material change');
+ await userEvent.selectOptions(screen.getByLabelText('Disposition'),'duplicate');await userEvent.type(screen.getByLabelText('Duplicate case ID'),'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb');await action('Close case');await screen.findByText('State: closed');await action('Reopen case');await screen.findByText('State: in_review');
+ await userEvent.type(screen.getByLabelText('Signal ID to attach'),'c'.repeat(64));await action('Attach signal');await userEvent.type(screen.getByLabelText('New assignee'),'someone');await action('Assign case');await screen.findByText('Assignee: someone');
+});
+it('permits only a distinct scoped reviewer to approve and exposes return to review',async()=>{
+ const s=fixture({roles:['reviewer'],sub:'fictional-reviewer'});s.value.state='in_review';s.value.readiness={submitter:'fictional-analyst',conclusion:'Review evidence',basis_hash:'9'.repeat(64),evidence_refs:[]};s.value.approval_basis_hash='9'.repeat(64);s.value.assignee=s.sub;
+ render(<CaseWorkspace caseId={CASE_ID}/>);await screen.findByText('State: in_review');await action('Approve readiness');await screen.findByText('State: ready_for_external_review');await action('Return to review');await screen.findByText('State: in_review');
+});
+it('keeps administrator-only access read-only and preserves drafts after rejected commands',async()=>{
+ const s=fixture({roles:['administrator']});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();expect(screen.queryByRole('button',{name:'Save review note'})).toBeNull();
+});

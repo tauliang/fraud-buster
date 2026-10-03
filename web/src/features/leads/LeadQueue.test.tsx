@@ -1,0 +1,115 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi } from 'vitest';
+import { LeadQueue } from './LeadQueue';
+import { health, lead, mockApi, SNAPSHOT } from '../../test/fixtures';
+
+describe('snapshot-pinned analyst queue',()=>{
+ it('test_blocked_and_missing_are_not_empty_results',async()=>{
+  mockApi({health:health({outcome:'blocked',capability:'blocked'}),leads:[]});
+  render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByText('Analysis blocked')).toBeVisible();
+  expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
+ });
+ it('test_invalid_or_missing_input',async()=>{
+  mockApi({health:null});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Response is unavailable');
+  expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
+ });
+ it('test_scope_and_provenance',async()=>{
+  mockApi({leads:[lead()]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByRole('button',{name:'Inspect 1234567893 A0001 through 2018-09'})).toBeVisible();
+  expect(screen.getByText(/Medicaid · billing · fictional/)).toBeVisible();
+  expect(screen.getByText(SNAPSHOT)).toBeVisible();
+ });
+ it('shows a genuine completed empty population',async()=>{
+  mockApi({health:health({outcome:'completed_without_signals'}),leads:[]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByText('No signals found')).toBeVisible();
+  expect(screen.getByText(/10 subject\/code\/end-month units/)).toBeVisible();
+ });
+ it('shows safe failures with retry rather than empty results',async()=>{
+  const api=mockApi({failLeads:true});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Service temporarily unavailable');
+  api.failLeads=false;await userEvent.click(screen.getByRole('button',{name:'Retry leads'}));
+  expect(await screen.findByRole('button',{name:/Inspect/})).toBeVisible();
+ });
+ it('resets cursor when rule filters change',async()=>{
+  const api=mockApi({nextCursor:'signed-page',leads:[lead()]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  await userEvent.click(await screen.findByRole('button',{name:'Next page'}));
+  await waitFor(()=>expect(api.urls.some((u:string)=>u.includes('cursor=signed-page'))).toBe(true));
+  await userEvent.selectOptions(screen.getByLabelText('Rule'), 'R001');
+  await waitFor(()=>expect(api.urls.at(-1)).toContain('rule=R001'));
+  expect(api.urls.at(-1)).not.toContain('cursor=');
+ });
+ it('groups windows without replacing signal identities',async()=>{
+  mockApi({leads:[lead(),lead({signal_id:'c'.repeat(64),end_month:'2018-10'})]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  expect(await screen.findByText('2 signal windows')).toBeVisible();
+  expect(screen.getAllByRole('button',{name:/Inspect/})).toHaveLength(2);
+ });
+ it('shows exact growth, preview limits and missing months',async()=>{
+  mockApi({leads:[lead()]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));
+  expect(await screen.findByText('101/25 (4.040000)')).toBeVisible();
+  expect(screen.getByText(/Preview: 9 of 12 rows; truncated/)).toBeVisible();
+  expect(await screen.findByText('Unavailable — missing or suppressed')).toBeVisible();
+  expect(screen.getAllByText('Unqualified source diagnostic').length).toBeGreaterThan(0);
+ });
+ it('clears old snapshot state and ignores late requests',async()=>{
+  const api=mockApi({leads:[lead()]});const r=render(<LeadQueue snapshotId={SNAPSHOT}/>);
+  await screen.findByRole('button',{name:/Inspect/});
+  api.leads=[];api.health=health({outcome:'completed_without_signals'});
+  r.rerender(<LeadQueue snapshotId={'d'.repeat(64)}/>);
+  expect(screen.queryByRole('button',{name:/Inspect/})).not.toBeInTheDocument();
+  expect(await screen.findByText('No signals found')).toBeVisible();
+ });
+});
+
+it('rejects a response belonging to a different snapshot',async()=>{
+ mockApi({wrongSnapshot:true});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
+ expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
+});
+
+it('makes reference limits explicit and resets provider filtering and paging',async()=>{
+ const state=mockApi({nextCursor:'second-page'});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ await screen.findByRole('button',{name:/Inspect/});
+ await userEvent.click(screen.getByRole('button',{name:'Status reconciliation'}));expect(screen.getByText(/Status reconciliation unavailable/)).toBeVisible();
+ await userEvent.click(screen.getByRole('button',{name:'Source issues'}));
+ await userEvent.click(screen.getByRole('button',{name:'Analytical anomalies'}));
+ await userEvent.click(screen.getByRole('button',{name:'Next page'}));
+ await userEvent.click(await screen.findByRole('button',{name:'First page'}));
+ await userEvent.type(screen.getByLabelText('Provider NPI'),'1234567893');
+ await waitFor(()=>expect(state.urls.at(-1)).toContain('subject=1234567893'));
+});
+it.each(['failed','not_evaluable'])('keeps %s separate from clean scans',async(outcome)=>{
+ mockApi({health:health({outcome}),leads:[]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ await screen.findByText(outcome==='failed'?'Analysis failed; no clean result is available.':'Analysis not evaluable; missing observations are not zeros.');
+ expect(screen.queryByText('No signals found')).not.toBeInTheDocument();
+});
+it('shows unmatched pages without claiming a clean scan',async()=>{
+ mockApi({leads:[]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ expect(await screen.findByText('No matching leads on this page')).toBeVisible();
+});
+it('shows unavailable checks and source dates, then recovers source reads',async()=>{
+ const h=health();h.checks={unmeasured:{status:null}} as any;
+ const state=mockApi({health:h,sourcesFail:true});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ await screen.findByRole('alert');expect(screen.getByText('Not evaluated')).toBeVisible();
+ state.sourcesFail=false;await userEvent.click(screen.getByRole('button',{name:'Retry sources'}));await screen.findByText('2018-10-01');
+});
+it('renders absent checks without green status',async()=>{
+ const h=health();h.checks={} as any;mockApi({health:h});render(<LeadQueue snapshotId={SNAPSHOT}/>);
+ expect(await screen.findByText('Source checks: Not evaluated')).toBeVisible();
+});
+it('requires valid detail evidence and allows explicit case handoff',async()=>{
+ const state=mockApi({detailFail:true});let selected='';render(<LeadQueue snapshotId={SNAPSHOT} onCreateCase={value=>{selected=value.signal_id;}}/>);
+ await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await screen.findByText('Evidence unavailable or failed integrity verification');
+ state.detailFail=false;state.historyFail=true;await userEvent.click(screen.getByRole('button',{name:'Retry evidence'}));
+ await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));expect(selected).toBe('b'.repeat(64));
+ await screen.findByRole('button',{name:'Retry history'});state.historyFail=false;await userEvent.click(screen.getByRole('button',{name:'Retry history'}));
+ expect(await screen.findByText('Unavailable — missing or suppressed')).toBeVisible();
+});
+it('labels absent preview metadata rather than inventing row counts',async()=>{
+ const item=lead();const detail={...item,snapshot_id:SNAPSHOT,evidence_status:'available',evidence:{bundle_id:'3'.repeat(64),preview_limit:0,files:[],scope:item.scope},trigger:{...item.trigger,baseline_median:null,scoring_ratios:[],scoring_counts:[null,null,null]}};
+ mockApi({detail});render(<LeadQueue snapshotId={SNAPSHOT}/>);await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));
+ expect(await screen.findByText(/Preview: Unavailable of Unavailable/)).toBeVisible();
+});
