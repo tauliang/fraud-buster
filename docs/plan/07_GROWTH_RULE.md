@@ -70,7 +70,7 @@ with pytest.raises(ValueError):
 - Produces: `evaluate_growth(months: dict[str, int], end_month: str, rule: dict[str, object]) -> dict[str, object]` — outcome, exact trigger, priority factors and evidence row references.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_strict_boundary_missing_month_and_half_median` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_strict_boundary_missing_month_and_half_median` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert evaluate_growth(window_100, '2018-09', rule)['outcome'] == 'completed_without_signals'
@@ -78,13 +78,13 @@ assert evaluate_growth(window_101, '2018-09', rule)['outcome'] == 'completed_wit
 assert evaluate_growth(missing_month, '2018-09', rule)['outcome'] == 'not_evaluable'
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_growth.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/detection/test_growth.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Fixtures use baseline [20,22,24,26,28,30] and scores [100,120,150] or [101,120,150]. Add zero-median and .5-median cases; use exact arithmetic. Define evaluate_rule_snapshot(feature_manifest, context) -> dict in detection/batch.py; conserve subject/code/end-month outcomes, group windows by stable lead family and never use unqualified money for ordering.
+- [x] **Step 3: Implement the declared interface and module boundary.** Fixtures use baseline [20,22,24,26,28,30] and scores [100,120,150] or [101,120,150]. Add zero-median and .5-median cases; use exact arithmetic. Define evaluate_rule_snapshot(feature_manifest, context) -> dict in detection/batch.py; conserve subject/code/end-month outcomes, group windows by stable lead family and never use unqualified money for ordering.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/detection/test_growth.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R01/R02/R03`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/detection/test_growth.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R01/R02/R03`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 07 exact nine-month evaluator`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 07 exact nine-month evaluator`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 

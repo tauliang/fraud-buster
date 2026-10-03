@@ -72,3 +72,9 @@ The completion manifest hashes every payload file and lists bytes, schema versio
 Source preview is capped at 1,000 rows in the pilot and clearly labeled; the full lineage reference remains intact. Packaging must recompute the exact trigger, confirm exclusions, verify locators against original files and preserve unresolved interpretation. A bundle failure blocks that candidate's publication and makes the incomplete evaluation visible.
 
 A case export is a distinct artifact: frozen analytical bundles plus case events through a pinned sequence/version and external-source references. Exporting must not mutate the original analytical bundle. External assertions carry citation, retrieval date and supplied-document hash when available.
+
+### Iteration 07 executable boundary
+
+The local `evaluate_rule_snapshot` consumer requires the pinned feature manifest hash, original feature run context, sealed count capability, complete quality ledger and resolved rule. Rule implementation provenance is independent of the feature transform commit, so a new rule can evaluate an existing feature snapshot. Each observed subject/code is enumerated across the monthly asset's observed coverage, including ends without nine months of history; those units remain `not_evaluable`. This coverage is observed public-release coverage, not a claim that absent source months contain zero activity. A bounded `max_units` rejects excessive enumeration before producing units. Corrupt artifacts or lineage fail the entire evaluation with unknown counts and no partial candidates. Candidates remain unpublished until the evidence/publication iteration.
+
+Exact fractions drive comparisons and queue ordering. Displays use fixed decimal places and integer half-up rounding. Lead families bind the rule family, billing subject, program, HCPCS and cohort; signal identities additionally bind the rule/configuration, source snapshot/scope and window.
