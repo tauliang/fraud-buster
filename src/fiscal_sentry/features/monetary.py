@@ -37,6 +37,9 @@ class MonetaryInput(BaseModel):
 def build_monetary_features(input_manifest:dict[str,object],context:dict[str,object])->dict[str,object]:
     begin=monotonic();data=MonetaryInput.model_validate(input_manifest).model_dump()
     run=RunContext.model_validate(context);quality=QualityPolicy.model_validate(data['quality_policy'])
+    def check_deadline():
+        if monotonic()-begin>run.resource_limits.timeout_seconds:raise CapabilityBlocked('Monetary build exceeded its deadline')
+    check_deadline()
     ledger=validate_ledger(data['ledger']);given=data['qualification']
     if given.get('qualification_id')!=canonical_id('monetary_qualification',{k:v for k,v in given.items() if k!='qualification_id'}):raise ValueError('Monetary qualification seal changed')
     if (ledger['capability']!='monetary_comparison' or ledger['scope']!=quality.scope.model_dump()
@@ -76,9 +79,10 @@ def build_monetary_features(input_manifest:dict[str,object],context:dict[str,obj
     for batch in source.iter_batches(batch_size=1024):
         loaded_bytes+=batch.nbytes
         if loaded_bytes>run.resource_limits.memory_mb*1024**2//4:raise CapabilityBlocked('Monetary input exceeds the memory budget')
-        if monotonic()-begin>run.resource_limits.timeout_seconds:raise CapabilityBlocked('Monetary build exceeded its deadline')
+        check_deadline()
         rows.extend(batch.to_pylist())
     if build_ledger(rows,'monetary_comparison',data['quality_policy'])!=ledger:raise ValueError('Monetary source population differs from its pinned ledger')
+    check_deadline()
     selected={r['source_row_id'] for r in ledger['row_sets']['selected']['locators']}
     categories={r['source_row_id']:category for category,rs in ledger['row_sets'].items() for r in rs['locators']}
     policy=data['policy'];comparison=policy['comparison'];groups=defaultdict(list);originals=[]
@@ -86,6 +90,7 @@ def build_monetary_features(input_manifest:dict[str,object],context:dict[str,obj
         decimal_context.prec=80
         diagnostic=Decimal(0);qualified=Decimal(0);benchmark=Decimal(0)
         for row in rows:
+            check_deadline()
             normalized,status,difference=amount(row.get('source_amount_raw'))
             if status!=row.get('amount_status') or normalized!=row.get('amount_decimal'):raise IntegrityFailure('Monetary normalization does not match preserved originals')
             originals.append({k:row[k] for k in ('source_row_id','source_revision_id','row_group','row_in_group','physical_ordinal')}|
@@ -100,9 +105,14 @@ def build_monetary_features(input_manifest:dict[str,object],context:dict[str,obj
             try:
                 raw_units=row.get('comparable_units')
                 if isinstance(raw_units,bool) or not isinstance(raw_units,(str,Decimal,int)):raise ValueError()
+                if isinstance(raw_units,str) and len(raw_units)>4096:return blocked(['comparable_units_precision_unsupported'])
                 units=Decimal(raw_units)
                 if not units.is_finite() or not 0<units<Decimal('1e36'):raise ValueError()
             except (ValueError,InvalidOperation):return blocked(['comparable_units_unavailable'])
+            if units.as_tuple().exponent < -1024:return blocked(['comparable_units_precision_unsupported'])
+            rate=Decimal(comparison['unit_rate']) if comparison['method']=='approved_unit_rate' else Decimal(1)
+            decimal_context.prec=max(decimal_context.prec,len(units.as_tuple().digits)+len(rate.as_tuple().digits)+4,
+                36-min(units.as_tuple().exponent,0)+len(str(len(rows)))+4)
             expected=None
             if comparison['method']=='approved_unit_rate':
                 expected,expected_status,_=amount(units*Decimal(comparison['unit_rate']))
@@ -113,6 +123,7 @@ def build_monetary_features(input_manifest:dict[str,object],context:dict[str,obj
             groups[key].append({'source_row_id':row['source_row_id'],'amount':normalized,'units':units,'benchmark':expected})
         features=[]
         for (provider,code,month),cells in sorted(groups.items()):
+            check_deadline()
             observed=sum((cell['amount'] for cell in cells),Decimal(0));expected=None
             if comparison['method']=='approved_unit_rate':expected=sum((cell['benchmark'] for cell in cells),Decimal(0))
             if any(amount(value)[1]!='valid' for value in ([observed] if expected is None else [observed,expected,observed-expected])):return blocked(['decimal_overflow'])
@@ -134,9 +145,23 @@ def build_monetary_features(input_manifest:dict[str,object],context:dict[str,obj
     with tempfile.TemporaryDirectory(prefix='.monetary-',dir=run.build_root) as temporary:
         from fiscal_sentry.runtime.build_context import assert_attempt_owner
         assert_attempt_owner(run.model_dump())
+        staged=[];staging_bytes=0
         for name,payload,count in [('features',{'contract_version':1,'snapshot_id':run.snapshot_id,'policy':policy,'features':features},len(features)),('evidence',evidence,len(rows))]:
-            path=Path(temporary)/(name+'.json');path.write_bytes(canonical_json(payload))
-            manifest=commit_artifact(path,Path(run.artifact_root),hashlib.sha256(path.read_bytes()).hexdigest())
+            check_deadline()
+            encoded=canonical_json(payload)
+            check_deadline()
+            staging_bytes+=len(encoded)
+            if staging_bytes>run.resource_limits.spill_mb*1024**2:raise CapabilityBlocked('Monetary JSON staging exceeds the spill budget')
+            path=Path(temporary)/(name+'.json');path.write_bytes(encoded)
+            check_deadline()
+            staged.append((name,path,count,hashlib.sha256(encoded).hexdigest()))
+        for name,path,count,digest in staged:
+            check_deadline();assert_attempt_owner(run.model_dump())
+            manifest=commit_artifact(path,Path(run.artifact_root),digest)
+            check_deadline()
             outputs.append(manifest|{'rows':count,'schema_version':'monetary-'+name+'-v1','partition_bounds':{'code':policy['code']}})
-    return validate_manifest(basis|{'asset_version':version,'run_id':run.run_id,'state':'complete','status':'available','reasons':[],
+    check_deadline()
+    result=validate_manifest(basis|{'asset_version':version,'run_id':run.run_id,'state':'complete','status':'available','reasons':[],
         'outputs':outputs,'resource_limits':run.resource_limits.model_dump(),'checks':[{'name':'monetary_qualification','outcome':'passed'},{'name':'complete_population_replay','outcome':'passed'}]})
+    check_deadline()
+    return result

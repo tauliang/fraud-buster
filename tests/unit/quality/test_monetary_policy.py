@@ -70,3 +70,9 @@ def test_rate_needs_its_own_matching_readable_evidence(tmp_path):
 def test_contract_version_is_not_boolean(tmp_path):
     policy,evidence=approved(tmp_path)
     with pytest.raises(ValueError):qualify_monetary_policy(policy|{'contract_version':True},evidence)
+
+
+def test_rate_precision_is_bounded_before_approval(tmp_path):
+    policy,evidence=approved(tmp_path)
+    policy['comparison']['unit_rate']='1e-1000000'
+    with pytest.raises(ValueError):qualify_monetary_policy(policy,evidence)

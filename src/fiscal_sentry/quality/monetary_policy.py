@@ -12,7 +12,7 @@ from fiscal_sentry.storage.mounts import artifact_path
 class Comparison(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
     method: Literal['exposure_only','approved_unit_rate']
-    unit_rate: str | None=None
+    unit_rate: Annotated[str,Field(max_length=4096)] | None=None
     rate_basis: Text | None=None
 
     @field_validator('unit_rate')
@@ -21,7 +21,7 @@ class Comparison(BaseModel):
         if value is not None:
             try:rate=Decimal(value)
             except InvalidOperation:raise ValueError('Rate must be a decimal string') from None
-            if not rate.is_finite() or not 0<rate<Decimal('1e36'):raise ValueError('Rate must be finite and positive')
+            if not rate.is_finite() or not 0<rate<Decimal('1e36') or rate.as_tuple().exponent < -1024:raise ValueError('Rate must be finite and positive')
         return value
 
 

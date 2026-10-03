@@ -112,3 +112,51 @@ def test_runtime_budget_change_does_not_mutate_semantic_artifacts(tmp_path):
     m,c=feature_input(tmp_path);first=build_monetary_features(m,c)
     second=build_monetary_features(m,c|{'resource_limits':c['resource_limits']|{'memory_mb':128}})
     assert first['asset_version']==second['asset_version'] and first['outputs']==second['outputs']
+
+
+def test_high_precision_units_do_not_round_twice_at_a_cent_boundary(tmp_path):
+    m,c=feature_input(tmp_path)
+    m,c=rewrite(m,c,tmp_path,lambda rows:rows[0].update(comparable_units='0.0024'+'9'*100))
+    result=build_monetary_features(m,c)
+    assert result['benchmark_amount']=='4.00'
+    evidence=json.loads(artifact_path(result['outputs'][1]).read_bytes())
+    assert evidence['features'][0]['benchmark_amount']=='0.00'
+
+
+@pytest.mark.parametrize('phase',['replay','calculation','publication'])
+def test_deadline_cannot_expire_and_still_publish_completion(tmp_path,monkeypatch,phase):
+    import fiscal_sentry.features.monetary as module
+    from fiscal_sentry.contracts.errors import CapabilityBlocked
+    m,c=feature_input(tmp_path);clock=[0.]
+    monkeypatch.setattr(module,'monotonic',lambda:clock[0])
+    if phase=='replay':
+        original=module.build_ledger
+        def replay(*args,**kwargs):
+            result=original(*args,**kwargs);clock[0]=31.;return result
+        monkeypatch.setattr(module,'build_ledger',replay)
+    elif phase=='calculation':
+        original=module.amount
+        def calculate(*args,**kwargs):
+            result=original(*args,**kwargs);clock[0]=31.;return result
+        monkeypatch.setattr(module,'amount',calculate)
+    else:
+        original=module.commit_artifact
+        def publish(*args,**kwargs):
+            result=original(*args,**kwargs);clock[0]=31.;return result
+        monkeypatch.setattr(module,'commit_artifact',publish)
+    with pytest.raises(CapabilityBlocked):build_monetary_features(m,c)
+
+
+def test_json_staging_cannot_exceed_declared_spill_budget(tmp_path):
+    from fiscal_sentry.contracts.errors import CapabilityBlocked
+    m,c=feature_input(tmp_path)
+    m['policy'],m['policy_evidence']=approved(tmp_path,source_interpretation='fictional-'+('x'*400000))
+    m,c=repin(m,c);c['resource_limits']['spill_mb']=1
+    with pytest.raises(CapabilityBlocked):build_monetary_features(m,c)
+
+
+def test_unbounded_unit_exponent_is_explicitly_unavailable(tmp_path):
+    m,c=feature_input(tmp_path)
+    m,c=rewrite(m,c,tmp_path,lambda rows:rows[0].update(comparable_units='1e-1000000'))
+    result=build_monetary_features(m,c)
+    assert result['status']=='blocked' and 'comparable_units_precision_unsupported' in result['reasons']
