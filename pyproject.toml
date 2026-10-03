@@ -26,6 +26,9 @@ dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "uv==0.12.22"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"config/adapters" = "fiscal_sentry/ingestion/adapters"
+
 [tool.coverage.run]
 branch = true
 source = ["fiscal_sentry"]

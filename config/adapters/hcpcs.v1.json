@@ -1,0 +1,48 @@
+{
+  "contract_version": 1,
+  "mapping_version": "1",
+  "schema_version": "1",
+  "key": "hcpcs",
+  "dataset_id": "medicaid-provider-spending",
+  "program": "Medicaid",
+  "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending/",
+  "pinned_release": "2026-02-09",
+  "pinned_artifact_sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+  "required_columns": {
+    "BILLING_PROVIDER_NPI_NUM": {
+      "type": "string",
+      "logical": "billing_npi"
+    },
+    "SERVICING_PROVIDER_NPI_NUM": {
+      "type": "string",
+      "logical": "servicing_npi"
+    },
+    "HCPCS_CODE": {
+      "type": "string",
+      "logical": "hcpcs"
+    },
+    "CLAIM_FROM_MONTH": {
+      "type": "string",
+      "logical": "service_month"
+    },
+    "TOTAL_PATIENTS": {
+      "type": "int64",
+      "logical": "beneficiaries"
+    },
+    "TOTAL_CLAIM_LINES": {
+      "type": "int64",
+      "logical": "released_lines"
+    },
+    "TOTAL_PAID": {
+      "type": "double",
+      "logical": "source_amount"
+    }
+  },
+  "allowed_additive_columns": {},
+  "additive_policy": "only_reviewed_additions_are_ignored",
+  "source_dates": {
+    "release": "2026-02-09",
+    "coverage_start": "2018-01",
+    "coverage_end": "2024-12"
+  }
+}

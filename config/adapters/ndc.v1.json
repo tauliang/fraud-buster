@@ -1,0 +1,48 @@
+{
+  "contract_version": 1,
+  "mapping_version": "1",
+  "schema_version": "1",
+  "key": "ndc",
+  "dataset_id": "medicaid-provider-spending-ndc",
+  "program": "Medicaid",
+  "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending-ndc/",
+  "pinned_release": "2026-07-24",
+  "pinned_artifact_sha256": "a8fe08f7bde9cb4090df1c9795428b57680f0ad643b9371dbf1490e871b7c782",
+  "required_columns": {
+    "BILLING_PROVIDER_NPI_NUM": {
+      "type": "string",
+      "logical": "billing_npi"
+    },
+    "PRESCRIBING_PROVIDER_NPI_NUM": {
+      "type": "string",
+      "logical": "prescribing_npi"
+    },
+    "NATIONAL_DRUG_CODE": {
+      "type": "string",
+      "logical": "ndc"
+    },
+    "CLAIM_FROM_MONTH": {
+      "type": "string",
+      "logical": "service_month"
+    },
+    "TOTAL_UNIQUE_BENEFICIARIES": {
+      "type": "int64",
+      "logical": "beneficiaries"
+    },
+    "TOTAL_CLAIM_LINES": {
+      "type": "int64",
+      "logical": "released_lines"
+    },
+    "TOTAL_PAID": {
+      "type": "double",
+      "logical": "source_amount"
+    }
+  },
+  "allowed_additive_columns": {},
+  "additive_policy": "only_reviewed_additions_are_ignored",
+  "source_dates": {
+    "release": "2026-07-24",
+    "coverage_start": "2018-01",
+    "coverage_end": "2024-12"
+  }
+}
