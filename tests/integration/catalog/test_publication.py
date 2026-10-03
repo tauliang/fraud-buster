@@ -155,7 +155,7 @@ def test_stored_evaluation_and_retention_are_complete(db,publication):
     assert summary['counts']=={'enumerated':10,'triggered':2,'nontriggered':0,'not_evaluable':8}
     assert 'units' not in summary and 'candidates' not in summary
     assert db.execute('SELECT count(*) FROM artifact_dependency').fetchone()[0]>=8
-    assert db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='review_case'").fetchone()[0]==0
+    assert db.execute('SELECT count(*) FROM review_case').fetchone()[0]==0
 
 
 def test_clean_snapshot_still_verifies_original_source_identity(clean_publication):
