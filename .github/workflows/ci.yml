@@ -40,10 +40,12 @@ jobs:
         run: uv python install 3.12.14
       - name: Install the locked project and development dependencies
         run: uv sync --locked --python 3.12.14
+      - name: Install the separately locked experimental model dependencies
+        run: uv pip install --require-hashes -r requirements/models.lock
       - name: Check declared dependencies
         run: uv pip check
       - name: Test contracts, settings, PostgreSQL and the analytical stack
-        run: uv run --locked python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q
+        run: uv run --locked --no-sync python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24.19.0'
