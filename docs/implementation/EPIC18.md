@@ -30,3 +30,5 @@ Rulings made during implementation and review (in decision order):
 - Identity views record observation pairs without transitive clustering — the version-1 interface reviews individual pairs and never infers missing identifiers — cost if wrong: design and qualify a separate cluster contract.
 
 Final verification after the review fix: 820 Python tests passed, 91.76% branch-inclusive coverage; 80 web tests passed, 96.79% statement and 93.56% branch coverage (LinkReview: 92.06% statement, 85.50% branch); eight browser tests passed; production build and whitespace checks passed. Story commits e09d0c2 and 8285249 were individually pushed. GitHub run 37152850764 at 8285249 also executed no steps because account billing/spending-limit settings prevented startup.
+
+Pull request: [#72](https://github.com/tauliang/fiscal-sentry/pull/72), targeting main from feat/epic18. Review fix commit: 459994a.
