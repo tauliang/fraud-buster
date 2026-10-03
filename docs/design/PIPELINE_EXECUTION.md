@@ -48,6 +48,8 @@ Transfer backoff starts at two seconds, doubles with jitter and caps at sixty se
 
 Iteration 03 pins local source schema/mapping contracts and verifies raw files in place, publishing only compact import receipts. Raw mounts remain read-only and must be retained while referenced. Transfer identity includes pinned source metadata, bounds and allowed hosts. Its five-attempt budget persists across process resumes; a terminal failure requires an explicit reviewed reset operation or changed input/configuration before new work. Verified closed staging is rehashed before cache/recovery reuse, and failed storage or transfer work cannot appear as a registered revision.
 
+The per-attempt deadline includes connection establishment, response headers and streamed body reads. Header receipt uses a bounded worker and socket shutdown on expiry, so slow header traffic cannot extend the attempt. An already-running resolver may finish in the background; cancellation prevents that worker from issuing a subsequent request.
+
 ## Source adapter and quality flow
 
 Read deterministic row-group batches and assign locators before transformation. Map exact source names from a versioned adapter contract. Trim identifier strings, parse month, preserve originals, validate counts and amounts, then write typed original-grain partitions. Structural rejection records the locator and error; available original bytes remain recoverable.

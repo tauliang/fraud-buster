@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import threading
 import socket
+import time
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.parse import urlsplit
@@ -33,6 +34,20 @@ def server_factory(tmp_path):
                 requests.append({"path": self.path, "range": self.headers.get("Range"), "if_range": self.headers.get("If-Range")})
                 plan = plans.pop(0) if plans else {"body": BODY}
                 body = plan.get("body", b"")
+                if plan.get("slow_headers"):
+                    try:
+                        self.wfile.write(b"HTTP/1.1 200 OK\r\n")
+                        self.wfile.flush()
+                        for number in range(6):
+                            time.sleep(0.3)
+                            self.wfile.write(f"X-Slow-{number}: fixture\r\n".encode())
+                            self.wfile.flush()
+                        self.wfile.write(f"Content-Length: {len(body)}\r\nETag: \"v1\"\r\n\r\n".encode()+body)
+                        self.wfile.flush()
+                    except (BrokenPipeError,ConnectionResetError):
+                        pass
+                    self.close_connection = True
+                    return
                 self.send_response(plan.get("status", 200))
                 headers = {"Content-Length": str(len(body)), "ETag": '"v1"'} | plan.get("headers", {})
                 for key, value in headers.items():
@@ -297,3 +312,20 @@ def test_completed_transfer_survives_lost_acknowledgement(server_factory):
     assert recovered["state"] == "verified"
     assert recovered["staged_path"] == first["staged_path"]
     assert len(requests) == 1
+
+
+def test_slow_response_headers_obey_total_attempt_deadline(server_factory, monkeypatch):
+    source, settings, requests, _ = server_factory([{"body": BODY, "slow_headers": True}] * 5)
+    port = settings["test_server_port"]
+    monkeypatch.setattr("fiscal_sentry.ingestion.downloads.http.client.HTTPSConnection",
+        lambda host, port_arg, timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout))
+    del settings["transport"]
+    start = time.monotonic()
+    result = fetch_source(source | {"timeout_seconds": 1}, settings)
+    elapsed = time.monotonic() - start
+    assert result["state"] == "failed"
+    assert result["error_code"] == "retry_exhausted"
+    assert result["attempts"] == 5
+    assert len(requests) == 5
+    assert elapsed < 6.5  # Five one-second attempts, with scheduling headroom.
+    assert json.loads(Path(result["state_path"]).read_text())["result"] == result

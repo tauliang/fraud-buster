@@ -10,7 +10,10 @@ import os
 from pathlib import Path
 import random
 import re
+import queue
+import socket
 import stat
+import threading
 import time
 from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
@@ -40,19 +43,64 @@ class _Response:
 
 
 def https_transport(url, headers, timeout):
-    """No automatic redirects; each target is validated by the owning transfer."""
+    """Bound connection and header receipt by a total deadline; never redirect."""
     parsed = urlsplit(url)
     connection = http.client.HTTPSConnection(parsed.hostname, parsed.port or 443, timeout=timeout)
+    deadline = time.monotonic() + timeout
+    results = queue.Queue(maxsize=1)
+    cancelled = threading.Event()
+    publication = threading.Lock()
+
+    def receive():
+        result = None
+        try:
+            connection.connect()
+            # A resolver already running cannot be interrupted. Never issue a
+            # request if it finishes after the caller has cancelled this attempt.
+            if cancelled.is_set():
+                return
+            path = parsed.path or "/"
+            if parsed.query:
+                path += "?" + parsed.query
+            connection.request("GET", path, headers=headers)
+            sock = connection.sock
+            result = _Response(connection.getresponse(), connection, sock)
+        except BaseException as error:
+            result = error
+        finally:
+            with publication:
+                if cancelled.is_set():
+                    if isinstance(result, _Response):
+                        result.close()
+                    connection.close()
+                else:
+                    if isinstance(result, BaseException):
+                        connection.close()
+                    results.put(result)
+
+    threading.Thread(target=receive, daemon=True).start()
     try:
-        path = parsed.path or "/"
-        if parsed.query:
-            path += "?" + parsed.query
-        connection.request("GET", path, headers=headers)
-        sock = connection.sock
-        return _Response(connection.getresponse(), connection, sock)
-    except BaseException:
-        connection.close()
-        raise
+        result = results.get(timeout=max(0, deadline - time.monotonic()))
+    except queue.Empty:
+        with publication:
+            cancelled.set()
+            # shutdown also interrupts HTTPResponse's buffered socket reader.
+            if connection.sock is not None:
+                try:
+                    connection.sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            connection.close()
+            try:
+                late = results.get_nowait()
+            except queue.Empty:
+                late = None
+            if isinstance(late, _Response):
+                late.close()
+        raise TimeoutError("Source connection and headers exceeded the attempt deadline") from None
+    if isinstance(result, BaseException):
+        raise result
+    return result
 
 
 class _Store:
