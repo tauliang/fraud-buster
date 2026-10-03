@@ -42,7 +42,7 @@
 - Produces: `build_count_features(input_manifest: dict[str, object], context: dict[str, object]) -> dict[str, object]` — monthly feature and complete contributing-row manifests.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_features_preserve_missing_month_and_grain` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_features_preserve_missing_month_and_grain` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 result = build_count_features(sparse_month_input, run_context)
@@ -50,13 +50,13 @@ assert load_feature(result, '2018-02') is None
 assert load_feature(result, '2018-01')['lines'] == 30
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/features/test_monthly.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/features/test_monthly.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Define dbt_project.yml, models/facts/hcpcs_qualified.sql, models/features/hcpcs_monthly.sql and models/schema.yml. Fixture has two servicing NPIs with 12 and 18 lines in January and no February; load_feature is a test helper. Sum qualified lines only; do not aggregate distinct beneficiaries. Persist source row sets and exclusions.
+- [x] **Step 3: Implement the declared interface and module boundary.** Define dbt_project.yml, models/facts/hcpcs_qualified.sql, models/features/hcpcs_monthly.sql and models/schema.yml. Fixture has two servicing NPIs with 12 and 18 lines in January and no February; load_feature is a test helper. Sum qualified lines only; do not aggregate distinct beneficiaries. Persist source row sets and exclusions.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/features/test_monthly.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R02 aggregation basis`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/features/test_monthly.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R02 aggregation basis`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 qualified monthly count model`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 qualified monthly count model`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Dagster assets with private build ownership
 
@@ -70,7 +70,7 @@ assert load_feature(result, '2018-01')['lines'] == 30
 - Produces: `build_assets(resolved_inputs: dict[str, object], context: dict[str, object]) -> dict[str, object]` — validated asset manifests and execution state.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_separate_build_roots_and_failed_contract` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_separate_build_roots_and_failed_contract` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert root_for(run_a) != root_for(run_b)
@@ -78,17 +78,17 @@ result = build_assets(contract_failed_input, run_context)
 assert result['features_built'] is False
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/pipelines/test_assets.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/pipelines/test_assets.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fiscal-sentry build --input-manifest PATH for the foundation/count chain.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fiscal-sentry build --input-manifest PATH for the foundation/count chain.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/pipelines/test_assets.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P02 execution basis/O02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/pipelines/test_assets.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P02 execution basis/O02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 dagster assets with private build ownership`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 06 dagster assets with private build ownership`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.

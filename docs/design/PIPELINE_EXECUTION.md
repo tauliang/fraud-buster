@@ -98,3 +98,11 @@ Snapshot registration can use staged compact index rows to avoid an excessively 
 A reconciler compares run state, Dagster state, completion manifests and catalog readiness. It can resume publication of a fully verified build or mark an incomplete build failed. Retry uses a new attempt ID under the same fingerprint and never overwrites completed objects. Lease expiry permits dispatch retry, not blind concurrent writers in the same build directory. Check run ownership/fencing token before outputs or publication.
 
 Retain failed staging for seven days by default, configurable. Preserve referenced evidence indefinitely until an explicit retention policy permits removal. Garbage collection uses a catalog inventory, grace period and recheck before deletion. Never derive deletion solely from file age.
+
+## Iteration 06 local execution contract
+
+Count input envelopes pin a complete typed-facts artifact, quality policy/ledger, count capability record and foundation check outcomes. Run fingerprints include the facts hash, ledger/decision identities, sorted revision/reference/policy/configuration sets, transform commit, dependency lock and runtime. The provisional feature snapshot uses this fingerprint; catalog readiness and channel activation remain the later publication step.
+
+Monthly models aggregate qualified released lines across servicing cells at billing NPI/program/HCPCS/month. They do not aggregate beneficiary counts or fill absent months. Full lineage includes physical locators, exclusions and the expression hash. Selected normalized NPIs must match their qualified raw identifiers.
+
+The local runner admits one analytical build per configured build root. Each run/attempt claims a permanent owner/input marker and a nonblocking writer lock; new owners or semantic inputs require a new attempt/run. No lease expiry grants takeover. dbt writes have an additional lock per private database, four initial threads, explicit memory/spill ceilings and a timeout. Orchestrated count artifacts are fenced before publication. Retry verifies source and completed output artifacts. Completed local execution receipts do not imply a ready or active catalog snapshot.
