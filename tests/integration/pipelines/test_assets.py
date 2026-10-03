@@ -216,3 +216,51 @@ def test_dagster_resource_claims_private_attempt(sparse_month_input,run_context,
         with pytest.raises(IdempotencyConflict):
             with claim_build(run_context):
                 pass
+
+
+
+def test_configured_definitions_execute_with_default_settings(sparse_month_input,run_context,tmp_path):
+    from dagster import DagsterInstance, execute_job
+    from dagster._core.code_pointer import ModuleCodePointer
+    from dagster._core.definitions.reconstruct import ReconstructableJob, ReconstructableRepository
+    path=tmp_path/'configured-envelope.json'
+    path.write_text(json.dumps({'inputs':sparse_month_input,'context':run_context}))
+    instance_root=tmp_path/'dagster-instance'
+    instance_root.mkdir()
+    with DagsterInstance.local_temp(tempdir=str(instance_root),
+            overrides={'telemetry':{'enabled':False}}) as instance:
+        job=ReconstructableJob(ReconstructableRepository(
+            ModuleCodePointer('fiscal_sentry.pipelines.definitions','defs',None)),'__ASSET_JOB')
+        result=execute_job(job,instance=instance,
+            run_config={'resources':{'bundle':{'config':{'input_manifest':str(path)}}}})
+        assert result.success
+
+
+@pytest.mark.parametrize('field',['all','decision_id','policy_hash','policy_basis'])
+def test_malformed_nested_capability_is_rejected(sparse_month_input,run_context,tmp_path,monkeypatch,capsys,field):
+    from fiscal_sentry.cli import main
+    bad=deepcopy(sparse_month_input)
+    if field=='all':
+        bad['capability']={}
+    else:
+        del bad['capability'][field]
+    with pytest.raises(ValueError):
+        build_assets(bad,run_context)
+    path=tmp_path/'malformed.json'
+    path.write_text(json.dumps({'inputs':bad,'context':run_context}))
+    monkeypatch.setattr(sys,'argv',['fiscal-sentry','build','--input-manifest',str(path)])
+    assert main()==2
+    result=json.loads(capsys.readouterr().out)
+    assert result['state']=='failed' and not result['features_built']
+    assert result['error_code']=='invalid_input'
+
+
+def test_malformed_ledger_is_input_validation_error(sparse_month_input):
+    from fiscal_sentry.features.contracts import CountInput
+    from fiscal_sentry.contracts.identity import canonical_id
+    data=deepcopy(sparse_month_input)
+    malformed={'contract_version':1,'kind':'source_quality'}
+    malformed['ledger_id']=canonical_id('quality_ledger',malformed)
+    data['ledger']=malformed
+    with pytest.raises(ValueError):
+        CountInput.model_validate(data)

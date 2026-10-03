@@ -31,3 +31,15 @@ Focused suite: **29 passed, 91.03% branch-aware coverage across the feature, pip
 Private completion does not activate a catalog snapshot or channel. This local POSIX implementation requires a catalog fencing coordinator before distributed workers. Larger cohorts retain Epic 05's explicit materialization bound.
 
 Final Story 06.2 verification: **371 tests passed, 91.30% branch-aware full-package coverage**; each new module exceeds 80%. Serialized policy timestamps round-trip through strict JSON-mode validation (RED→GREEN). The packaged wheel successfully executed real Dagster/dbt models and a verified retry outside the source checkout.
+
+Story 06.2 pushed commit: `2a565de`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37087236224).
+
+## Final review
+
+One fresh whole-branch reviewer found two Important issues and no Critical or Minor findings. The configured Dagster definitions now explicitly select the in-process executor, preserving the resource-held local build lock and in-memory IO manager. A real default-configured repository launch reproduced the failure before the fix and passed afterward.
+
+Capability payloads now have a strict versioned schema and identity seal. Missing decision ID, policy hash, policy basis or the entire capability record are expected validation errors; the CLI returns JSON failure and exit code 2. Related malformed quality ledgers are also rejected at the input boundary. All five reviewer regression cases plus the related ledger case failed before their fixes and passed afterward. Genuine programmer defects still propagate.
+
+Final command: `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` — **377 passed, 91.36% branch-aware coverage**. Every new module exceeds 80%.
+
+Review rulings: full-source/out-of-core performance remains deferred under the bounded-cohort contract (cost if wrong: measure capacity or implement out-of-core execution before full-source qualification); distributed takeover remains outside local POSIX ownership (cost if wrong: add a catalog fencing coordinator before distributed workers); ready snapshot/channel publication stays in the later publication iteration (cost if wrong: add transactional readiness and activation before serving a published channel).

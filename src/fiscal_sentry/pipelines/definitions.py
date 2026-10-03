@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from dagster import Definitions, asset, mem_io_manager, resource
+from dagster import Definitions, asset, mem_io_manager, resource, in_process_executor
 from fiscal_sentry.contracts.identity import canonical_id
 from fiscal_sentry.features.contracts import CountInput, RunContext
 from fiscal_sentry.runtime.build_context import claim_build
@@ -34,4 +34,4 @@ def configured_bundle(context):
 
 
 defs=Definitions(assets=[qualified_count_input,hcpcs_monthly],
-    resources={'io_manager':mem_io_manager,'bundle':configured_bundle})
+    resources={'io_manager':mem_io_manager,'bundle':configured_bundle},executor=in_process_executor)

@@ -1,11 +1,12 @@
 """Strict pinned input and runtime schemas shared by feature execution."""
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
-from fiscal_sentry.contracts.identity import input_fingerprint
-from fiscal_sentry.quality.contracts import Hash
+from fiscal_sentry.contracts.identity import canonical_id, input_fingerprint
+from fiscal_sentry.quality.contracts import Capability, Hash, QualityPolicy, Scope, Text
+from fiscal_sentry.quality.validation import validate_ledger
 from fiscal_sentry.storage.artifacts import ArtifactManifest
 
 
@@ -59,11 +60,55 @@ class RunContext(BaseModel):
         return self
 
 
+class Coverage(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    input_rows: Annotated[StrictInt,Field(ge=0)]
+    selected_rows: Annotated[StrictInt,Field(ge=0)]
+    primary_exclusions: dict[str,Annotated[StrictInt,Field(ge=0)]]
+    denominator: Literal['original_source_rows']
+    suppressed_absence: Literal['unknown']
+
+
+class CapabilityRecord(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    contract_version: Annotated[StrictInt,Field(ge=1,le=1)]
+    kind: Literal['capability_result']
+    capability: Capability
+    status: Literal['available','exploratory','blocked']
+    reasons: list[Text]
+    scope: Scope
+    scope_hash: Hash
+    cohort_hash: Hash
+    ledger_id: Hash
+    policy_hash: Hash
+    policy_basis: dict[str,object]
+    coverage: Coverage
+    decision_id: Hash
+
+    @model_validator(mode='after')
+    def sealed(self):
+        payload=self.model_dump()
+        identity=payload.pop('decision_id')
+        if identity!=canonical_id('capability_result',payload):
+            raise ValueError('Capability record identity does not match its payload')
+        return self
+
+
 class CountInput(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
     contract_version: Annotated[StrictInt,Field(ge=1,le=1)]
     facts: ArtifactManifest
     quality_policy: dict[str,object]
     ledger: dict[str,object]
-    capability: dict[str,object]
+    capability: CapabilityRecord
     foundation_checks: dict[str,str]
+
+
+    @model_validator(mode='after')
+    def quality_contract(self):
+        QualityPolicy.model_validate(self.quality_policy)
+        try:
+            validate_ledger(self.ledger)
+        except (KeyError,TypeError,AttributeError) as exc:
+            raise ValueError('Malformed quality ledger contract') from exc
+        return self
