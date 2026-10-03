@@ -101,3 +101,60 @@ def context_for(data,tmp_path,**changes):
 @pytest.fixture
 def run_context(sparse_month_input,tmp_path):
     return context_for(sparse_month_input,tmp_path)
+
+# Complete source -> typed facts -> dbt counts -> R001 fixtures for evidence/publication.
+import json
+from fiscal_sentry.curation.common import npi
+from fiscal_sentry.curation.writer import write_typed_facts
+from fiscal_sentry.features.monthly import build_count_features, artifact_path
+from fiscal_sentry.detection.registry import resolve_rule
+from fiscal_sentry.detection.batch import evaluate_rule_snapshot
+
+
+def make_evidence_case(root, cells_per_month=1, minimum_lines=100):
+    artifact_root=root/'artifacts'; artifact_root.mkdir(parents=True)
+    build_root=root/'builds'; build_root.mkdir()
+    servicing=[]
+    for i in range(cells_per_month):
+        stem=str(100000000+i)
+        servicing.append(next(stem+str(d) for d in range(10) if npi(stem+str(d))[1]=='structurally_valid'))
+    rows=[]
+    for month,lines in enumerate([20,22,24,26,28,30,101,120,150,180],1):
+        for provider in servicing:
+            rows.append({'BILLING_PROVIDER_NPI_NUM':'1234567893','SERVICING_PROVIDER_NPI_NUM':provider,
+                'HCPCS_CODE':'A0001','CLAIM_FROM_MONTH':f'2018-{month:02}',
+                'TOTAL_PATIENTS':11,'TOTAL_CLAIM_LINES':lines,'TOTAL_PAID':float('nan')})
+    staged=root/'original.parquet'; pq.write_table(pa.Table.from_pylist(rows),staged,row_group_size=64)
+    raw=commit_artifact(staged,artifact_root,hashlib.sha256(staged.read_bytes()).hexdigest())
+    adapter=json.loads(Path('config/adapters/hcpcs.v1.json').read_text())
+    adapter['pinned_artifact_sha256']=raw['sha256']
+    revision=canonical_id('dataset_revision',{'dataset_id':adapter['dataset_id'],'artifact_hash':raw['sha256']})
+    normalization={'version':'synthetic-v1'}
+    typed=write_typed_facts(artifact_path(raw),revision,'hcpcs',adapter,normalization,artifact_root)
+    facts=typed['artifact']; qualified=pq.read_table(artifact_path(facts)).to_pylist()
+    scope={'dataset':'hcpcs','program':'Medicaid','provider_role':'billing','revision_ids':[revision],'cohort':'fictional'}
+    quality={'version':'quality-v1','scope':scope,'minimum_lines':11,'minimum_beneficiaries':11,'suppression_basis':'synthetic'}
+    ledger=build_ledger(qualified,'count_history',quality)
+    capability=evaluate_capability('count_history',{'ledger':ledger},{'version':'decision-v1','expected_scope':scope})
+    data={'contract_version':1,'facts':facts,'quality_policy':quality,'ledger':ledger,'capability':capability,'foundation_checks':{'contract':'passed'}}
+    feature_context=context_for(data,root)
+    features=build_count_features(data,feature_context)
+    rule=resolve_rule('R001',{'implementation_commit':'c'*40,'minimum_lines':minimum_lines})
+    batch_context={'feature_context':feature_context,'feature_manifest_hash':canonical_id('feature_manifest',features),
+        'rule':rule,'capability':capability,'quality_ledger':ledger}
+    evaluation=evaluate_rule_snapshot(features,batch_context)
+    assert evaluation['outcome'] in ('completed_with_signals','completed_without_signals')
+    context={'feature_manifest':features,'batch_context':batch_context,'count_input':data,
+        'sources':[{'revision_id':revision,'artifact':raw,'adapter':adapter,'normalization_policy':normalization}],
+        'artifact_root':str(artifact_root),'build_root':str(build_root),'preview_limit':1000}
+    return {'context':context,'evaluation':evaluation,'candidate':next((c for c in evaluation['candidates'] if c['end_month']=='2018-09'),None)}
+
+
+@pytest.fixture(scope='module')
+def evidence_case(tmp_path_factory):
+    return make_evidence_case(tmp_path_factory.mktemp('evidence'))
+
+
+@pytest.fixture(scope='module')
+def large_evidence_case(tmp_path_factory):
+    return make_evidence_case(tmp_path_factory.mktemp('large-evidence'),cells_per_month=120)
