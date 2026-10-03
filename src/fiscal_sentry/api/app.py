@@ -57,4 +57,6 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_reads(app,catalog,auth,secret)
     from fiscal_sentry.api.write_routes import register_writes
     register_writes(app,auth)
+    from fiscal_sentry.api.case_routes import register_cases
+    register_cases(app,auth)
     return app

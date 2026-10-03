@@ -1,0 +1,72 @@
+"""Serialized, idempotent commands with approvals tied to material evidence."""
+from copy import deepcopy
+from uuid import UUID
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from fiscal_sentry.api.auth import principal
+from fiscal_sentry.contracts.errors import Forbidden, StaleVersion, IdempotencyConflict, IntegrityFailure
+from fiscal_sentry.contracts.identity import canonical_id
+from fiscal_sentry.cases.service import get_case, review_role, pin_signal, insert_signal, event
+from fiscal_sentry.cases.transitions import normalize, target
+from fiscal_sentry.evidence.verify import verify_bundle
+
+
+def basis(case, conclusion, evidence_refs):
+    return canonical_id('case_readiness',{'signals':case['signals'],'material_assertions':case['notes'],'requested_conclusion':conclusion,'evidence_refs':sorted(evidence_refs)})
+
+
+def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[str,object])->dict[str,object]:
+    person=principal(actor);body=normalize(command);kind=body['type'];params=body['parameters']
+    with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
+        case=deepcopy(get_case(connection,case_id,actor,lock=True));review_role(person)
+        # Retry identity belongs to the originating actor, not a later assignee.
+        cursor.execute('SELECT actor,body_hash,result FROM review_event WHERE case_id=%s AND command_id=%s',(case_id,body['command_id']))
+        prior=cursor.fetchone()
+        if prior:
+            if prior['actor']!=person.sub: raise Forbidden('Command belongs to another identity')
+            if prior['body_hash']!=canonical_id('case_command',body): raise IdempotencyConflict('Command ID was already used')
+            return prior['result']
+        if kind!='approve_readiness' and case['assignee']!=person.sub: raise Forbidden('Only the assigned reviewer can edit this case')
+        if kind=='approve_readiness' and 'reviewer' not in person.roles: raise Forbidden('Reviewer role is required')
+        if case['version']!=body['expected_version']: raise StaleVersion('Case version has changed')
+        state=target(case['state'],kind)
+        allowed={s['bundle_id'] for s in case['signals']}
+        if not set(body['evidence_refs'])<=allowed: raise ValueError('Evidence is not attached to this case')
+        if kind in {'request_external_readiness','approve_readiness'} and any(not verify_bundle(item['bundle']) for item in case['signals']):
+            raise IntegrityFailure('Readiness evidence is unavailable')
+        if kind=='add_note':
+            correction=params['corrects_sequence']
+            if correction is not None and correction>case['last_event_sequence']: raise ValueError('Correction event is unavailable')
+            case['notes'].append({'note':params['note'],'corrects_sequence':correction,'actor':person.sub,'sequence':case['version']+1})
+        elif kind=='assign': case['assignee']=params['assignee']
+        elif kind=='attach_signal':
+            if params['signal_id'] in {s['signal_id'] for s in case['signals']}: raise IdempotencyConflict('Signal is already attached')
+            item=pin_signal(connection,params['signal_id'],person)
+            insert_signal(cursor,case_id,item,person.sub);case['signals'].append(item)
+        elif kind=='close':
+            if case['state']=='in_review' and not body['evidence_refs']: raise ValueError('Closing review requires supporting evidence')
+            if params['disposition']=='duplicate':
+                if not params['duplicate_case_id'] or UUID(params['duplicate_case_id'])==UUID(case['case_id']): raise ValueError('Duplicate case reference is required')
+                get_case(connection,params['duplicate_case_id'],actor)
+            elif params['duplicate_case_id'] is not None: raise ValueError('Duplicate reference requires duplicate disposition')
+            case['disposition']=params['disposition']
+        elif kind=='request_external_readiness':
+            case['approval_basis_hash']=basis(case,params['conclusion'],body['evidence_refs'])
+            case['readiness']={'submitter':person.sub,'conclusion':params['conclusion'],'basis_hash':case['approval_basis_hash'],'evidence_refs':body['evidence_refs']}
+        elif kind=='approve_readiness':
+            readiness=case['readiness']
+            if readiness is None: raise IdempotencyConflict('Readiness was not requested')
+            if readiness['submitter']==person.sub: raise Forbidden('Submitter cannot approve their own readiness request')
+            if params['basis_hash']!=case['approval_basis_hash'] or basis(case,readiness['conclusion'],readiness['evidence_refs'])!=params['basis_hash']:
+                raise IdempotencyConflict('Readiness evidence basis has changed')
+        if kind in {'add_note','attach_signal','return_to_review','reopen','close'}:
+            case['readiness']=None;case['approval_basis_hash']=None
+            cursor.execute('UPDATE review_approval SET valid=false WHERE case_id=%s AND valid',(case_id,))
+            if case['state']=='ready_for_external_review' and kind in {'add_note','attach_signal'}: state='in_review'
+        if kind=='reopen': case['disposition']=None
+        before=case['version'];case['version']+=1;case['state']=state
+        result=event(cursor,case,person.sub,body,before)
+        if kind=='approve_readiness':
+            cursor.execute('''INSERT INTO review_approval(approval_id,case_id,reviewer,submitter,case_version,basis_hash)
+                VALUES(%s,%s,%s,%s,%s,%s)''',(result['event_id'],case_id,person.sub,case['readiness']['submitter'],result['version'],params['basis_hash']))
+        return result
