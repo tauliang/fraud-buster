@@ -88,7 +88,9 @@ assert original_object.read_bytes() == original_bytes
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+
+Acceptance evidence: [Epic 02 implementation record](../implementation/EPIC02.md).

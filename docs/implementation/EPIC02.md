@@ -31,4 +31,6 @@ Verification: `python -m pytest tests/unit/storage/test_artifacts.py --cov=fisca
 
 Full-suite verification: **166 tests passed, 96.86% branch-aware coverage**. The first combined run exposed an actual concurrent-insert race: deduplication targeted the content-hash index while the primary-key index could still conflict. Registration now handles all unique conflicts and validates the resulting existing record. A conflicting-URI regression also reproduced a raw database error before the fix and now returns IntegrityFailure with no partial registration.
 
-Final review and Story 02.2 CI are pending. Story 02.1 [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37081303001). Live ingestion and deployment are outside this iteration.
+Story 02.2 pushed commit: `2ac7124`.
+
+Independent whole-branch review approved the implementation with no findings. The reviewer independently ran 23 storage tests and 24 PostgreSQL integration tests. Both story pushes passed Linux CI: [Story 02.1](https://github.com/tauliang/fiscal-sentry/actions/runs/37081303001), [Story 02.2](https://github.com/tauliang/fiscal-sentry/actions/runs/37081524048). No review findings were deferred and no iteration prerequisites remain blocked. Live ingestion, shared application access and deployment remain outside this iteration.
