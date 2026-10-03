@@ -7,6 +7,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 COPY config ./config
 COPY models ./models
+COPY migrations ./migrations
 COPY dbt_project.yml ./
 RUN uv sync --locked --no-dev && useradd --uid 10001 --create-home fiscal
 COPY deploy/entrypoint.py /app/entrypoint.py
