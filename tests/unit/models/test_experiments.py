@@ -156,3 +156,22 @@ def test_missing_row_set_blocks_experiment(tmp_path):
     artifact_path(t['rows'][0]['row_set']).unlink()
     with pytest.raises(ValueError, match='row-set'):
         fit_and_score(train, hold, config)
+
+
+def test_report_retains_original_input_manifests(tmp_path):
+    train, hold, config, _, _ = fixture(tmp_path)
+    result = fit_and_score(train, hold, config)
+    assert result['training_input'] == train
+    assert result['holdout_input'] == hold
+
+
+def test_resolved_hyperparameters_recorded(tmp_path):
+    train, hold, config, _, _ = fixture(tmp_path)
+    result = fit_and_score(train, hold, config)
+    assert result['hyperparameters']['n_estimators'] == 16
+    assert result['hyperparameters']['random_state'] == 7
+    assert result['hyperparameters']['n_jobs'] == 1
+    config['engine'] = 'pyod_hbos'
+    result = fit_and_score(train, hold, config)
+    assert result['hyperparameters']['n_bins'] == 5
+    assert result['hyperparameters']['alpha'] == 0.1
