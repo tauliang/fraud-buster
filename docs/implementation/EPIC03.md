@@ -19,4 +19,18 @@ Verification: Python 3.12.14/PostgreSQL 14.23; `python -m pytest tests/integrati
 - Reuse the clean checkout on the requested branch; cost if wrong: move it to an isolated worktree.
 - Preserve read-only raw data in place and publish compact import receipts; cost if wrong: revise source retention before dependent artifacts ship.
 
-Story 03.2 and final review are pending. No source data is stored in Git.
+Story 03.1 pushed commit: `3f7e0cd`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37082170578).
+
+## Story 03.2: bounded transfer and resume
+
+`fetch_source` accepts pinned source metadata, an explicit byte ceiling and a 1–3600 second per-attempt deadline. Production transport uses certificate-verifying HTTPS with no implicit redirects; every redirect target is checked against exact allowed hosts before a request. Reads use at most 1 MiB and socket timeouts follow the remaining deadline. Encoded bodies are rejected so hashes and byte counts describe the original object.
+
+Each source/configuration fingerprint owns a private, descriptor-relative transfer directory and a nonblocking exclusive writer lock. Atomic state files and fsynced JSONL attempt events survive process restarts. Five total attempts retry network failures, 429 and 5xx with two-second exponential backoff, jitter and a sixty-second cap; bounded Retry-After can extend the delay. Permanent failures stop. A terminal failure is retained; an explicit changed source/configuration starts a fresh fingerprint. Cost if operators need another attempt at the same failed input: add a reviewed retry-reset command.
+
+Range requests require a persisted strong ETag. A 206 response must match its ETag, offset, Content-Range total and length. Ignored ranges restart into fresh staging without appending the full body to old bytes. Changed identity or bad ranges retain rejected partials and restart; weak identities cannot authorize resumes. Whole-file SHA-256 and expected size must match before a closed verified staging path is returned. Cached and recovered objects are rehashed before reuse, including after a lost completion acknowledgement.
+
+D02 transfer integrity fixture: `synthetic transfer bytes` is first truncated to seven bytes; the controlled HTTP server then ignores Range and returns the whole object. The result contains exactly the expected bytes and SHA-256. Other fixtures exercise matching ranges, changed ETag, malformed ranges, 429/5xx recovery, permanent 4xx, bounded retry exhaustion, redirect rejection, size/hash failures, configuration changes and corruption after verification. HTTPS/host checks remain active while only the test transport connects to localhost.
+
+Verification: `python -m pytest tests/integration/ingestion/test_downloads.py --cov=fiscal_sentry.ingestion.downloads --cov-branch --cov-fail-under=80 -q`: **30 passed, 84.36% branch-aware download coverage**. Initial RED was an absent module. Additional RED→GREEN regressions fixed transient DNS classification, completed-response socket closure, interrupted staging fsync and lost-acknowledgement recovery. The complete suite passed **222 tests, 91.23% branch-aware coverage**. State/events and all transferred data remain outside Git.
+
+Final review and Story 03.2 CI are pending. Full-source profiles and deployment qualification remain later iterations.
