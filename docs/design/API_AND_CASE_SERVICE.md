@@ -68,3 +68,29 @@ Readiness approval binds a hash of attached signals, evidence, material assertio
 | Manage access and execution | No | No | Yes |
 
 All roles still need dataset/cohort scope. Privileged management does not bypass evidence contracts. Enforce ownership/assignment changes and reviewer authority on the server, not merely disabled buttons.
+
+## Iteration 09 authentication and read implementation
+
+The application receives validated runtime settings, a catalog service and a secret of at least 32 bytes for HMAC-SHA256 pagination. Shared identity tokens use RS256 with required `iss`, `aud`, `exp`, `iat` and `sub`; the configured HTTPS JWKS resolver has a bounded cache and network timeout. Verified `roles` and `data_scopes` claims must be issued by the trusted identity authority. Scope entries explicitly bind `dataset`, `program`, `provider_role` and `cohort`; administrator role alone grants no data access. Configure that claim mapping at the identity provider before shared deployment. A key resolver may be supplied by the deployment composition root, never by an HTTP request.
+
+Signal queues use immutable per-snapshot priority ranks with signal IDs as tie-breakers. Cursors bind `snapshot`, canonical `rule`/`subject`/`queue` filters and `priority-v1`. Monthly history accepts an inclusive range of at most 120 months and returns missing months as null with `missing_or_suppressed`, while amount fields remain null/unqualified. Internal artifact URIs and roots are excluded from public responses.
+
+### Durable requests and bounded templates
+
+`accept_request` consumes a resolved application envelope with internal endpoint `analysis` or `query`; HTTP routes supply that field and reject it in browser bodies. Query requests carry `template_id`, `snapshot_id` and `parameters`. Analysis requests carry pinned `revision_ids`, `reference_ids`, rule/config hashes, `cohort` and optional month `partitions`. Logical scope keys resolve through the reviewed publisher dataset IDs. Configuration values, implementation versions and source provenance are pinned at acceptance; no worker resolves a mutable latest version.
+
+Request/outbox/query records are created in one PostgreSQL transaction. Idempotency scopes principal, endpoint and key; accepted bodies and original responses are immutable. The JSON `request_id` on job responses identifies the durable request and remains stable on retry; `X-Request-ID` identifies the individual HTTP exchange. Query result/status reads require owner or execution-administrator access plus the original data scope. Administrator role alone cannot bypass scope.
+
+Dispatcher leases use tokens and expiry. A deterministic Dagster run ID derived from the outbox run key prevents duplicate effective runs after lost acknowledgments; a changed pinned input hash is a terminal integrity failure. The deployment supplies the private job, pinned configuration resolver and submitter using a persistent Dagster instance. The request enters dispatched/dispatching before external submission, so cancellation during submission becomes a visible cancellation request for safe worker acknowledgment. Unqualified reference interpretation is accepted as blocked and is not dispatched.
+
+Templates `provider_history_detail`, `contributing_cells` and `relationship_neighborhood` use schema-validated parameters and static bound SQL. Relationship context is one-hop qualified billing-to-servicing count aggregation from the same HCPCS snapshot, without inferred identity linkage. The current version is `count-query-v1`. Upper operator ceilings are 60 seconds, 10,000 rows and 100 MiB output; a lower 100 MiB source-artifact scan budget, four threads, 256 MiB memory and 256 MiB spill apply to the local pilot. Result row/byte limits return explicit partial/truncated status; timeout/input-integrity failures return failed with null rows and no result. Query outputs are closed, hashed immutable JSONL artifacts before their catalog transaction commits. Lease fencing and a final cancellation check prevent a stale worker or cancelled job from publishing a result.
+
+### HTTP ownership and cancellation recovery
+
+Each HTTP operation acquires and closes an exclusive PostgreSQL connection in autocommit mode; repositories own their explicit atomic transactions and commit before acknowledgment. A deployment may supply `connection_factory`; it must return a fresh, idle connection. The injected `connection` fallback is only a configuration prototype: request connections clone its DSN/search path, never its caller-owned transaction. Catalog services bind to the acquired request connection. Direct domain calls still honor deliberate outer transactions.
+
+Dataset metadata checks source provenance against all four scope dimensions. Missing program, role or cohort metadata grants no access. A scoped dataset filter whose stored revisions are unauthorized returns 403; a broad listing contains only authorized revisions. Source `role` maps to the authorization claim's `provider_role`.
+
+Synchronous monthly history uses the same static-query executor and scan/time/memory/thread/spill bounds as durable query jobs. Oversized inputs are rejected before whole-file hashing. A bounded history response that would truncate fails with a named capacity outcome rather than inventing missing months.
+
+Cancelling a dispatched analysis request retains its outbox until the deterministic external run is known absent, stopped or terminal. The Dagster adapter checks the input hash and durable run state; an in-flight cancellation remains `cancelling` until acknowledged. The deployment can provide a cancel callback for its private runner. Cancel acknowledgments and operational request/outbox state changes are fenced and atomic. Dispatch transport failures are visible in the request's safe error/stage fields.

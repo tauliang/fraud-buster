@@ -1,0 +1,1 @@
+"""Authorized HTTP application boundaries."""
