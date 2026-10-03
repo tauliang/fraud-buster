@@ -104,3 +104,13 @@ def test_missing_month_is_removed_not_zero_filled(tmp_path):
     assert result['affected_partitions']==['2020-02']
     assert '2020-02' not in result['logical_summaries']['new']
     assert {'window-09','window-10'}<=set(result['growth_windows'])
+
+
+def test_link_fingerprints_bind_source_and_configuration_inputs():
+    from fiscal_sentry.pipelines.invalidation import plan_link_invalidation
+    before={'contract_version':1,'assets':[{'asset_id':'counts','kind':'monthly','months':['2024-01'],'uses_references':False,'depends_on':[]}],
+            'cached_outputs':{},'base_fingerprints':{'counts':'a'*64}}
+    first=plan_link_invalidation('0'*64,'1'*64,before)
+    after=deepcopy(before);after['base_fingerprints']['counts']='b'*64
+    second=plan_link_invalidation('0'*64,'1'*64,after)
+    assert second['asset_fingerprints']['counts']!=first['asset_fingerprints']['counts']

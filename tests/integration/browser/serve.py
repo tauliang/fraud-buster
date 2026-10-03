@@ -21,12 +21,17 @@ def test_browser_server(api_env,tmp_path):
     import runpy
     graph=runpy.run_path('tests/integration/queries/test_neighborhood.py')['graph_fixture'](e['db'],tmp_path/'graph',105)
     graph_scopes=[scope.model_dump() for scope in graph['actor'].data_scopes]
+    from tests.integration.linkage.test_review import sample
+    from fiscal_sentry.linkage.review import register_link_proposal
+    link_root=tmp_path/'links';link_root.mkdir()
+    proposal,_,operator,_,_=sample(link_root,e['scope'])
+    register_link_proposal(e['db'],operator,proposal)
     config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
     server=uvicorn.Server(config)
 
     @app.get('/__test__/bootstrap')
     def bootstrap():
-        return {'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
+        return {'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
                 'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id']}
 
     @app.post('/__test__/compete/{case_id}')
