@@ -82,3 +82,9 @@ Artifact deletion requires an explicit policy and reference/hold inventory. Stag
 ## Scaling triggers
 
 Measure full transforms and serving first. If the batch window is repeatedly exceeded after query/partition optimization, evaluate parallel/distributed execution. If serving needs exceed bounded snapshot lookups, evaluate a dedicated analytical service. If concurrent writers require shared mutable analytical tables, evaluate a cataloged table format. Preserve revision/evidence interfaces through those changes. Streaming, Kubernetes and a graph database are not pilot prerequisites.
+
+## Iteration 14 staging retention
+
+Register staging inventory with its pipeline run, exact URI/content hash/bytes and catalog creation time. Collection is limited to direct children of an explicit canonical staging root, after a configurable seven-day grace period and a failed/cancelled owner. Unknown objects, active runs, changed files, symlinks, out-of-root locations, administrative holds and catalog references are retained. All completed catalog objects remain retained until an explicit evidence-retirement policy exists. Nested supplemental/case/export/request provenance is checked as well as artifact references.
+
+`garbage_collection_candidates` is only a preview. `delete_staging_candidate` locks reference/hold/run tables without waiting, repeats the checks, verifies the file through a no-follow descriptor and deletes only that exact staging child. A busy catalog returns a lock error for operator retry. Filesystem unlink cannot roll back with PostgreSQL: a crash after unlink leaves a harmless stale staging inventory row, never a missing published object; later inventories skip absent files. Do not write into abandoned staging while cleanup runs.
