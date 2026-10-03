@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictInt, model_validator
 
 from fiscal_sentry.contracts.identity import canonical_id, canonical_json
+from fiscal_sentry.detection.registry import validate_rule
 from fiscal_sentry.models.experiments import (Hash, Input, Name, Population, Strict, Version,
                                             persist, read_json)
 from fiscal_sentry.quality.contracts import Scope
@@ -38,6 +39,8 @@ class Selection(Strict):
     budget: Annotated[StrictInt, Field(ge=1, le=10000)]
     experiment_id: Hash | None
     experiment_artifact: ArtifactManifest | None
+    baseline_rule: dict[str, object] | None
+    baseline_artifact: ArtifactManifest | None
     population: Annotated[list[Observation], Field(min_length=1, max_length=10000)]
     candidates: list[Name]
     sensitivity: Annotated[list[Scenario], Field(max_length=32)]
@@ -56,6 +59,12 @@ class Selection(Strict):
             raise ValueError('Duplicate sensitivity scenario')
         if self.method == 'model' and (self.experiment_id is None or self.experiment_artifact is None):
             raise ValueError('Missing model experiment provenance')
+        if self.method == 'rule':
+            if self.baseline_rule is None or self.baseline_artifact is None:
+                raise ValueError('Missing baseline rule/configuration provenance')
+            validate_rule(self.baseline_rule)
+        elif self.baseline_rule is not None or self.baseline_artifact is not None:
+            raise ValueError('Model selection cannot carry baseline rule provenance')
         return self
 
 
@@ -177,6 +186,7 @@ def select_candidates(result: dict[str, object], budget: int, protocol_hash: str
         'holdout_snapshot': report['holdout_snapshot'], 'scope': report['scope'],
         'protocol_hash': protocol_hash, 'budget': budget, 'experiment_id': report['experiment_id'],
         'experiment_artifact': result['report_artifact'],
+        'baseline_rule': None, 'baseline_artifact': None,
         'population': [{'id': r['id'], 'subgroup': r['subgroup'], 'row_set': r['row_set']}
                        for r in report['scores']], 'candidates': _rank(report, budget),
         'sensitivity': [{'name': f'threshold-{i}', 'threshold': t, 'candidates': _rank(report, budget, t)}
@@ -193,6 +203,10 @@ def _selection(reference, method):
     for row in selection.population:
         if not verify_artifact(row.row_set.model_dump()):
             raise ValueError('Selection lineage unavailable')
+    if method == 'rule':
+        baseline = read_json(selection.baseline_artifact.model_dump())
+        if canonical_json(baseline) != canonical_json(selection.model_dump(exclude={'baseline_artifact'})):
+            raise ValueError('Selection does not match pinned baseline evaluation')
     if method == 'model':
         report = read_json(selection.experiment_artifact.model_dump())
         _validate_experiment(report)
@@ -264,6 +278,8 @@ def compare_experiment(rule_results: dict[str, object], model_results: dict[str,
         if (metrics['model']['actionable_yield'] <= metrics['rule']['actionable_yield']
                 and not review.policy.new_capability_justification):
             reasons.append('no_improvement_or_justified_new_capability')
+        if metrics['model']['data_defect_fraction'] > metrics['model']['actionable_yield']:
+            reasons.append('data_defects_exceed_actionable_yield')
         recommended = not reasons
     basis = {'rule_selection_hash': rr.sha256, 'model_selection_hash': mr.sha256,
              'reviews_hash': rv.sha256, 'experiment_id': model.experiment_id}

@@ -18,6 +18,10 @@ def comparison(tmp_path):
     selected = set(payload['candidates'])
     payload['candidates'] = [r['id'] for r in payload['population'] if r['id'] not in selected]
     payload['sensitivity'] = [{'name': 'strict', 'threshold': 1.0, 'candidates': payload['candidates'][:1]}]
+    from fiscal_sentry.detection.registry import resolve_rule
+    payload['experiment_artifact'] = None
+    payload['baseline_rule'] = resolve_rule('R001', {'implementation_commit': 'f'*40})
+    payload['baseline_artifact'] = store(root, {k: v for k, v in payload.items() if k != 'baseline_artifact'})
     rule = {'artifact': store(root, payload)}
     all_ids = [r['id'] for r in payload['population'] if r['id'] in selected] + payload['candidates']
     reviewed = {'contract_version': 1, 'activation': 'fixture', 'holdout_snapshot': hold['snapshot_id'],
@@ -166,3 +170,47 @@ def test_artifact_write_failure_never_returns_completed_report(tmp_path, monkeyp
     def fail(*args): raise OSError('fictional disk failure')
     monkeypatch.setattr(evaluation, 'persist', fail)
     with pytest.raises(OSError): compare_experiment(rule, model, reviews)
+
+
+def test_baseline_configuration_change_invalidates_manual_decision(tmp_path):
+    rule, model, reviews, root, payload = comparison(tmp_path)
+    from fiscal_sentry.detection.registry import resolve_rule
+    selection = read_json(rule['artifact'])
+    selection['baseline_rule'] = resolve_rule('R001', {'implementation_commit': 'f'*40})
+    selection['baseline_artifact'] = store(root, {k: v for k, v in selection.items() if k != 'baseline_artifact'})
+    rule = {'artifact': store(root, selection)}
+    first = compare_experiment(rule, model, reviews)
+    payload['manual_decision'] = {'actor': 'fictional-authority', 'authority': 'model_promotion_reviewer',
+        'decision': 'recommend', 'basis_hash': first['promotion_basis_hash'], 'rationale': 'Fictional review only.'}
+    pinned_reviews = {'artifact': store(root, payload)}
+    compare_experiment(rule, model, pinned_reviews)
+    selection['baseline_rule'] = resolve_rule('R001', {'implementation_commit': 'f'*40, 'minimum_lines': 101})
+    selection['baseline_artifact'] = store(root, {k: v for k, v in selection.items() if k != 'baseline_artifact'})
+    changed_rule = {'artifact': store(root, selection)}
+    assert read_json(changed_rule['artifact'])['candidates'] == read_json(rule['artifact'])['candidates']
+    with pytest.raises(ValueError, match='stale'): compare_experiment(changed_rule, model, pinned_reviews)
+    second = compare_experiment(changed_rule, model, reviews)
+    assert second['report_id'] != first['report_id']
+    assert second['promotion_basis_hash'] != first['promotion_basis_hash']
+
+
+def test_data_defects_exceeding_actionable_yield_prevent_recommendation(tmp_path):
+    rule, model, reviews, root, payload = comparison(tmp_path)
+    a, b = read_json(rule['artifact']), read_json(model['artifact'])
+    a['budget'] = b['budget'] = 3
+    a['candidates'] = [r['id'] for r in a['population'] if r['id'] != b['candidates'][0]]
+    run = read_json(b['experiment_artifact'])
+    ranking = sorted(run['scores'], key=lambda x: (-x['anomaly_score'], x['id']))
+    b['candidates'] = [r['id'] for r in ranking][:3]
+    for scenario in b['sensitivity']:
+        scenario['candidates'] = [r['id'] for r in ranking if r['anomaly_score'] >= scenario['threshold']][:3]
+    if 'baseline_artifact' in a:
+        a['baseline_artifact'] = store(root, {k: v for k, v in a.items() if k != 'baseline_artifact'})
+    for row in payload['outcomes']:
+        row['disposition'] = 'actionable' if row['id'] == b['candidates'][0] else 'data_defect'
+    payload['policy']['max_data_defect_fraction'] = 1.0
+    result = compare_experiment({'artifact': store(root, a)}, {'artifact': store(root, b)}, {'artifact': store(root, payload)})
+    assert result['metrics']['model']['actionable_yield'] == pytest.approx(1/3)
+    assert result['metrics']['model']['data_defect_fraction'] == pytest.approx(2/3)
+    assert result['promotion_recommended'] is False
+    assert 'data_defects_exceed_actionable_yield' in result['reasons']
