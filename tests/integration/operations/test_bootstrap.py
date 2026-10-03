@@ -102,3 +102,26 @@ def test_readonly_migration_verification_detects_changed_image(empty_catalog):
     module.verify_migrations(db,settings)
     (settings['migrations_root']/'001_test.sql').write_text('DROP TABLE sample')
     with pytest.raises(ValueError,match='checksum'):module.verify_migrations(db,settings)
+
+
+def test_bootstrap_command_completes_a_real_catalog_without_secret_output(empty_catalog,capsys):
+    from contextlib import contextmanager
+    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    db,settings,_=empty_catalog
+    (settings['migrations_root']/'002_receipt.sql').write_text('CREATE TABLE local_receipt(receipt_key text PRIMARY KEY,config_hash text,payload jsonb)')
+    @contextmanager
+    def connect():yield db
+    module.main(['bootstrap'],settings=settings|{'seed_demo':False},connection_factory=connect)
+    assert db.execute('SELECT payload FROM local_receipt').fetchone()[0]['state']=='unseeded'
+    assert capsys.readouterr().out=='Local bootstrap completed: unseeded\n'
+
+
+@pytest.mark.parametrize('statement',[
+    'CREATE VIEW foreign_view AS SELECT 1 AS value',
+    'CREATE DOMAIN foreign_domain AS text',
+    "CREATE FUNCTION foreign_function() RETURNS integer LANGUAGE sql AS 'SELECT 1'",
+])
+def test_unknown_non_table_schema_objects_are_not_adopted(empty_catalog,statement):
+    db,settings,_=empty_catalog;db.execute(statement)
+    with pytest.raises(ValueError,match='unknown|untracked'):bootstrap(db,settings)
+    assert db.execute("SELECT to_regclass('local_migration')").fetchone()[0] is None

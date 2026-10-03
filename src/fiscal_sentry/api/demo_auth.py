@@ -11,12 +11,18 @@ class DemoSession(BaseModel):
     persona: str
 
 
-def register_demo_auth(app,settings,private_key):
+def register_demo_auth(app,settings,private_key,services):
     if settings.get('local_demo') is not True:raise ValueError('Demo sign-in requires explicit local factory')
     def envelope(**body):return {'contract_version':1,'request_id':str(uuid4()),**body}
     @app.get('/v1/demo/config')
     def config():
-        return envelope(enabled=True,personas=['analyst','reviewer'],fictional=True,seeded=settings.get('seed_demo',True))
+        from fiscal_sentry.api.connections import HttpConnections
+        with HttpConnections(services).acquire() as db:
+            row=db.execute("SELECT payload FROM local_receipt WHERE receipt_key='bootstrap'").fetchone()
+        starting=None
+        if row and row[0]['state']=='seeded':
+            starting={'snapshot_id':row[0]['counts']['snapshot_id'],'proposal_id':row[0]['link']['proposal_id']}
+        return envelope(enabled=True,personas=['analyst','reviewer'],fictional=True,seeded=settings.get('seed_demo',True),starting_points=starting)
     @app.post('/v1/demo/session')
     def session(body:DemoSession):
         if body.persona not in ('analyst','reviewer'):

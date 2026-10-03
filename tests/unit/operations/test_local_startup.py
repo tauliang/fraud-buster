@@ -30,3 +30,21 @@ def test_external_data_requires_fixture_disable(tmp_path):
     with pytest.raises(ValueError,match='seeding'):local.load_local_settings(values|{'FISCAL_EXTERNAL_RAW':'true'})
     settings,_=local.load_local_settings(values|{'FISCAL_EXTERNAL_RAW':'true','FISCAL_SEED_DEMO':'false'})
     assert settings['seed_demo'] is False
+
+
+@pytest.mark.parametrize('flag',['FISCAL_EXTERNAL_RAW','FISCAL_SEED_DEMO'])
+def test_invalid_boolean_configuration_is_refused(tmp_path,flag):
+    from fiscal_sentry.operations.local import load_local_settings
+    with pytest.raises(ValueError):load_local_settings(env(tmp_path)|{flag:'yes'})
+
+
+def test_real_factory_reads_persisted_signer_and_reports_catalog_outage(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    from fiscal_sentry.operations.local import create_local_application
+    values=env(tmp_path)|{'DATABASE_URL':'postgresql://postgres@127.0.0.1:1/fiscal'}
+    for name,value in values.items():monkeypatch.setenv(name,value)
+    client=TestClient(create_local_application(),base_url="http://127.0.0.1")
+    assert client.get('/health/live').status_code==200
+    assert client.get('/health/ready').status_code==503
+    assert client.post('/v1/demo/session',json={'persona':'analyst'}).status_code==200
+    assert client.get('/v1/session').status_code==503

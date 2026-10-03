@@ -52,7 +52,9 @@ def bootstrap_local(connection,settings:dict[str,object])->dict[str,object]:
         connection.execute('SELECT pg_advisory_xact_lock(%s)',(_LOCK,))
         exists=connection.execute("SELECT to_regclass('local_migration')").fetchone()[0]
         if not exists:
-            tables=connection.execute('SELECT tablename FROM pg_tables WHERE schemaname=current_schema()').fetchall()
+            tables=connection.execute("""SELECT 1 FROM pg_class WHERE relnamespace=current_schema()::regnamespace
+                UNION ALL SELECT 1 FROM pg_proc WHERE pronamespace=current_schema()::regnamespace
+                UNION ALL SELECT 1 FROM pg_type WHERE typnamespace=current_schema()::regnamespace LIMIT 1""").fetchall()
             if tables:raise ValueError('Refusing unknown or untracked existing schema; use a fresh local volume or verified restore')
             connection.execute('CREATE TABLE local_migration(name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())')
         applied=dict(connection.execute('SELECT name,sha256 FROM local_migration').fetchall())
@@ -75,7 +77,8 @@ def verify_migrations(connection,settings):
     if hashes!=applied:raise ValueError('Applied migration checksum changed')
 
 
-def initialize_storage(roots:dict[str,Path],owner:int|None=10001)->None:
+def initialize_storage(roots:dict[str,Path],owner:int|tuple[int,int]|None=10001)->None:
+    ownership=(owner,owner) if isinstance(owner,int) else owner
     paths=list(roots.values())
     if any(not p.is_absolute() or p.is_symlink() for p in paths):raise ValueError('Local volume roots must be absolute nonsymlink directories')
     resolved=[p.resolve() for p in paths]
@@ -83,24 +86,26 @@ def initialize_storage(roots:dict[str,Path],owner:int|None=10001)->None:
         raise ValueError('Local volume roots must be disjoint')
     for name,path in roots.items():
         path.mkdir(parents=True,exist_ok=True);path.chmod(0o711 if name=='secrets' else 0o700)
-        if owner is not None:os.chown(path,owner,owner)
+        if owner is not None:os.chown(path,*ownership)
     identity=roots['secrets']/'identity';initialize_secrets(identity)
     identity.chmod(0o700)
     if owner is not None:
-        os.chown(identity,owner,owner)
-        for path in identity.iterdir():os.chown(path,owner,owner)
+        os.chown(identity,*ownership)
+        for path in identity.iterdir():os.chown(path,*ownership)
 
 
-def main():
+def main(argv=None,*,roots=None,owner=10001,settings=None,connection_factory=None):
     import sys
-    if sys.argv[1:]==['init-storage']:
-        initialize_storage({name:Path('/srv/fiscal')/name for name in ('raw','build','artifacts','secrets')})
-    elif sys.argv[1:]==['bootstrap']:
+    argv=sys.argv[1:] if argv is None else argv
+    if argv==['init-storage']:
+        initialize_storage(roots or {name:Path('/srv/fiscal')/name for name in ('raw','build','artifacts','secrets')},owner=owner)
+    elif argv==['bootstrap']:
         import psycopg
         from fiscal_sentry.operations.local import load_local_settings
         from fiscal_sentry.operations.demo_seed import seed_local_demo
-        settings,_=load_local_settings(dict(os.environ))
-        with psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True) as connection:
+        if settings is None:settings,_=load_local_settings(dict(os.environ))
+        factory=connection_factory or (lambda:psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True))
+        with factory() as connection:
             bootstrap_local(connection,settings);receipt=seed_local_demo(connection,settings)
         print('Local bootstrap completed:',receipt['state'])
     else:raise ValueError('Expected init-storage or bootstrap command')

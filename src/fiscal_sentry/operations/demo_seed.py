@@ -46,7 +46,7 @@ def _context(semantic,settings):
         'resource_limits':{'threads':2,'memory_mb':256,'spill_mb':256,'timeout_seconds':120}}
 
 
-def _counts(db,settings,scenario,work):
+def _counts(db,settings,scenario,work,minimum_lines=100,channel="local-demo"):
     root=Path(settings['artifact_root']);adapter=json.loads(Path('config/adapters/hcpcs.v1.json').read_text())
     rows=[{'BILLING_PROVIDER_NPI_NUM':scenario['billing_npi'],'SERVICING_PROVIDER_NPI_NUM':scenario['servicing_npi'],
         'HCPCS_CODE':'A0001','CLAIM_FROM_MONTH':f'2018-{month:02}',
@@ -68,7 +68,7 @@ def _counts(db,settings,scenario,work):
         'dependency_lock_hash':hashlib.sha256(Path('uv.lock').read_bytes()).hexdigest(),'runtime_version':'3.12.14',
         'input_ids':sorted([facts['sha256'],ledger['ledger_id'],capability['decision_id']])}
     feature_context=_context(semantic,settings);features=build_count_features(data,feature_context)
-    rule=resolve_rule('R001',{'implementation_commit':'c'*40,'minimum_lines':100})
+    rule=resolve_rule('R001',{'implementation_commit':'c'*40,'minimum_lines':minimum_lines})
     batch={'feature_context':feature_context,'feature_manifest_hash':canonical_id('feature_manifest',features),
         'rule':rule,'capability':capability,'quality_ledger':ledger}
     evaluation=evaluate_rule_snapshot(features,batch)
@@ -77,7 +77,7 @@ def _counts(db,settings,scenario,work):
         'artifact_root':str(root),'build_root':str(settings['build_root']),'preview_limit':1000}
     bundles=[package_evidence(candidate,context) for candidate in evaluation['candidates']]
     by_signal={b['signal_id']:b['bundle_id'] for b in bundles}
-    staged=work/'analysis.duckdb'
+    staged=work/f'analysis-{minimum_lines}.duckdb'
     with duckdb.connect(str(staged)) as writer:
         writer.execute('CREATE TABLE signal_index(signal_id VARCHAR,bundle_id VARCHAR,payload_json VARCHAR)')
         writer.execute('CREATE TABLE evaluation_index(evaluation_id VARCHAR,payload_json VARCHAR)')
@@ -85,7 +85,7 @@ def _counts(db,settings,scenario,work):
             writer.execute('INSERT INTO signal_index VALUES (?,?,?)',[candidate['signal_id'],by_signal[candidate['signal_id']],canonical_json(candidate).decode()])
         writer.execute('INSERT INTO evaluation_index VALUES (?,?)',[evaluation['evaluation_id'],canonical_json(evaluation).decode()])
     publication=prepare_snapshot(_store(staged,root),context,bundles,str(uuid4()))
-    record=publish_snapshot(db,publication,'local-demo',0)
+    record=publish_snapshot(db,publication,channel,0 if channel else None)
     return record,scope
 
 
@@ -183,6 +183,7 @@ def seed_local_demo(connection,settings:dict[str,object])->dict[str,object]:
             with tempfile.TemporaryDirectory(dir=settings['raw_root'],prefix='local-demo-') as temporary:
                 work=Path(temporary);scenario=json.loads(Path(settings.get('scenario_file','config/demo/scenarios.json')).read_bytes())
                 counts,scope=_counts(connection,settings,scenario,work)
+                historical,_=_counts(connection,settings,scenario,work,minimum_lines=1000,channel=None)
                 status=_status(connection,settings,scenario,work,counts['snapshot_id'],scope)
                 relationships=_relationships(connection,settings,scenario,work)
                 link=_link(connection,settings,work,scope)
@@ -190,7 +191,7 @@ def seed_local_demo(connection,settings:dict[str,object])->dict[str,object]:
             artifacts=[{'contract_version':1,'root':str(settings['artifact_root']),'uri':path.as_uri(),'sha256':path.name,'bytes':path.stat().st_size,'state':'complete'}
                 for path in sorted(Path(settings['artifact_root']).glob('objects/sha256/*/*')) if not path.name.startswith('.')]
             receipt={'contract_version':1,'activation':'fixture','state':'seeded','seed_hash':digest,
-                'counts':counts,'status_context':status,'relationships':relationships,'link':link,'artifacts':artifacts}
+                'counts':counts,'historical':historical,'status_context':status,'relationships':relationships,'link':link,'artifacts':artifacts}
         else:receipt={'contract_version':1,'activation':'fixture','state':'unseeded','seed_hash':digest,'artifacts':[]}
         connection.execute("INSERT INTO local_receipt(receipt_key,config_hash,payload) VALUES('bootstrap',%s,%s)",(digest,Jsonb(receipt)))
         return receipt

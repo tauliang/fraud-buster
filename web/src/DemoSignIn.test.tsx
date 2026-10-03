@@ -17,3 +17,9 @@ it('hides local controls on shared deployment and reports session failures',asyn
  vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.endsWith('config')?Response.json(envelope({enabled:true,personas:['analyst','reviewer']})):Response.json({code:'dependency_unavailable'},{status:503})));
  render(<DemoSignIn onToken={vi.fn()}/>);await userEvent.click(await screen.findByRole('button',{name:'Try fictional analyst'}));expect(await screen.findByRole('alert')).toHaveTextContent('Service temporarily unavailable');
 });
+
+it('shows bounded fictional starting points for a signed-in demo',async()=>{
+ const {DemoScenario}=await import('./DemoSignIn');
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json(envelope({enabled:true,starting_points:{proposal_id:'a'.repeat(64),snapshot_id:'b'.repeat(64)}}))));
+ render(<DemoScenario/>);expect(await screen.findByText('Proposal ID: '+'a'.repeat(64))).toBeVisible();
+});

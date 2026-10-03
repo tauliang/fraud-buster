@@ -27,6 +27,8 @@ def test_default_stack_is_loopback_private_and_automatically_initialized():
         assert services[name]['environment']['FISCAL_LOCAL_DEMO']=='true'
     assert all(vol['type']=='volume' for service in services.values() for vol in service.get('volumes',[]))
     assert services['api']['environment']['FISCAL_AUTH_MODE']=='oidc'
+    builders=[service for service in services.values() if 'build' in service]
+    assert len({service['image'] for service in builders})==len(builders)
 
 
 def test_port_and_external_readonly_overrides_require_explicit_root(tmp_path):

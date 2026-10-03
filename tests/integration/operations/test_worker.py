@@ -47,3 +47,12 @@ def test_local_worker_updates_health_while_using_existing_fence(api_env):
     try:main(settings=e['settings']|{'local_demo':True},stop=stop,connection_factory=connect)
     finally:timer.cancel()
     assert e['db'].execute("SELECT observed_at>now()-interval '10 seconds' FROM local_worker_heartbeat WHERE worker_id='query-export'").fetchone()==(True,)
+
+
+def test_missing_or_expired_worker_heartbeat_is_unavailable(db):
+    from fiscal_sentry.operations.local import worker_available
+    assert worker_available(db) is False
+    db.execute("INSERT INTO local_worker_heartbeat VALUES('query-export',now()-interval '121 seconds')")
+    assert worker_available(db) is False
+    db.execute("UPDATE local_worker_heartbeat SET observed_at=now()")
+    assert worker_available(db) is True

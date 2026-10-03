@@ -1,9 +1,7 @@
 name: fiscal-sentry-local
 x-runtime: &runtime
-  image: fiscal-sentry-local-api
-  build:
-    context: .
-    dockerfile: deploy/Dockerfile
+  image: ${COMPOSE_PROJECT_NAME:-fiscal-sentry-local}-api
+  pull_policy: never
   user: '10001:10001'
   init: true
   read_only: true
@@ -33,8 +31,11 @@ x-runtime: &runtime
 services:
   init-storage:
     <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
     user: '0:0'
-    cap_drop: []
+    cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     entrypoint: [python, -m, fiscal_sentry.operations.bootstrap]
     command: [init-storage]
@@ -105,7 +106,7 @@ services:
     depends_on:
       bootstrap: {condition: service_completed_successfully}
   edge:
-    image: fiscal-sentry-local-web
+    image: ${COMPOSE_PROJECT_NAME:-fiscal-sentry-local}-web
     build:
       context: .
       dockerfile: deploy/Dockerfile.web.local

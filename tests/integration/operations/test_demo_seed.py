@@ -65,10 +65,30 @@ def test_local_readiness_reports_corrupt_seed_as_unavailable(db,tmp_path):
     @contextmanager
     def connection():yield db
     app=make_local_app(cfg|{'local_demo':True,'auth_mode':'oidc','bind':'0.0.0.0','oidc_issuer':'https://local.example.test','oidc_audience':'local','oidc_jwks_url':'https://local.example.test/keys'},b'x'*32,
-        {'catalog':CatalogReads(db),'connection_factory':connection},private_key=rsa.generate_private_key(public_exponent=65537,key_size=2048))
-    client=TestClient(app)
+        {'catalog':CatalogReads(db),'connection':db},private_key=rsa.generate_private_key(public_exponent=65537,key_size=2048))
+    client=TestClient(app,base_url="http://127.0.0.1")
     assert client.get('/health/live').status_code==200
     assert client.get('/health/ready').status_code==200
     artifact=Path(result['artifacts'][0]['root'])/'objects'/'sha256'/result['artifacts'][0]['sha256'][:2]/result['artifacts'][0]['sha256']
     artifact.unlink()
     assert client.get('/health/ready').status_code==503
+
+
+def test_seed_contains_distinct_count_releases_for_pinned_evidence_demo(db,tmp_path):
+    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    receipt=module.seed_local_demo(db,cfg)
+    assert db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==2
+    assert receipt['counts']['snapshot_id']!=receipt['historical']['snapshot_id']
+
+
+def test_interrupted_seed_rolls_back_catalog_and_resumes(db,tmp_path,monkeypatch):
+    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    original=module._status
+    def unavailable(*args):raise OSError('reference storage unavailable')
+    monkeypatch.setattr(module,'_status',unavailable)
+    with pytest.raises(OSError):module.seed_local_demo(db,cfg)
+    assert db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==0
+    assert db.execute('SELECT count(*) FROM local_receipt').fetchone()[0]==0
+    monkeypatch.setattr(module,'_status',original)
+    result=module.seed_local_demo(db,cfg)
+    assert result['state']=='seeded' and db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==2
