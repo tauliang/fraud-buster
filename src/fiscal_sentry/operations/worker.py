@@ -36,7 +36,10 @@ def main(*,settings=None,stop=None,connection_factory=None):
         signal.signal(signal.SIGINT,lambda *_:stop.set())
     factory=connection_factory or (lambda:psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True))
     while not stop.is_set():
-        with factory() as connection:work_once(connection,settings)
+        with factory() as connection:
+            if settings.get('local_demo'):
+                connection.execute("INSERT INTO local_worker_heartbeat(worker_id,observed_at) VALUES('query-export',now()) ON CONFLICT(worker_id) DO UPDATE SET observed_at=now()")
+            work_once(connection,settings)
         stop.wait(2)
 
 if __name__=='__main__':main()

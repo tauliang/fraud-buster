@@ -1,0 +1,28 @@
+# Explicit external-source mode. Mounts are read-only; no automatic download/publication.
+services:
+  bootstrap:
+    environment: &external
+      FISCAL_EXTERNAL_RAW: 'true'
+      FISCAL_SEED_DEMO: 'false'
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: /srv/fiscal/raw
+        read_only: true
+        bind: {create_host_path: false}
+  api:
+    environment: *external
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: /srv/fiscal/raw
+        read_only: true
+        bind: {create_host_path: false}
+  query-worker:
+    environment: *external
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: /srv/fiscal/raw
+        read_only: true
+        bind: {create_host_path: false}

@@ -65,3 +65,45 @@ def bootstrap_local(connection,settings:dict[str,object])->dict[str,object]:
                 connection.execute(migration.read_text())
                 connection.execute('INSERT INTO local_migration(name,sha256) VALUES (%s,%s)',(migration.name,hashes[migration.name]))
     return {'contract_version':1,'state':'initialized','migrations':len(hashes)}
+
+
+def verify_migrations(connection,settings):
+    root=Path(settings['migrations_root'])
+    hashes={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.glob('[0-9][0-9][0-9]_*.sql'))}
+    applied=dict(connection.execute('SELECT name,sha256 FROM local_migration').fetchall())
+    if not hashes or hashes.keys()!=applied.keys():raise ValueError('Local migration receipt is incomplete or missing')
+    if hashes!=applied:raise ValueError('Applied migration checksum changed')
+
+
+def initialize_storage(roots:dict[str,Path],owner:int|None=10001)->None:
+    paths=list(roots.values())
+    if any(not p.is_absolute() or p.is_symlink() for p in paths):raise ValueError('Local volume roots must be absolute nonsymlink directories')
+    resolved=[p.resolve() for p in paths]
+    if any(a.is_relative_to(b) or b.is_relative_to(a) for i,a in enumerate(resolved) for b in resolved[i+1:]):
+        raise ValueError('Local volume roots must be disjoint')
+    for name,path in roots.items():
+        path.mkdir(parents=True,exist_ok=True);path.chmod(0o711 if name=='secrets' else 0o700)
+        if owner is not None:os.chown(path,owner,owner)
+    identity=roots['secrets']/'identity';initialize_secrets(identity)
+    identity.chmod(0o700)
+    if owner is not None:
+        os.chown(identity,owner,owner)
+        for path in identity.iterdir():os.chown(path,owner,owner)
+
+
+def main():
+    import sys
+    if sys.argv[1:]==['init-storage']:
+        initialize_storage({name:Path('/srv/fiscal')/name for name in ('raw','build','artifacts','secrets')})
+    elif sys.argv[1:]==['bootstrap']:
+        import psycopg
+        from fiscal_sentry.operations.local import load_local_settings
+        from fiscal_sentry.operations.demo_seed import seed_local_demo
+        settings,_=load_local_settings(dict(os.environ))
+        with psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True) as connection:
+            bootstrap_local(connection,settings);receipt=seed_local_demo(connection,settings)
+        print('Local bootstrap completed:',receipt['state'])
+    else:raise ValueError('Expected init-storage or bootstrap command')
+
+
+if __name__=='__main__':main()

@@ -31,7 +31,7 @@ def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
     if 'DATABASE_URL' not in env:values['DATABASE_URL_FILE']=str(root/'database_url')
     settings,secret=load_settings(values)
     settings.update(local_demo=True,seed_demo=seed,external_raw=external,signing_key=root/'signing_key',
-                    migrations_root=Path(env.get('FISCAL_MIGRATIONS_ROOT','/app/migrations')))
+                    require_worker=True,migrations_root=Path(env.get('FISCAL_MIGRATIONS_ROOT','/app/migrations')))
     return settings,secret
 
 
@@ -48,7 +48,12 @@ def make_local_app(settings,secret,services,private_key=None):
     def ready():
         try:
             from fiscal_sentry.operations.demo_seed import verify_local_receipt
-            with services['connection_factory']() as connection:verify_local_receipt(connection,settings)
+            with services['connection_factory']() as connection:
+                if 'migrations_root' in settings:
+                    from fiscal_sentry.operations.bootstrap import verify_migrations
+                    verify_migrations(connection,settings)
+                verify_local_receipt(connection,settings)
+                if settings.get('require_worker') and not worker_available(connection):raise ValueError('Local worker is unavailable')
             return {'state':'ready','fictional':True}
         except (psycopg.Error,OSError,ValueError,IntegrityFailure):
             return JSONResponse({'state':'unavailable','dependency':'local_bootstrap'},status_code=503)
@@ -61,3 +66,17 @@ def create_local_application():
     settings,secret=load_local_settings(dict(os.environ))
     factory=lambda:psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True)
     return make_local_app(settings,secret,{'catalog':CatalogReads(None),'connection_factory':factory})
+
+
+def worker_available(connection):
+    row=connection.execute("SELECT observed_at>now()-interval '120 seconds' FROM local_worker_heartbeat WHERE worker_id='query-export'").fetchone()
+    return bool(row and row[0])
+
+
+def worker_health():
+    settings,_=load_local_settings(dict(os.environ))
+    with psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True) as connection:
+        if not worker_available(connection):raise ValueError('Local worker heartbeat is unavailable')
+
+
+if __name__=='__main__':worker_health()

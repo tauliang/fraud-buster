@@ -94,3 +94,11 @@ def test_secrets_are_stable_private_and_partial_store_is_rejected(tmp_path):
     assert before=={p.name:p.read_bytes() for p in root.iterdir()}
     (root/'cursor_secret').unlink()
     with pytest.raises(ValueError,match='Incomplete'):module.initialize_secrets(root)
+
+
+def test_readonly_migration_verification_detects_changed_image(empty_catalog):
+    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    db,settings,_=empty_catalog;bootstrap(db,settings)
+    module.verify_migrations(db,settings)
+    (settings['migrations_root']/'001_test.sql').write_text('DROP TABLE sample')
+    with pytest.raises(ValueError,match='checksum'):module.verify_migrations(db,settings)

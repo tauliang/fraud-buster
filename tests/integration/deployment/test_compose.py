@@ -1,0 +1,40 @@
+"""Render Compose, then test its resolved security and dependency contracts."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import pytest
+
+
+def config(*files,**env):
+    command=['docker','compose']
+    for file in files:command+=['-f',file]
+    output=subprocess.run(command+['config','--format','json'],env=os.environ|env,text=True,capture_output=True,check=True)
+    return json.loads(output.stdout)
+
+
+def test_default_stack_is_loopback_private_and_automatically_initialized():
+    value=config('compose.yaml');services=value['services']
+    ports=[(name,port) for name,service in services.items() for port in service.get('ports',[])]
+    assert len(ports)==1 and ports[0][0]=='edge'
+    assert ports[0][1]['host_ip']=='127.0.0.1' and ports[0][1]['published']=='8080'
+    assert services['database']['depends_on']['init-storage']['condition']=='service_completed_successfully'
+    assert services['bootstrap']['depends_on']['database']['condition']=='service_healthy'
+    for name in ('api','query-worker'):
+        assert services[name]['depends_on']['bootstrap']['condition']=='service_completed_successfully'
+        assert services[name]['user']=='10001:10001'
+        assert services[name]['read_only'] is True
+        assert services[name]['environment']['FISCAL_LOCAL_DEMO']=='true'
+    assert all(vol['type']=='volume' for service in services.values() for vol in service.get('volumes',[]))
+    assert services['api']['environment']['FISCAL_AUTH_MODE']=='oidc'
+
+
+def test_port_and_external_readonly_overrides_require_explicit_root(tmp_path):
+    value=config('compose.yaml',FISCAL_PORT='8181');assert value['services']['edge']['ports'][0]['published']=='8181'
+    value=config('compose.yaml','deploy/compose.raw.yaml',HHS_DATA_ROOT=str(tmp_path))
+    for name in ('bootstrap','api','query-worker'):
+        service=value['services'][name]
+        mount=next(vol for vol in service['volumes'] if vol['target']=='/srv/fiscal/raw')
+        assert mount['type']=='bind' and mount['read_only'] is True
+        assert service['environment']['FISCAL_SEED_DEMO']=='false'
+    with pytest.raises(subprocess.CalledProcessError):config('compose.yaml','deploy/compose.raw.yaml',HHS_DATA_ROOT='')

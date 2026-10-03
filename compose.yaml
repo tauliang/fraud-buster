@@ -1,0 +1,135 @@
+name: fiscal-sentry-local
+x-runtime: &runtime
+  image: fiscal-sentry-local-api
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+  user: '10001:10001'
+  init: true
+  read_only: true
+  tmpfs: ['/tmp:uid=10001,gid=10001,mode=1777']
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [private]
+  environment: &environment
+    FISCAL_LOCAL_DEMO: 'true'
+    FISCAL_SEED_DEMO: 'true'
+    FISCAL_EXTERNAL_RAW: 'false'
+    FISCAL_AUTH_MODE: oidc
+    FISCAL_BIND: 0.0.0.0
+    HHS_DATA_ROOT: /srv/fiscal/raw
+    FISCAL_BUILD_ROOT: /srv/fiscal/build
+    FISCAL_ARTIFACT_ROOT: /srv/fiscal/artifacts
+    FISCAL_SECRET_ROOT: /srv/fiscal/secrets
+    FISCAL_ANALYTICS_MEMORY_LIMIT: ${FISCAL_ANALYTICS_MEMORY_LIMIT:-256MiB}
+    FISCAL_SPILL_LIMIT: ${FISCAL_SPILL_LIMIT:-1GiB}
+    FISCAL_ANALYTICS_THREADS: ${FISCAL_ANALYTICS_THREADS:-2}
+  entrypoint: [python, /app/local-entrypoint.py]
+  volumes:
+    - fixtures:/srv/fiscal/raw:ro
+    - scratch:/srv/fiscal/build
+    - artifacts:/srv/fiscal/artifacts
+    - credentials:/srv/fiscal/secrets:ro
+services:
+  init-storage:
+    <<: *runtime
+    user: '0:0'
+    cap_drop: []
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    entrypoint: [python, -m, fiscal_sentry.operations.bootstrap]
+    command: [init-storage]
+    restart: 'no'
+    volumes:
+      - fixtures:/srv/fiscal/raw
+      - scratch:/srv/fiscal/build
+      - artifacts:/srv/fiscal/artifacts
+      - credentials:/srv/fiscal/secrets
+  database:
+    image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fiscal
+      POSTGRES_USER: fiscal
+      POSTGRES_PASSWORD_FILE: /srv/fiscal/secrets/identity/postgres_password
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - credentials:/srv/fiscal/secrets:ro
+    networks: [private]
+    depends_on:
+      init-storage: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U fiscal -d fiscal']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  bootstrap:
+    <<: *runtime
+    entrypoint: [python, -m, fiscal_sentry.operations.bootstrap]
+    command: [bootstrap]
+    mem_limit: ${FISCAL_BOOTSTRAP_MEMORY:-2g}
+    volumes:
+      - fixtures:/srv/fiscal/raw
+      - scratch:/srv/fiscal/build
+      - artifacts:/srv/fiscal/artifacts
+      - credentials:/srv/fiscal/secrets:ro
+    depends_on:
+      database: {condition: service_healthy}
+    restart: 'no'
+  api:
+    <<: *runtime
+    command: [uvicorn, fiscal_sentry.operations.local:create_local_application, --factory, --host, 0.0.0.0, --port, '8000']
+    restart: unless-stopped
+    mem_limit: ${FISCAL_API_MEMORY:-1g}
+    volumes:
+      - fixtures:/srv/fiscal/raw:ro
+      - scratch:/srv/fiscal/build
+      - artifacts:/srv/fiscal/artifacts:ro
+      - credentials:/srv/fiscal/secrets:ro
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  query-worker:
+    <<: *runtime
+    command: [worker]
+    healthcheck:
+      test: [CMD, python, -m, fiscal_sentry.operations.local]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: ${FISCAL_WORKER_MEMORY:-2g}
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  edge:
+    image: fiscal-sentry-local-web
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web.local
+    user: '10001:10001'
+    read_only: true
+    tmpfs: ['/tmp:uid=10001,gid=10001,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    ports: ['127.0.0.1:${FISCAL_PORT:-8080}:8080']
+    networks: [private, edge]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/health/ready]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+networks:
+  private: {internal: true}
+  edge: {}
+volumes:
+  postgres: {}
+  artifacts: {}
+  scratch: {}
+  fixtures: {}
+  credentials: {}
