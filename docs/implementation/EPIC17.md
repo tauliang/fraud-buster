@@ -37,3 +37,7 @@ One fresh independent gpt-6-astra reviewer found two Important defects and no Cr
 - Final: Ruling: Fixture producers and externally supplied rule selections remain operator-trusted — no HTTP or live activation boundary accepts them; rule/configuration and evaluation provenance are now verified and pinned — cost if wrong: independent source authentication/recomputation is needed before broader use.
 - Final: Ruling: Hard process limits and cross-platform bitwise identity remain outside fixture guarantees — admission bounds are enforced, hosting supervision is required before live execution, and changed model bytes create new identities — cost if wrong: add supervised resource enforcement and platform qualification.
 - Ruling: Proceed with the already requested push and PR without a finishing menu — the user's integration choice is explicit — cost if wrong: the PR can be closed without merging.
+
+Delivery: [PR #71](https://github.com/tauliang/fiscal-sentry/pull/71), non-draft, `feat/epic17` → `main`. Separate story commits: `ebff2a6` (#50) and `ab86678` (#51); final review corrections: `3f6cd6f`.
+
+Final code-head hosted check [37151653480](https://github.com/tauliang/fiscal-sentry/actions/runs/37151653480), head `3f6cd6f`, job `111286609243`: zero executed steps. Exact annotation: “The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings”. Local tests passed; hosted CI remains blocked by account billing/spending settings.
