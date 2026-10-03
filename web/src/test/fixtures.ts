@@ -18,6 +18,7 @@ export function mockApi(changes:Record<string,unknown>={}){
   if(url.includes('/events?'))return Response.json(envelope({items:[],next_after:null}));
   if(url.startsWith('/v1/cases/'))return Response.json(envelope(reviewCase()));
   if(url.startsWith('/v1/analysis-runs/'))return state.runFail?Response.json({code:'not_found'},{status:404}):Response.json(envelope({status:'complete',stage:'complete'}));
+  if(url==='/v1/relationship-snapshots')return Response.json(envelope({items:[],qualification_status:'unavailable'}));
   if(url.includes('/status-context'))return Response.json(wrap({items:[],qualification_status:'unavailable',next_after:null}));
   if(url.includes('/quality'))return Response.json(wrap(state.health));
   if(url==='/v1/datasets'&&state.sourcesFail)return Response.json({code:'dependency_unavailable'},{status:503});

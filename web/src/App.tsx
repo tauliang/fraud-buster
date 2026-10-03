@@ -4,6 +4,7 @@ import { api, request, setToken, type Principal } from './api/client';
 import { useResource } from './api/useResource';
 import { CaseWorkspace } from './features/cases/CaseWorkspace';
 import {caseSchema} from './features/cases/contracts';
+import { RelationshipGraph } from './features/providers/RelationshipGraph';
 import { LeadQueue } from './features/leads/LeadQueue';
 function Runs(){
  const [draft,setDraft]=useState('');const [id,setId]=useState('');
@@ -21,10 +22,11 @@ export function App(){
  if(!session)return <main className="login"><h1>Fiscal Sentry</h1><p>Review count-based investigation leads and their source evidence.</p><form onSubmit={event=>{event.preventDefault();void signIn();}}><label>Access token<input type="password" autoComplete="off" value={access} onChange={event=>setAccess(event.target.value)}/></label><button disabled={busy}>Sign in</button><button type="button" disabled={busy} onClick={()=>{setAccess('');setToken('');void signIn('');}}>Use configured local identity</button></form>{error&&<p role="alert">{error}</p>}</main>;
  return <div className="shell"><header><strong>Fiscal Sentry</strong><p>Signed in as {session.sub}</p><button onClick={()=>{epoch.current++;setToken('');setSession(undefined);setAccess('');setSnapshot('');setCaseId('');setCaseDraft('');setView('Leads');setCreationError('');pendingCreation.current=undefined;setCreating(false);}}>Sign out</button></header><nav aria-label="Primary">{['Data health','Leads','Providers','Cases','Runs'].map(name=><button key={name} aria-current={view===name?'page':undefined} onClick={()=>setView(name)}>{name}</button>)}</nav>
  <main>{releases.loading&&<p role="status">Loading authorized snapshots…</p>}{releases.error&&<p role="alert">{releases.error.message}<button onClick={releases.retry}>Retry snapshots</button></p>}
- {releases.data&&!releases.data.items.length&&<p>No authorized published snapshots are available</p>}
+ {releases.data&&!releases.data.items.length&&<p>No authorized published snapshots are available for count analysis</p>}
  {releases.data?.items.length&&<label>Analytical snapshot<select value={snapshot} onChange={event=>setSnapshot(event.target.value)}>{releases.data.items.map(item=><option key={item.snapshot_id} value={item.snapshot_id}>{item.channel} · {item.scope.program} · {item.scope.provider_role} · {item.snapshot_id}</option>)}</select></label>}
  {creating&&<p role="status">Creating pinned case…</p>}{creationError&&<p role="alert">{creationError}<button disabled={creating} onClick={()=>void createCase()}>Retry case creation</button></p>}
  {view==='Cases'&&<form onSubmit={event=>{event.preventDefault();setCaseId(caseDraft);}}><label>Case ID<input value={caseDraft} onChange={event=>setCaseDraft(event.target.value)} required pattern="[0-9a-fA-F-]{36}"/></label><button>Open case</button></form>}
  {caseId&&<div hidden={view!=='Cases'}><CaseWorkspace key={caseId} caseId={caseId}/></div>}
+ {view==='Providers'&&<RelationshipGraph/>}
  {view==='Cases'?null:view==='Runs'?<Runs/>:snapshot&&<>{view==='Providers'&&<p>Select a signal to inspect role-aware provider history.</p>}<LeadQueue key={snapshot+view} snapshotId={snapshot} onCreateCase={session.roles.some(role=>role==='analyst'||role==='reviewer')&&!creating&&!pendingCreation.current?lead=>void createCase(lead.signal_id):undefined} initialTab={view==='Data health'?'source':'growth'}/></>}</main></div>;
 }

@@ -18,12 +18,15 @@ def test_browser_server(api_env,tmp_path):
     publish(e,tmp_path,reference(e,tmp_path,effective='2026-01-01'))
     full_scopes=[{k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')},
       {'dataset':'revoked','program':'Medicare','provider_role':'provider','cohort':'fictional'}]
+    import runpy
+    graph=runpy.run_path('tests/integration/queries/test_neighborhood.py')['graph_fixture'](e['db'],tmp_path/'graph',105)
+    graph_scopes=[scope.model_dump() for scope in graph['actor'].data_scopes]
     config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
     server=uvicorn.Server(config)
 
     @app.get('/__test__/bootstrap')
     def bootstrap():
-        return {'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
+        return {'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
                 'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id']}
 
     @app.post('/__test__/compete/{case_id}')

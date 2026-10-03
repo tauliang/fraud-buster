@@ -47,3 +47,7 @@ Export view lists pinned case version, included bundles, hash verification, comp
 Use semantic tables, labeled controls, keyboard navigation, focus restoration after dialogs and non-color status labels. Announce async completion without stealing focus. Format large counts with grouping but provide exact values in details; currency strings retain exact cents. Localize display dates without changing stored UTC timestamps or service-month interpretation.
 
 Verify task flows with synthetic providers: interpret a missing month; distinguish data issue from lead; attach a precise signal window; resolve an edit conflict; invalidate reviewer approval; retrieve an older bundle after a new snapshot. Success means the analyst can explain the trigger and its limits from the screen and export.
+
+## Iteration 13 relationship snapshot boundary
+
+The Providers screen selects qualified NDC exploration snapshots independently from the HCPCS snapshots used by count analysis and case evidence. Both billing and prescribing authorization scopes are required. Explicit requests filter raw NDC, activity months and role-aware subject before bounded SQL selection. Expansion preserves the selected snapshot and limits. The table and graph retain full-cohort known-subset denominators, unknown coverage, hidden counts and distinct observation dates; graph proximity is never evidence of ownership.

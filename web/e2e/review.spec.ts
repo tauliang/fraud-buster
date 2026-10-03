@@ -76,3 +76,21 @@ test('R002 shows dated cross-program context and keeps later actions separate',a
  await expect(timeline.getByText(/boundary_ambiguity/)).toHaveCount(2);
  await expect(timeline.getByText(/later_context/)).toBeVisible();
 });
+
+test('qualified NDC graph caps nodes, preserves full denominator, and expands explicitly',async({page,request})=>{
+ const fixture=await bootstrap(request);await login(page,fixture.graph_analyst);
+ await page.getByRole('button',{name:'Providers',exact:true}).click();
+ await page.getByLabel('Relationship snapshot').selectOption(fixture.graph_snapshot);
+ await page.getByLabel('Relationship NPI').fill('1999999984');await page.getByLabel('Raw NDC').fill('00123456789');
+ await page.getByLabel('From month').fill('2020-02');await page.getByLabel('Through month').fill('2020-02');
+ await page.getByRole('button',{name:'Load bounded relationships',exact:true}).click();
+ const graph=page.getByRole('region',{name:'Product relationship exploration'});
+ await expect(graph.getByText('100 visible nodes · 99 visible edges · 6 hidden nodes · 6 hidden edges · truncated')).toBeVisible();
+ await expect(graph.getByRole('img',{name:'Bounded observed role co-occurrence graph'}).locator('canvas').first()).toBeVisible();
+ const table=graph.getByRole('table',{name:'Observed role co-occurrence'});await expect(table.getByRole('row')).toHaveCount(100);
+ await expect(graph.getByText(/Unknown counterparty: 24 lines/)).toBeVisible();
+ await expect(table.getByText('6,720',{exact:true})).toHaveCount(99);
+ await graph.getByRole('button',{name:/Explore billing/}).first().click();
+ await expect(graph.getByText('2 visible nodes · 1 visible edges · 0 hidden nodes · 0 hidden edges')).toBeVisible();
+ await expect(page.getByLabel('Relationship role')).toHaveValue('billing');
+});
