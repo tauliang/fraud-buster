@@ -22,7 +22,7 @@ it('shows sign-in failures and empty authorized releases',async()=>{
  const state=mockApi({sessionFails:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again');state.sessionFails=false;state.noSnapshots=true;
  await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
- expect(await screen.findByText('No authorized published snapshots are available')).toBeVisible();
+ expect(await screen.findByText('No authorized published snapshots are available for count analysis')).toBeVisible();
 });
 it('offers retry for failed snapshot discovery and rejects failed run reads',async()=>{
  const state=mockApi({snapshotsFail:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
@@ -45,4 +45,11 @@ it('recovers case creation after the creation request expires the verified sessi
  mockApi();const original=globalThis.fetch;let expired=true;vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cases'&&expired?Promise.resolve(Response.json({code:'unauthenticated'},{status:401})):original(url,init)));
  render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByLabelText('Access token');expired=false;
  await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));expect(await screen.findByTestId('case-id')).toHaveTextContent(reviewCase().case_id);expect(screen.queryByText('Creating pinned case…')).toBeNull();
+});
+
+it('opens relationship exploration when there is no authorized HCPCS snapshot',async()=>{
+ mockApi({noSnapshots:true});render(<App/>);
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));
+ await userEvent.click(await screen.findByRole('button',{name:'Providers'}));
+ expect(await screen.findByRole('heading',{name:'Product relationship exploration'})).toBeVisible();
 });

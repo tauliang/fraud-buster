@@ -37,6 +37,18 @@ def register_reads(app,catalog,auth,secret):
         from fiscal_sentry.references.publication import read_status_context
         return answer(request,read_status_context(request.state.catalog,hash_id(identity),auth(request)))
 
+    @routes.get('/relationship-snapshots')
+    def relationship_snapshots(request:Request):
+        from fiscal_sentry.features.relationship_publication import list_relationships
+        return answer(request,list_relationships(request.state.catalog,auth(request)))
+
+    @routes.get('/relationship-snapshots/{identity}/neighborhood')
+    def neighborhood(identity:str,request:Request,npi:str,role:str,raw_ndc:str,start_month:str,end_month:str,nodes:int=100,edges:int=500):
+        from fiscal_sentry.queries.neighborhood import neighborhood_context,select_neighborhood
+        with neighborhood_context(request.state.catalog,auth(request)):
+            body=select_neighborhood(hash_id(identity),{'npi':npi,'role':role,'raw_ndc':raw_ndc,'start_month':start_month,'end_month':end_month},{'nodes':nodes,'edges':edges})
+        return answer(request,body,identity)
+
     @routes.get('/session')
     def session(request:Request):
         return answer(request,{'principal':auth(request).model_dump()})

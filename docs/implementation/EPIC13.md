@@ -14,6 +14,22 @@ Acceptance R04: fictional February 2020 product `00123456789` maps exactly to a 
 
 Verification: initial missing interface followed by eight behavioral RED failures before implementation; additional boundary, duplicate and missing-prescribing regressions observed RED before GREEN. Focused plus affected predecessor normalization/quality/monthly checks: 132 passed, new module branch-aware coverage **88.46%**. Baseline predecessor checks: 133 passed.
 
+## Story 13.2 / #39
+
+Migration 007 indexes immutable NDC relationship snapshots separately from HCPCS case evidence. Publication independently rebuilds and verifies the sealed edge artifacts against the registered source revision before indexing; retries preserve the first snapshot and conflicting semantics fail visibly. Read authorization requires both prescribing and billing scopes before querying verified Parquet through the bounded DuckDB worker.
+
+`select_neighborhood(snapshot_id, subject, limits)` filters the role-aware subject, exact raw NDC and month range in SQL before selecting counterparties. Maximum requests are 100 nodes and 500 edges. Ranking, identities and hidden counts are deterministic. Truncation preserves the original full qualified known-subset denominator. Disconnected subjects retain an explicit root and coverage; corrupt evidence returns an integrity failure rather than a clean graph.
+
+The Providers screen has an independent relationship snapshot selector, explicit bounded search and expansion, Cytoscape rendering and an accessible table. Labels describe observed role co-occurrence without implying ownership or misconduct. Unknown role coverage and source/reference observation dates remain visible. NDC-only authorized analysts can use this screen without an HCPCS snapshot.
+
+Acceptance R04/O02: 105 fictional counterparties produce 100 displayed nodes, 99 edges and six hidden nodes/edges at default limits. The known denominator remains 6,720 lines and 24 unknown billing-counterparty lines remain visible. Explicit billing-role expansion returns two nodes and one edge. Retry, changed revision, role authorization, disconnected selection, invalid limits, capacity failure and corrupt evidence fixtures pass. The real browser renders Cytoscape and exercises the table and expansion.
+
+Verification: backend import and behavioral RED fixtures preceded implementation; viewer and NDC-only navigation regressions also failed before their fixes. Focused backend: 7 passed, branch-aware coverage 94.94% (publication 91%, neighborhood 100%). Full Python suite: 635 passed, 92.15% branch-aware coverage. Frontend: 66 passed with every source file meeting its 80% gates; RelationshipGraph statements 90.74%, branches 94.11%, functions 83.33%, lines 95.65%. TypeScript/Vite build passes. Playwright: 7 passed, including predecessor case/export/reference workflows.
+
+Live product interpretation remains blocked pending reviewed dated source/product mappings. Synthetic qualification does not establish full-source performance; that gate belongs to iteration 15. This exploration creates no R003 allegation thresholds or case attachments.
+
 ## Rulings I made
 
 1. Reuse the clean dedicated checkout and create the requested branch from updated main. Cost: concurrent branch work needs another checkout.
+
+2. Publish NDC exploration snapshots separately from sealed R001 HCPCS case snapshots. Cost: an explicit relationship snapshot selector is required; case attachment stays outside this exploration feature.

@@ -71,7 +71,7 @@ assert result['concentration_scope'] == 'known_subset'
 - Produces: `select_neighborhood(snapshot_id: str, subject: dict[str, object], limits: dict[str, int]) -> dict[str, object]` — bounded nodes/edges with hidden counts and coverage.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_graph_limits_and_role_labels` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_graph_limits_and_role_labels` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 graph = select_neighborhood(snapshot_id, subject, {'nodes': 100, 'edges': 500})
@@ -80,17 +80,17 @@ assert len(graph['edges']) <= 500
 assert graph['truncated'] is True
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/queries/test_neighborhood.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/queries/test_neighborhood.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Use SQL filtering first; NetworkX only for selected graphs. Create web/src/features/providers/RelationshipGraph.tsx with Cytoscape.js and table equivalent. Edge labels state observed role co-occurrence. Test authorization, disconnected graph, deterministic truncation and explicit expansion respecting limits.
+- [x] **Step 3: Implement the declared interface and module boundary.** Use SQL filtering first; NetworkX only for selected graphs. Create web/src/features/providers/RelationshipGraph.tsx with Cytoscape.js and table equivalent. Edge labels state observed role co-occurrence. Test authorization, disconnected graph, deterministic truncation and explicit expansion respecting limits.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/queries/test_neighborhood.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R04/O02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/queries/test_neighborhood.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `R04/O02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 13 bounded neighborhood api and viewer`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 13 bounded neighborhood api and viewer`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
-- [ ] Both task suites and impacted predecessor checks pass with recorded results.
-- [ ] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
-- [ ] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
-- [ ] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
+- [x] Both task suites and impacted predecessor checks pass with recorded results.
+- [x] Demonstrate the iteration's stated goal using synthetic or explicitly qualified inputs; unavailable live prerequisites are recorded as blocked.
+- [x] Update the [iteration ledger](README.md) with commit, verification evidence and unresolved external blockers.
+- [x] Keep any changes to contract interpretation explicit in the detailed design and its fixtures. Do not proceed to a dependent iteration on a failed interface contract.
