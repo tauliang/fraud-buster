@@ -1,6 +1,6 @@
 # Epic 11 implementation evidence
 
-Branch: `feat/epic11`, based on `main` at `071a4eafd6befd4479fb19f0725d6e97ed45013f`.
+Branch: `feat/epic11`, based on `main` at `071a4eafd6befd4479fb19f0725d6e97ed45013f`. Delivery: [PR #65](https://github.com/tauliang/fiscal-sentry/pull/65). Story 11.1 commit: `fd6e38a`; Story 11.2 commit: `c834367`; verified review fixes: `cb482b5`.
 
 ## Story 11.1 / #32
 
