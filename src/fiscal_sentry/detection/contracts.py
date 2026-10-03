@@ -121,3 +121,45 @@ class Candidate(StrictContract):
     benign_explanations: list[Text]
     additional_evidence_needed: list[Text]
     publication_state: Literal['unpublished']='unpublished'
+
+
+class BatchProvenance(StrictContract):
+    rule_id: Literal['R001']
+    rule_version: Literal['1']
+    rule_hash: Hash
+    config_hash: Hash
+    implementation_commit: Commit
+    evaluation_unit: Literal['subject/code/end-month']
+    scope: Scope
+    feature_snapshot_id: Hash
+    feature_manifest_hash: Hash
+    capability_id: Hash
+    ledger_id: Hash
+    quality_policy_hash: Hash
+    capability_policy_hash: Hash
+    feature_semantic_inputs: dict[str,object]
+
+
+class UnitCounts(StrictContract):
+    enumerated: Nonnegative
+    triggered: Nonnegative
+    nontriggered: Nonnegative
+    not_evaluable: Nonnegative
+
+    @model_validator(mode='after')
+    def conserved(self):
+        if self.enumerated!=self.triggered+self.nontriggered+self.not_evaluable:
+            raise ValueError('Evaluation unit counts do not conserve the population')
+        return self
+
+
+class BatchEvaluation(StrictContract):
+    contract_version: Literal[1]=1
+    outcome: Outcome
+    reasons: list[str]
+    provenance: BatchProvenance | None
+    counts: UnitCounts | None
+    units: list[dict[str,object]]
+    candidates: list[Candidate]
+    lead_families: list[dict[str,object]]
+    evaluation_id: Hash | None

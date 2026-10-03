@@ -186,3 +186,32 @@ def test_seasonality_is_information_without_hidden_veto():
     assert result['outcome']=='completed_with_signals'
     assert result['trigger']['seasonality']['prior_year_counts']==[1000]*3
     assert result['trigger']['seasonality']['affects_trigger'] is False
+
+
+def test_clean_and_blocked_records_retain_scoped_versioned_provenance(snapshot):
+    from fiscal_sentry.contracts.identity import canonical_json
+    from fiscal_sentry.quality.eligibility import DecisionPolicy
+    manifest,context=snapshot; clean=deepcopy(context)
+    clean['rule']=resolve_rule('R001',{'implementation_commit':'c'*40,'minimum_lines':1000})
+    result=evaluate_rule_snapshot(manifest,clean)
+    assert result['outcome']=='completed_without_signals'
+    provenance=result['provenance']
+    assert provenance['scope']==context['quality_ledger']['scope']
+    assert provenance['feature_snapshot_id']==manifest['snapshot_id']
+    assert provenance['feature_manifest_hash']==context['feature_manifest_hash']
+    assert provenance['capability_id']==context['capability']['decision_id']
+    assert provenance['ledger_id']==context['quality_ledger']['ledger_id']
+    assert provenance['evaluation_unit']=='subject/code/end-month'
+    assert provenance['rule_hash']==clean['rule']['rule_hash']
+    blocked=deepcopy(context)
+    policy=DecisionPolicy.model_validate_json(canonical_json(context['capability']['policy_basis'])).model_dump()
+    policy['expected_scope']['cohort']='different-cohort'
+    blocked['capability']=evaluate_capability('count_history',{'ledger':blocked['quality_ledger']},policy)
+    first=evaluate_rule_snapshot(manifest,blocked)
+    assert first['outcome']=='blocked' and first['counts'] is None
+    assert first['evaluation_id'] and first==evaluate_rule_snapshot(manifest,blocked)
+    assert first['provenance']['scope']==context['quality_ledger']['scope']
+    blocked['rule']=resolve_rule('R001',{'implementation_commit':'d'*40,'minimum_lines':101})
+    second=evaluate_rule_snapshot(manifest,blocked)
+    assert second['evaluation_id']!=first['evaluation_id']
+    assert second['provenance']['config_hash']!=first['provenance']['config_hash']

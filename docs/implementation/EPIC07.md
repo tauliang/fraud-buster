@@ -23,3 +23,18 @@ Full regression command: `python -m pytest --cov=fiscal_sentry --cov-branch --co
 Initial RED: evaluator modules absent; seasonality assertion subsequently failed with missing exhibit, then passed after adding observed prior-year counts. Focused detection suite: **47 passed, 95.09% branch-aware coverage** (batch 92%, growth 97%). Full regression before the final seasonality exhibit: **423 passed, 91.86% coverage**. Final branch verification will include the added exhibit.
 
 Candidates contain complete window feature references, physical row-set hashes, qualification coverage and preliminary-month disclosures. They remain unpublished; evidence packaging, publication and full-source qualification are later iteration gates.
+
+## Independent review and final verification
+
+The fresh whole-branch review found one Important issue: clean and blocked batch results omitted readable scope/input provenance. The new `BatchEvaluation`/`BatchProvenance` envelope records rule/configuration, feature snapshot/manifest, capability/ledger, policies and feature semantic inputs. Validated blocked results have stable identities and unknown counts. `test_clean_and_blocked_records_retain_scoped_versioned_provenance` failed with a missing provenance field, then passed after the fix. No Critical, Minor or declined-to-judge findings were reported.
+
+Post-fix detection suite: **48 passed, 95.11% branch-aware coverage**. Both story commits passed GitHub CI before the final review fix.
+
+## Implementation decisions
+
+1. Reuse the clean dedicated checkout on the requested branch, following the established epic workflow. If unsuitable, move to an isolated worktree.
+2. Require explicit implementation-commit provenance and bind it in rule identity. A build-generated implementation manifest could replace that configuration input while retaining the pin.
+3. Fix R001's six/three windows, billing/HCPCS/count capability and missingness; use exact decimal-string thresholds. Other windows or scope require a reviewed rule contract.
+4. Enumerate each observed subject/code across observed snapshot coverage, retain absent months as not evaluable, and bind the complete feature manifest/capability/quality lineage in context. If authoritative release coverage differs, add a source coverage manifest and migrate the enumeration contract.
+
+Final full command: `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` — **425 passed in 58.86s, 91.91% branch-aware coverage**. `uv pip check` — **103 packages compatible**. Final review regression and all predecessor checks pass. No live source qualification or published signal is claimed.

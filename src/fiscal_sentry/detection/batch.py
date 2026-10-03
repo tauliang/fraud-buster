@@ -10,7 +10,7 @@ from pydantic import Field, StrictInt
 
 from fiscal_sentry.contracts.identity import canonical_id, canonical_json
 from fiscal_sentry.contracts.manifests import validate_manifest
-from fiscal_sentry.detection.contracts import Candidate, Hash, StrictContract, Subject
+from fiscal_sentry.detection.contracts import BatchEvaluation, BatchProvenance, Candidate, Hash, StrictContract, Subject
 from fiscal_sentry.detection.growth import evaluate_growth, month_index, month_name
 from fiscal_sentry.detection.registry import validate_rule
 from fiscal_sentry.features.contracts import RunContext, CapabilityRecord
@@ -132,10 +132,17 @@ def _candidate(subject,end,evaluation,features,artifact,scope,capability,rule,sn
 def evaluate_rule_snapshot(feature_manifest: dict[str,object],context: dict[str,object]) -> dict[str,object]:
     """No partial clean scans: any contract/IO failure discards every candidate."""
     result={'contract_version':1,'outcome':'failed','reasons':[],'counts':None,'units':[],
-        'candidates':[],'lead_families':[],'evaluation_id':None}
+        'candidates':[],'lead_families':[],'evaluation_id':None,'provenance':None}
     try:
         pinned=BatchContext.model_validate(context); rule=validate_rule(pinned.rule)
         capability=pinned.capability.model_dump(); ledger=validate_ledger(pinned.quality_ledger)
+        result['provenance']=BatchProvenance.model_validate({
+            **{k:rule[k] for k in ('rule_id','rule_version','rule_hash','config_hash','implementation_commit','evaluation_unit')},
+            'scope':ledger['scope'],'feature_snapshot_id':pinned.feature_context.snapshot_id,
+            'feature_manifest_hash':pinned.feature_manifest_hash,'capability_id':capability['decision_id'],
+            'ledger_id':ledger['ledger_id'],'quality_policy_hash':ledger['policy_hash'],
+            'capability_policy_hash':capability['policy_hash'],
+            'feature_semantic_inputs':pinned.feature_context.semantic_inputs()}).model_dump()
         policy=DecisionPolicy.model_validate_json(canonical_json(capability['policy_basis'])).model_dump()
         if capability!=evaluate_capability('count_history',{'ledger':ledger},policy):
             raise ValueError('Pinned capability differs from recomputed qualification')
@@ -143,7 +150,7 @@ def evaluate_rule_snapshot(feature_manifest: dict[str,object],context: dict[str,
             raise ValueError('R001 requires billing HCPCS scope')
         if capability['status']!='available':
             result.update(outcome='blocked',reasons=capability['reasons'])
-            return result
+            return _seal(result)
         groups,features,artifact,start,end=_load(feature_manifest,pinned,ledger,capability)
         ends=[month_name(v) for v in range(month_index(start),month_index(end)+1)]
         if len(groups)*len(ends)>pinned.max_units:
@@ -170,9 +177,13 @@ def evaluate_rule_snapshot(feature_manifest: dict[str,object],context: dict[str,
         outcome='completed_with_signals' if candidates else ('completed_without_signals' if counts['nontriggered'] else 'not_evaluable')
         result.update(outcome=outcome,counts=counts,units=units,candidates=candidates,
             lead_families=[{'lead_family_id':key,'signal_ids':values} for key,values in sorted(families.items())])
-        result['evaluation_id']=canonical_id('rule_evaluation',{'feature_manifest_hash':pinned.feature_manifest_hash,
-            'rule_hash':rule['rule_hash'],'config_hash':rule['config_hash'],'result':result})
-        return json.loads(canonical_json(result))
+        return _seal(result)
     except (ValueError,TypeError,KeyError,OSError,OverflowError) as exc:
         result.update(outcome='failed',reasons=[f'{type(exc).__name__}: {exc}'],counts=None,units=[],candidates=[],lead_families=[],evaluation_id=None)
-        return result
+        return _seal(result)
+
+
+def _seal(result):
+    if result['provenance'] is not None:
+        result['evaluation_id']=canonical_id('rule_evaluation',result)
+    return json.loads(canonical_json(BatchEvaluation.model_validate(result).model_dump()))
