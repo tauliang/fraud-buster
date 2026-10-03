@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest",
     "coverage": "vitest run --coverage",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:compose": "playwright test --config playwright.compose.config.ts"
   },
   "dependencies": {
     "cytoscape": "3.34.3",

@@ -1,8 +1,8 @@
 # Fiscal Sentry implementation iterations
 
-Plan baseline: October 2, 2026. **18 iterations**, organized as 36 task-sized deliverables. This is an implementation roadmap, not a time estimate or a claim that the application has been built. Each iteration has exact proposed files/interfaces, failing-first fixture assertions, verification commands and an exit gate.
+Plan baseline: October 2, 2026. **19 iterations**. The original 18 contain 36 task-sized deliverables; iteration 19 adds six local Docker deployment tasks. The roadmap records task interfaces, failing-first assertions, verification commands and exit gates. The ledger links implemented iterations to their actual evidence; it is not a time estimate.
 
-Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). All tests/commands in these plans describe future implementation checks; the planning work verifies documentation consistency only.
+Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). Plans describe the required checks; implementation reports record which checks actually ran.
 
 The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its native issue hierarchy and dependencies.
 
@@ -28,6 +28,8 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 | 16 | [Conditional monetary cohorts](16_MONETARY_QUALIFICATION.md) | 15 | Conditional extension | Implemented in [PR #70](https://github.com/tauliang/fiscal-sentry/pull/70) on `feat/epic16`; story commits `0e879d1`/`9788d9f`; [verification](../implementation/EPIC16.md). Live payment interpretation, comparable denominators and approval authority remain gated. |
 | 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Implemented in [PR #71](https://github.com/tauliang/fiscal-sentry/pull/71) on `feat/epic17`; [verification](../implementation/EPIC17.md). Live experiments and promotion remain blocked pending qualification and independent reviews. |
 | 18 | [Conditional enriched entity linkage](18_ENTITY_LINKAGE.md) | 15 | Conditional extension | [Implemented fixture boundary; live enrichment blocked](../implementation/EPIC18.md) |
+
+| 19 | [One-command local Compose](19_LOCAL_COMPOSE.md) | 1–18 | Local evaluation | [Container/browser verification; Linux CI pending](../implementation/EPIC19.md) |
 
 Status changes during execution must add commit IDs, the actual verification commands/results and links to a qualification report. “Planned” is not acceptance. Use in progress, verified, blocked or deferred as appropriate; do not mark live capability verified because only its blocked-state test passed.
 

@@ -34,6 +34,10 @@ def limits(settings):
         value=settings.get(key,ceiling)
         if type(value) is not int or not 1<=value<=ceiling: raise ValueError('Query bounds exceed the pilot limits')
         result[name]=value
+    for key,default in (('analytics_threads',4),('analytics_memory_limit_bytes',256*1024**2),('spill_limit_bytes',256*1024**2)):
+        value=settings.get(key,default)
+        if type(value) is not int or value<1:raise ValueError('Analytical budgets must be positive integers')
+        result[key]=value
     return result
 
 
@@ -78,8 +82,8 @@ def _plan(connection,row,actor):
 def _execute(statement,values,budget,folder):
     deadline=monotonic()+budget['timeout_seconds'];expired=Event()
     path=folder/'result.jsonl'; rows=0;total=0;truncated=False
-    with duckdb.connect(':memory:',config={'threads':4,'memory_limit':'256MB',
-            'temp_directory':str(folder/'spill'),'max_temp_directory_size':'256MB',
+    with duckdb.connect(':memory:',config={'threads':budget.get('analytics_threads',4),'memory_limit':f"{budget.get('analytics_memory_limit_bytes',256*1024**2)}B",
+            'temp_directory':str(folder/'spill'),'max_temp_directory_size':f"{budget.get('spill_limit_bytes',256*1024**2)}B",
             'autoinstall_known_extensions':False,'autoload_known_extensions':False}) as connection:
         def timeout(): expired.set();connection.interrupt()
         timer=Timer(budget['timeout_seconds'],timeout);timer.daemon=True;timer.start()

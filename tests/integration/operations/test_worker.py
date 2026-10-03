@@ -31,3 +31,28 @@ def test_worker_loop_stops_cleanly_after_accepted_export(api_env):
     try:main(settings=e['settings'],stop=stop,connection_factory=connect)
     finally:timer.cancel()
     assert get_export(e['db'],job['job_id'],who)['state']=='complete'
+
+
+def test_local_worker_updates_health_while_using_existing_fence(api_env):
+    from fiscal_sentry.operations.worker import main
+    from threading import Event,Timer
+    import psycopg
+    from psycopg import sql
+    e=api_env;schema=e['db'].execute('SELECT current_schema()').fetchone()[0]
+    def connect():
+        db=psycopg.connect(e['db'].info.dsn,autocommit=True)
+        db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
+        return db
+    stop=Event();timer=Timer(.2,stop.set);timer.start()
+    try:main(settings=e['settings']|{'local_demo':True},stop=stop,connection_factory=connect)
+    finally:timer.cancel()
+    assert e['db'].execute("SELECT observed_at>now()-interval '10 seconds' FROM local_worker_heartbeat WHERE worker_id='query-export'").fetchone()==(True,)
+
+
+def test_missing_or_expired_worker_heartbeat_is_unavailable(db):
+    from fiscal_sentry.operations.local import worker_available
+    assert worker_available(db) is False
+    db.execute("INSERT INTO local_worker_heartbeat VALUES('query-export',now()-interval '121 seconds')")
+    assert worker_available(db) is False
+    db.execute("UPDATE local_worker_heartbeat SET observed_at=now()")
+    assert worker_available(db) is True

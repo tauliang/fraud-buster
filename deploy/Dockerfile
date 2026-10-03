@@ -4,12 +4,15 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv==0.12.22
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
+COPY requirements/models.lock ./requirements/models.lock
 COPY src ./src
 COPY config ./config
 COPY models ./models
+COPY migrations ./migrations
 COPY dbt_project.yml ./
 RUN uv sync --locked --no-dev && useradd --uid 10001 --create-home fiscal
 COPY deploy/entrypoint.py /app/entrypoint.py
+COPY deploy/local-entrypoint.py /app/local-entrypoint.py
 USER 10001:10001
 ENTRYPOINT ["python", "/app/entrypoint.py"]
 CMD ["uvicorn", "fiscal_sentry.operations.startup:application", "--factory", "--host", "0.0.0.0", "--port", "8000"]
