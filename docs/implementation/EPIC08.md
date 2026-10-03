@@ -25,3 +25,19 @@ P01/P02/P03: an injected PostgreSQL failure rolls back the new snapshot, evidenc
 RED: publication module absent. Additional clean-source and retention tests then failed because the source identity was not checked and the retention relation did not exist; both passed after sharing the original-source verifier and adding retention edges. Focused evidence/publication command: **46 passed, 89.19% branch-aware coverage**, with publication at 91% and every changed module above 80%.
 
 Full regression command `python -m pytest --cov=fiscal_sentry --cov-branch --cov-fail-under=80 -q`: **471 passed in 70.40s, 91.48% branch-aware coverage**. The evidence story's GitHub CI also passed. Sharing the original-source verifier briefly exposed a missing local row lookup; affected predecessor tests caught it and passed after restoring that lookup.
+
+## Independent review and final verification
+
+The fresh whole-branch review found one Important gap: changed monthly outputs could suppress signals while unchanged original inputs still triggered. Independent reproduction only ran for emitted candidates. `verify_feature_reconciliation` now checks the complete monthly grain set, exact released-line totals, cell counts and contributor assignments against qualified original-backed cells for every assessment. Evidence packaging uses the same check.
+
+`test_original_counts_prevent_resealed_false_clean_result` failed because a resealed false clean snapshot was accepted; `test_feature_contributors_must_match_original_months` failed because swapped contributor months were accepted. Both passed after the shared reconciliation check. Focused post-fix suite: **48 passed, 89.15% branch-aware coverage**. The review reported no Critical, Minor or declined-to-judge items.
+
+## Implementation decisions
+
+1. Reuse the clean dedicated checkout for the requested branch, following the established epic workflow. If unsuitable, move to an isolated worktree.
+2. Interpret “epic 00” as Epic 08 after the optional clarification window, matching the branch name, sequence and existing plan. If scope differs, preserve this branch and implement the clarified scope separately.
+3. Use migration 003 because 002 already exists. If numbering requirements differ, rename before deployment.
+4. Pin original artifacts, reviewed mappings and normalization policies alongside count/batch inputs; use retained artifact directories for reproduction after private scratch cleanup. If portability needs more, add a versioned reproduction runtime without changing frozen semantic inputs.
+5. Finalize catalog snapshot IDs from assessment, analysis and bundle identities; preserve provisional feature IDs and immutable signal membership separately. If downstream needs a different identity model, migrate that contract before API adoption.
+
+Final full command `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`: **473 passed in 68.53s, 91.44% branch-aware coverage**. `uv pip check`: **103 packages compatible**. Both story commits passed GitHub CI before the final review fix. Synthetic acceptance does not claim full-source live qualification, investigation findings or deployment.

@@ -218,3 +218,22 @@ def test_initial_activation_has_single_winner(db,publication,clean_publication,p
     assert len(results)==2 and sum(r['activated'] for r in results)==1
     assert all(r['state']=='ready' for r in results)
     assert db.execute("SELECT generation FROM snapshot_channel WHERE channel_name='racing-pilot'").fetchone()[0]==1
+
+
+def test_original_counts_prevent_resealed_false_clean_result(evidence_case,tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from fiscal_sentry.contracts.identity import canonical_id
+    case=deepcopy(evidence_case); context=case['context']
+    output=context['feature_manifest']['outputs'][0]
+    table=pq.read_table(artifact_path(output))
+    false_counts=[25 if row['month'].month>=7 else row['lines'] for row in table.to_pylist()]
+    table=table.set_column(table.schema.get_field_index('lines'),'lines',pa.array(false_counts,type=pa.int64()))
+    path=tmp_path/'false-counts.parquet'; pq.write_table(table,path)
+    output.update(commit_artifact(path,Path(output['root']),hashlib.sha256(path.read_bytes()).hexdigest()))
+    context['batch_context']['feature_manifest_hash']=canonical_id('feature_manifest',context['feature_manifest'])
+    # The hand-checked original counts trigger twice; manipulated features trigger zero times.
+    assert len(evidence_case['evaluation']['candidates'])==2
+    assert evaluate_rule_snapshot(context['feature_manifest'],context['batch_context'])['outcome']=='completed_without_signals'
+    folder=tmp_path/'publication'; folder.mkdir()
+    with pytest.raises(IntegrityFailure): build_publication(case,folder)

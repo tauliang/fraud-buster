@@ -1,4 +1,5 @@
 """Freeze verified original cells, exact calculations and complete row references."""
+from collections import defaultdict
 from copy import deepcopy
 import hashlib
 import json
@@ -50,6 +51,7 @@ def reproduce(candidate,context):
     if result['outcome']!='completed_with_signals' or person not in result['candidates']:
         raise IntegrityFailure('Candidate cannot be reproduced from the pinned count snapshot')
     originals=verify_original_inputs(data,run,typed)
+    verify_feature_reconciliation(data,typed)
     indexed={r['source_row_id']:r for r in typed}
     lineage=json.loads(artifact_path(person['evidence_rows']['lineage_artifact']).read_bytes())
     selected=set(person['evidence_rows']['feature_ids'])
@@ -162,3 +164,38 @@ def verify_original_inputs(data,run,typed):
     if observed!=set(indexed):
         raise IntegrityFailure('Original source population is incomplete')
     return originals
+
+
+def verify_feature_reconciliation(data,typed):
+    """All monthly grains and contributor assignments must match qualified source cells."""
+    selected={loc['source_row_id'] for loc in data['count_input']['ledger']['row_sets']['selected']['locators']}
+    expected=defaultdict(lambda: {'lines':0,'locators':[]})
+    for row in typed:
+        if row['source_row_id'] not in selected:
+            continue
+        grain=(row['billing_npi'],row['program'],row['hcpcs'],str(row['service_month']))
+        group=expected[grain]
+        group['lines']+=row['released_lines']
+        group['locators'].append({k:row[k] for k in ('source_row_id','source_revision_id','row_group','row_in_group','physical_ordinal')})
+    for group in expected.values():
+        group['locators'].sort(key=lambda loc:(loc['source_revision_id'],loc['row_group'],loc['row_in_group']))
+    outputs={o['schema_version']:o for o in data['feature_manifest']['outputs']}
+    monthly=pq.read_table(artifact_path(outputs['hcpcs-monthly-v1'])).to_pylist()
+    observed=set()
+    for feature in monthly:
+        grain=(feature['billing_npi'],feature['program'],feature['hcpcs'],str(feature['month']))
+        group=expected.get(grain)
+        if grain in observed or group is None or feature['lines']!=group['lines'] or feature['cell_count']!=len(group['locators']):
+            raise IntegrityFailure('Monthly counts differ from the complete qualified original population')
+        observed.add(grain)
+    if observed!=set(expected):
+        raise IntegrityFailure('Monthly feature grain coverage differs from qualified source cells')
+    lineage=json.loads(artifact_path(outputs['feature-lineage-v1']).read_bytes())
+    assigned=set()
+    for feature in lineage['features']:
+        key=feature['key']; grain=(key['npi'],key['program'],key['code'],key['month'])
+        if grain in assigned or grain not in expected or feature['locators']!=expected[grain]['locators']:
+            raise IntegrityFailure('Monthly contributor assignments differ from original subject/code/month cells')
+        assigned.add(grain)
+    if assigned!=set(expected):
+        raise IntegrityFailure('Monthly lineage omits qualified feature grains')

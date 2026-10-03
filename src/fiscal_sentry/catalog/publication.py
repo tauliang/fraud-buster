@@ -17,7 +17,7 @@ from fiscal_sentry.detection.batch import evaluate_rule_snapshot
 from fiscal_sentry.detection.contracts import BatchEvaluation, Hash, StrictContract
 from fiscal_sentry.evidence.contracts import BundleManifest, EvidenceContext
 from fiscal_sentry.evidence.verify import recompute
-from fiscal_sentry.evidence.bundles import verify_original_inputs
+from fiscal_sentry.evidence.bundles import verify_feature_reconciliation, verify_original_inputs
 from fiscal_sentry.features.monthly import artifact_path, validate_count_inputs
 from fiscal_sentry.runtime.build_context import assert_attempt_owner
 from fiscal_sentry.storage.artifacts import ArtifactManifest, commit_artifact, verify_artifact
@@ -79,6 +79,7 @@ def _validate_outputs(data):
     evaluation=evaluate_rule_snapshot(context['feature_manifest'],batch)
     if evaluation['outcome']=='failed' or evaluation['provenance'] is None or evaluation!=data['evaluation']:
         raise IntegrityFailure('Publication evaluation differs from the pinned feature assessment')
+    verify_feature_reconciliation(context,typed)
     bundles=data['bundles']; candidates=evaluation['candidates']
     by_signal={b['signal_id']:b for b in bundles}
     if len(by_signal)!=len(bundles) or set(by_signal)!={c['signal_id'] for c in candidates}:

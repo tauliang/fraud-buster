@@ -131,3 +131,23 @@ def test_reproduction_survives_private_build_cleanup(evidence_case,tmp_path):
     bundle=package_evidence(evidence_case['candidate'],context)
     root.rmdir()
     assert recompute(bundle)['rows']==9
+
+
+def test_feature_contributors_must_match_original_months(evidence_case,tmp_path):
+    import hashlib
+    from fiscal_sentry.contracts.identity import canonical_id,canonical_json
+    from fiscal_sentry.detection.batch import evaluate_rule_snapshot
+    from fiscal_sentry.storage.artifacts import commit_artifact
+    context=deepcopy(evidence_case['context'])
+    output=context['feature_manifest']['outputs'][1]
+    lineage=json.loads(artifact_path(output).read_bytes())
+    january=next(f for f in lineage['features'] if f['key']['month']=='2018-01-01')
+    july=next(f for f in lineage['features'] if f['key']['month']=='2018-07-01')
+    january['locators'],july['locators']=july['locators'],january['locators']
+    path=tmp_path/'swapped.json'; path.write_bytes(canonical_json(lineage))
+    output.update(commit_artifact(path,Path(output['root']),hashlib.sha256(path.read_bytes()).hexdigest()))
+    context['batch_context']['feature_manifest_hash']=canonical_id('feature_manifest',context['feature_manifest'])
+    evaluation=evaluate_rule_snapshot(context['feature_manifest'],context['batch_context'])
+    candidate=next(c for c in evaluation['candidates'] if c['end_month']=='2018-09')
+    assert candidate['trigger']==evidence_case['candidate']['trigger']
+    with pytest.raises(IntegrityFailure): package_evidence(candidate,context)
