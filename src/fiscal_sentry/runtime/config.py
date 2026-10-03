@@ -39,8 +39,11 @@ def _bytes(values: dict[str, str], key: str) -> int:
 
 
 def _https(value: str) -> bool:
+    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value):
+        return False
     try:
         parsed = urlsplit(value)
+        parsed.port  # Reject malformed/out-of-range ports before starting authentication.
         return (parsed.scheme == "https" and bool(parsed.hostname)
                 and parsed.username is None and parsed.password is None and not parsed.fragment)
     except ValueError:

@@ -67,7 +67,8 @@ def validate_manifest(payload: dict[str, object]) -> dict[str, object]:
     checks = _records(payload, "checks")
     for item in checks:
         _text(item, "name")
-        if item.get("outcome") not in {"passed", "failed", "not_evaluated"}:
+        outcome = item.get("outcome")
+        if not isinstance(outcome, str) or outcome not in {"passed", "failed", "not_evaluated"}:
             raise ValueError("Unknown check outcome")
     if payload["state"] == "complete" and (
             not outputs or not checks or any(item["outcome"] != "passed" for item in checks)):

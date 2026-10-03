@@ -57,3 +57,10 @@ def test_malformed_records(asset_manifest, section, record):
     asset_manifest[section] = [record]
     with pytest.raises(ValueError):
         validate_manifest(asset_manifest)
+
+
+@pytest.mark.parametrize("outcome", [[], {}, None, 1])
+def test_malformed_check_outcome_is_a_contract_error(asset_manifest, outcome):
+    asset_manifest["checks"][0]["outcome"] = outcome
+    with pytest.raises(ValueError, match="outcome"):
+        validate_manifest(asset_manifest)

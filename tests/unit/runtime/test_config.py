@@ -57,6 +57,17 @@ def test_oidc_requires_explicit_issuer_audience_and_jwks(settings):
         validate_settings(shared | {"FISCAL_OIDC_ISSUER": "http://id.example.test"})
 
 
+@pytest.mark.parametrize("endpoint", ["https://id.example.test:not-a-port/keys",
+    "https://id.example.test:99999/keys", "https://bad host/keys",
+    "https://bad\thost/keys", "https://id.example.test/ke\nys", "https://id.example.test/keys\x00"])
+@pytest.mark.parametrize("key", ["FISCAL_OIDC_ISSUER", "FISCAL_OIDC_JWKS_URL"])
+def test_oidc_rejects_malformed_endpoints_at_startup(settings, key, endpoint):
+    shared = settings | {"FISCAL_AUTH_MODE": "oidc", "FISCAL_OIDC_ISSUER": "https://id.example.test/",
+                         "FISCAL_OIDC_AUDIENCE": "fiscal-sentry", "FISCAL_OIDC_JWKS_URL": "https://id.example.test/keys"}
+    with pytest.raises(ValueError, match="OIDC"):
+        validate_settings(shared | {key: endpoint})
+
+
 @pytest.mark.parametrize("key", ["HHS_DATA_ROOT", "FISCAL_BUILD_ROOT", "FISCAL_ARTIFACT_ROOT", "DATABASE_URL",
                                 "FISCAL_AUTH_MODE", "FISCAL_ANALYTICS_MEMORY_LIMIT", "FISCAL_SPILL_LIMIT"])
 def test_missing_required_settings(settings, key):

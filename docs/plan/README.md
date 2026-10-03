@@ -10,7 +10,7 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 
 | Iteration | Plan | Depends on | Milestone | Status |
 |---|---|---|---|---|
-| 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | Implemented on `feat/epic01`; [verification](../implementation/EPIC01.md), PR review pending |
+| 01 | [Project foundation and contract types](01_FOUNDATION.md) | — | First complete workflow | Verified on `feat/epic01`; commits `74a6914`, `2ad563a`; [acceptance evidence](../implementation/EPIC01.md) |
 | 02 | [Operational catalog and artifact storage](02_CATALOG_AND_STORAGE.md) | 1 | First complete workflow | Planned |
 | 03 | [Verified source registration and downloads](03_SOURCE_INGESTION.md) | 2 | First complete workflow | Planned |
 | 04 | [Physical row lineage and typed facts](04_SOURCE_NORMALIZATION.md) | 3 | First complete workflow | Planned |
@@ -53,7 +53,7 @@ Iterations are ordered to minimize shared-interface churn. The default is sequen
 | Deployment/operations | `deploy/`, `src/fiscal_sentry/operations/`, `scripts/` | Hosting, measurements, backups and restoration |
 | Conditional extensions | `src/fiscal_sentry/models/`, `linkage/` | Versioned experiments and reviewed identity candidates |
 
-The repository currently contains documents only. These paths establish future responsibilities and must not be reported as existing software. Reuse a shared module once introduced; do not create a second implementation in a later iteration.
+Iteration 01 implements the shared contracts, runtime validation and development environment. The other paths establish future responsibilities. Reuse a shared module once introduced; do not create a second implementation in a later iteration.
 
 ## Design acceptance trace
 

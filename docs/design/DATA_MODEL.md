@@ -19,6 +19,8 @@ Retain a global physical ordinal for convenient extraction, but row-group/within
 
 Bulk facts and lineage maps live in Parquet, with queryable immutable DuckDB snapshots. Store original source values alongside normalized values or reference a recoverable original artifact. A revision's adapter manifest maps original column names to the following logical fields; missing required mappings block the adapter instead of substituting an invented source field.
 
+Iteration 01 manifest validation returns a detached, validated JSON dictionary at the declared interface. This prevents caller-owned input mutations from changing the validated result. Durable artifact immutability is enforced by later storage and publication modules; a mutable validation result is not itself published evidence.
+
 | Record | Grain | Logical fields |
 |---|---|---|
 | HCPCS cell | One original source row | Source locator, billing/servicing raw and normalized NPIs, HCPCS, service month, source amount, decimal diagnostic amount, released line/beneficiary counts, flags |
