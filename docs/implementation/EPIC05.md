@@ -16,3 +16,19 @@ Focused verification: `.venv/bin/python -m pytest tests/unit/quality/test_ledger
 
 - Reuse the clean dedicated checkout on the requested branch; cost if wrong: move the branch into an isolated worktree.
 - Bound the materialized cohort ledger to 100,000 rows by default, with an explicit policy override. Locator manifests are complete; an oversized population fails without a partial assessment. Cost if wrong: measure and raise the cohort budget or introduce an out-of-core ledger before full-source qualification.
+
+Story 05.1 pushed commit: `2cab4d9`; [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37084941776).
+
+## Story 05.2: capability decision service
+
+`evaluate_capability` validates the ledger identity, conserved counts and complete disjoint primary row sets, then emits a deterministic available/exploratory/blocked decision with scope, input identity, coverage and policy basis. Invalid population manifests are rejected even if an upstream producer recalculates their outer hash. Essential structural/conservation/locator/scope failures, upstream failures and unresolved spending-grain duplicates block decisions. Invalid source values remain explicit excluded populations rather than fabricated successful scans.
+
+Count history uses HCPCS billing scope and declared suppression methodology; monetary uncertainty does not veto its qualified count rows. Monetary comparisons require their own qualified ledger plus a matching reviewer policy, interpretation/adjustment/cohort/denominator/unresolved-value basis, explicit run timestamp, unexpired approval and readable hash-verified evidence. A count ledger cannot substitute for a monetary population. Unknown reference history is exploratory; inaccessible reference inputs are blocked. Scope changes and unknown filter/override fields cannot bypass gates.
+
+Policy approval, evidence roots and run time are trusted pipeline configuration, not analyst request parameters. This component records and checks that basis; authentication of reviewers belongs to the later API boundary. No live monetary or enrollment methodology is qualified by these synthetic tests.
+
+Migration `002_quality_payloads.sql` adds complete assessment/decision payload references without rewriting legacy records. New repository writes verify and publish the complete source-issue JSON artifact before an atomic catalog transaction. PostgreSQL stores compact quality summaries and full compact capability decisions; physical locator arrays and duplicate groups stay in the artifact. Existing immutable triggers preserve both results. Matching retries reuse IDs; conflicting immutable keys fail. A failed transaction can leave a complete orphan artifact for later reconciliation, but cannot partially register results. Legacy assessments lacking a verified payload are unavailable through `read_quality_issues`.
+
+Q01 fixture: one fictional HCPCS row has valid counts and unresolved money. Count status is available and monetary status is blocked. A separate synthetic, explicitly qualified monetary population becomes available only with a matching unexpired policy and readable evidence. Unknown reference matches remain exploratory, structural failure blocks, policy changes produce new identities, and deleting review evidence blocks availability. Six real PostgreSQL fixtures cover retries, retained decisions, key conflicts, rollback, missing artifacts and tamper rejection.
+
+Verification: the full suite passed **338 tests, 91.34% branch-aware coverage**. Every new module exceeds 80%. The focused quality/catalog suite initially passed 41 tests with 87.39% coverage; seven additional validation/approval tests subsequently passed in the full suite. Final review follows after the story commit.

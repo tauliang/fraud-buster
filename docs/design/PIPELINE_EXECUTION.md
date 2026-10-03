@@ -62,6 +62,10 @@ For `count_history`, require usable billing NPI, HCPCS/month mapping, nonnegativ
 
 Reconcile rows at each stage, exclusion populations for every capability, and decimal amount diagnostics separately. Verify distinct source locators after curation. Save duplicate-grain diagnostics before allowing aggregation; identical visible rows are not automatically redundant claims.
 
+Iteration 05 materializes a declared complete cohort within a versioned row budget (100,000 by default, explicitly overridable). Oversized or interrupted inputs fail rather than returning partial assessments. Complete sorted locator manifests cover primary exclusions and overlapping flags. Full-source qualification must measure an adequate bound or introduce out-of-core execution; splitting a public spending grain across arbitrary chunks cannot establish duplicate resolution.
+
+Capability decisions pin the complete quality scope and input assessment. Monetary approval covers the root scope, not a dashboard-filtered subset, and includes interpretation, adjustment, denominator, unresolved-value and reviewer evidence. Approval records and the explicit run timestamp come from trusted pipeline configuration; the future API authenticates reviewer authority. Quality issue artifacts are a separate namespace from anomaly candidates. Catalog writes publish the verified complete issue artifact before atomic immutable assessment/decision records; failed catalog transactions leave no partial result.
+
 ## Temporal joins
 
 Precompute role-aware NPI/month coverage for a bounded requested window. Match enrollment records with `EXISTS` or aggregate matches into one result per subject/month; never multiply fact cells. Merge intervals only within identical interpreted program/state/status scope. Overlapping contradictory statuses return conflict, not arbitrary latest-row selection.

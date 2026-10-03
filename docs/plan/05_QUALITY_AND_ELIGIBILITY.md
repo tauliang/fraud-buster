@@ -70,20 +70,20 @@ assert ledger['duplicate_grain_resolved'] is False
 - Produces: `evaluate_capability(capability: str, metrics: dict[str, object], policy: dict[str, object]) -> dict[str, object]` — available/exploratory/blocked with reasons and scope.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_amount_uncertainty_does_not_block_counts` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_amount_uncertainty_does_not_block_counts` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert evaluate_capability('count_history', good_counts_bad_money, policy)['status'] == 'available'
 assert evaluate_capability('monetary_comparison', good_counts_bad_money, policy)['status'] == 'blocked'
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/quality/test_eligibility.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/quality/test_eligibility.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Test unknown reference matches, structural check failure, unavailable reviewer-approved policy and cohort-filter attempts to bypass gates. Store immutable quality/capability results in catalog; expose source issue artifacts separately from anomaly candidates.
+- [x] **Step 3: Implement the declared interface and module boundary.** Test unknown reference matches, structural check failure, unavailable reviewer-approved policy and cohort-filter attempts to bypass gates. Store immutable quality/capability results in catalog; expose source issue artifacts separately from anomaly candidates.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/quality/test_eligibility.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q01`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/quality/test_eligibility.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `Q01`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 05 capability decision service`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 05 capability decision service`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 
