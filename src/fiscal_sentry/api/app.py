@@ -47,4 +47,6 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     async def unexpected(request,exc): return error(request,'internal_failure','Request could not be completed',500)
 
     register_reads(app,catalog,auth,secret)
+    from fiscal_sentry.api.write_routes import register_writes
+    register_writes(app,services['connection'],auth)
     return app

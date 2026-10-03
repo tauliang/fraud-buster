@@ -51,8 +51,7 @@ def register_reads(app,catalog,auth,secret):
     def history(identity:str,request:Request,snapshot:str,role:str,dataset:str,start_month:str,end_month:str):
         if validate_npi(identity)[1]!='structurally_valid': raise ValueError('Invalid provider identifier')
         start,end=months(start_month,end_month)
-        return answer(request,{'items':catalog.history(hash_id(snapshot),auth(request),identity,role,dataset,start,end),
-            'scope':{'dataset':dataset,'provider_role':role}},snapshot)
+        return answer(request,catalog.history(hash_id(snapshot),auth(request),identity,role,dataset,start,end),snapshot)
 
     @routes.get('/analysis-runs/{identity}')
     def run(identity:str,request:Request):

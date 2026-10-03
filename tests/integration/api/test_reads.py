@@ -76,7 +76,7 @@ def test_provider_missingness_and_dataset_reads(api_env):
     assert rows[1]['released_lines']==20 and rows[2]['released_lines']==22
     assert rows[1]['amount'] is None and rows[1]['amount_status']=='unqualified'
     datasets=c.get('/v1/datasets').json()
-    assert datasets['items'][0]['dataset_id']=='hcpcs'
+    assert datasets['items'][0]['dataset_id']=='medicaid-provider-spending'
     assert datasets['items'][0]['integrity_state']=='verified'
     assert 'file://' not in str(datasets)
     assert c.get('/v1/datasets',params={'dataset':'revoked'}).status_code==403
@@ -140,3 +140,10 @@ def test_missing_evidence_is_visible(api_env):
         r=c.get('/v1/signals/'+signal['signal_id'])
         assert r.status_code==409 and r.json()['code']=='integrity_failure'
     finally: path.write_bytes(original)
+
+
+def test_monthly_history_retains_cohort_and_coverage(api_env):
+    e=api_env;r=e['client'].get('/v1/providers/1234567893/history',params={'snapshot':e['publication']['snapshot_id'],
+        'role':'billing','dataset':'hcpcs','start_month':'2018-01','end_month':'2018-02'})
+    assert r.json()['scope']['cohort']=='fictional' and r.json()['scope']['program']=='Medicaid'
+    assert r.json()['coverage']['denominator']=='original_source_rows'

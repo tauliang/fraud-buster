@@ -38,5 +38,3 @@ def build_publication(case,root,minimum_lines=100,preview_limit=1000):
         writer.execute('INSERT INTO evaluation_index VALUES (?,?)',[evaluation['evaluation_id'],canonical_json(evaluation).decode()])
     artifact=commit_artifact(staged,Path(context['artifact_root']),hashlib.sha256(staged.read_bytes()).hexdigest())
     return prepare_snapshot(artifact,context,bundles,str(uuid4()))
-
-

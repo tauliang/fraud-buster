@@ -31,6 +31,10 @@ def load_json(artifact):
     except (OSError,ValueError): raise IntegrityFailure('Immutable artifact cannot be read') from None
 
 
+DATASET_IDS={'hcpcs':'medicaid-provider-spending','ndc':'medicaid-provider-spending-ndc',
+    'enrollment':'medicaid-provider-enrollment-segments','revoked':'medicare-revoked-providers-and-suppliers'}
+
+
 class CatalogReads:
     def __init__(self,connection): self.connection=connection
 
@@ -53,8 +57,8 @@ class CatalogReads:
         permitted=sorted({s.dataset for s in actor.data_scopes})
         if dataset and dataset not in permitted: raise Forbidden('Identity has no access to this dataset')
         with self.connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute('SELECT revision_id,dataset_id,integrity_state,release_label,provenance FROM dataset_revision WHERE dataset_id=ANY(%s) ORDER BY dataset_id,revision_id',([dataset] if dataset else permitted,))
-            return public(cursor.fetchall())
+            cursor.execute('SELECT revision_id,dataset_id,integrity_state,release_label,provenance FROM dataset_revision WHERE dataset_id=ANY(%s) ORDER BY dataset_id,revision_id',([DATASET_IDS.get(k,k) for k in ([dataset] if dataset else permitted)],))
+            return public([r|{'dataset':next((k for k,v in DATASET_IDS.items() if v==r['dataset_id']),r['dataset_id'])} for r in cursor.fetchall()])
 
     def signals(self,snapshot,actor,filters,after,limit):
         self.snapshot(snapshot,actor)
@@ -101,9 +105,12 @@ class CatalogReads:
             result.append({'month':key,'released_lines':count,'status':'available' if count is not None else 'unknown',
                 'reason':None if count is not None else 'missing_or_suppressed','amount':None,'amount_status':'unqualified'})
             month=date(month.year+(month.month==12),month.month%12+1,1)
-        return result
+        return {'items':result,'scope':scope,'coverage':payload['context']['count_input']['capability']['coverage']}
 
     def run(self,identity,actor):
+        from fiscal_sentry.jobs.requests import get_request
+        if self.connection.execute('SELECT 1 FROM analysis_request WHERE request_id=%s',(identity,)).fetchone():
+            return get_request(self.connection,actor.model_dump(),identity)
         row=self.one('SELECT run_id,status,stage,resolved_inputs,error_code FROM pipeline_run WHERE run_id=%s',(identity,))
         snapshot=row['resolved_inputs'].get('snapshot_id')
         if not snapshot: raise NotFound('Run output is unavailable')
