@@ -57,3 +57,22 @@ test('bounded contributing-row and role-co-occurrence jobs expose real scoped re
  await page.getByRole('button',{name:'View contributing rows'}).click();await control(request,'build',identity.analyst);await page.getByRole('button',{name:'Refresh query'}).click();await expect(page.getByText(/Complete bounded query result/)).toBeVisible();await expect(page.getByRole('table',{name:'Contributing rows, first 100 returned rows'}).getByRole('columnheader',{name:'physical_ordinal',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View role co-occurrence'}).click();await control(request,'build',identity.analyst);await page.getByRole('button',{name:'Refresh query'}).click();await expect(page.getByRole('table',{name:'Provider co-occurrence table'})).toBeVisible();await expect(page.getByText(/no ownership inference/)).toBeVisible();
 });
+
+test('R002 shows dated cross-program context and keeps later actions separate',async({page,request})=>{
+ const fixture=await (await request.get('http://127.0.0.1:8081/__test__/bootstrap')).json();
+ await control(request,'restore',fixture.analyst);
+ await page.goto('/');await page.getByLabel('Access token').fill(fixture.status_analyst);await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByLabel('Analytical snapshot').selectOption(fixture.snapshot);
+ await page.getByRole('button',{name:'Status reconciliation',exact:true}).click();
+ const queue=page.getByRole('region',{name:'Status reconciliation queue'});
+ await expect(queue.getByText('Medicare · provider')).toHaveCount(2);
+ await expect(queue.getByText('Released lines for the month: 150 (unallocated across reference dates).')).toHaveCount(2);
+ await expect(queue.getByText(/boundary_ambiguity/)).toHaveCount(2);
+ await expect(queue.getByText(/later_context/)).toBeVisible();
+ await expect(queue.getByText('Observed: 2026-03-02')).toHaveCount(2);
+ await page.getByRole('button',{name:'Analytical anomalies',exact:true}).click();
+ await page.getByRole('button',{name:'Inspect 1234567893 A0001 through 2018-09'}).click();
+ const timeline=page.getByRole('region',{name:'Provider reference timeline'});
+ await expect(timeline.getByText(/boundary_ambiguity/)).toHaveCount(2);
+ await expect(timeline.getByText(/later_context/)).toBeVisible();
+});

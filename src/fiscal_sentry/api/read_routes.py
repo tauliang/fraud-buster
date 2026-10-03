@@ -26,6 +26,17 @@ def register_reads(app,catalog,auth,secret):
         return {'contract_version':1,'request_id':request.state.request_id,**body,**({'snapshot_id':snapshot} if snapshot else {})}
 
 
+    @routes.get('/snapshots/{identity}/status-context')
+    def status_contexts(identity:str,request:Request,subject:str|None=None,after:str|None=None,limit:int=50):
+        from fiscal_sentry.references.publication import list_status_context
+        if subject is not None and validate_npi(subject)[1]!='structurally_valid':raise ValueError('Invalid provider identifier')
+        return answer(request,list_status_context(request.state.catalog,hash_id(identity),auth(request),subject,hash_id(after) if after else None,limit),identity)
+
+    @routes.get('/status-context/{identity}')
+    def status_context(identity:str,request:Request):
+        from fiscal_sentry.references.publication import read_status_context
+        return answer(request,read_status_context(request.state.catalog,hash_id(identity),auth(request)))
+
     @routes.get('/session')
     def session(request:Request):
         return answer(request,{'principal':auth(request).model_dump()})

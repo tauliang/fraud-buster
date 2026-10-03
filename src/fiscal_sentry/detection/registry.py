@@ -4,6 +4,21 @@ from fiscal_sentry.detection.contracts import R001Config
 
 
 def resolve_rule(rule_id: str,config: dict[str,object]) -> dict[str,object]:
+    if rule_id=='R002':
+        from fiscal_sentry.detection.status import R002Config
+        params=R002Config.model_validate(config).model_dump()
+        descriptor={'contract_version':1,'rule_id':'R002','rule_version':'1',
+            'family':'dated_reference_reconciliation','implementation_commit':params['implementation_commit'],
+            'subject_role':'billing','dataset':'hcpcs','evaluation_unit':'subject/month',
+            'required_capabilities':['reviewed_reference_context'],
+            'missingness_behavior':'absence_and_unknown_history_are_not_payment_findings',
+            'evidence_calculation':'role_aware_half_open_interval_context',
+            'priority_order':params['categories'],
+            'benign_explanations':['Incomplete reference history','Different program or state scope','Later observation or action'],
+            'additional_evidence_needed':['Source record review','Program and date qualification','Independent analyst review']}
+        rule_hash=canonical_id('rule',descriptor)
+        return descriptor|{'rule_hash':rule_hash,'config':params,
+            'config_hash':canonical_id('rule_config',{'rule_hash':rule_hash,'config':params})}
     if rule_id!='R001':
         raise ValueError('Unknown rule identifier')
     params=R001Config.model_validate(config).model_dump()
@@ -22,9 +37,9 @@ def resolve_rule(rule_id: str,config: dict[str,object]) -> dict[str,object]:
 
 
 def validate_rule(rule):
-    if not isinstance(rule,dict) or rule.get('rule_id')!='R001' or not isinstance(rule.get('config'),dict):
-        raise ValueError('A complete resolved R001 record is required')
-    resolved=resolve_rule('R001',rule['config'])
+    if not isinstance(rule,dict) or rule.get('rule_id') not in {'R001','R002'} or not isinstance(rule.get('config'),dict):
+        raise ValueError('A complete resolved rule record is required')
+    resolved=resolve_rule(rule['rule_id'],rule['config'])
     if rule!=resolved:
         raise ValueError('Resolved rule identity or contract does not match configuration')
     return resolved

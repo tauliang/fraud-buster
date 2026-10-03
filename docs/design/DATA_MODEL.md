@@ -78,3 +78,13 @@ Eligibility is capability-specific: `available`, `exploratory`, or `blocked`. Su
 ## Evolution
 
 Adapters accept known additive columns without using them until a reviewed mapping exists; missing/renamed required fields block. Analytical schema changes create versioned outputs. Operational migrations use additive fields first, backfill, then require constraints; incompatible API changes require a new API version. Historical bundles retain their original contract and render through version-aware readers.
+
+## Iteration 12 interpreted reference contract
+
+`interpret_reference(kind, located_logical_row, metadata, policy)` preserves original fields, the canonical physical locator, program/state/cohort, separate observed/release/extract dates, exact semantic category and uninterpretable flags. Versioned policy review is supplied by trusted pipeline configuration, never an HTTP claim. Enrollment and action normalization policies are independent; choosing inclusive enrollment ends does not qualify action intervals. The checked-in live policy is blocked, while the fictional acceptance policy cannot interpret a live cohort.
+
+`match_month(subject, month, references, policy)` returns a sealed one-subject/month match with `source_cell_multiplier=1`, temporal/program/history outcomes, matched locators, later context, all relevant dated exhibits and coverage. Contradiction requires intersecting active/inactive intervals in the same known reference program/state. Missing activity state retains state-specific context without establishing payable status. The complete reference input population is bounded by policy; exceeding the limit rejects the operation rather than returning a partial clean result.
+
+### R002 supplemental exhibits
+
+Iteration 12 registers immutable `status_context` exhibits against an existing ready activity snapshot. It validates registered reference source provenance, independently replays the original Parquet populations, and pins even empty source revisions. The contextual namespace is separate from R001 growth signal and case bundle contracts. Case attachments continue to read their original pinned bundles; R002 timeline context is explicitly supplemental. Four-dimensional authorization covers both activity and reference scopes. Missing policies or history remain blocked or not evaluable, with null counts, and no payment-loss interpretation.

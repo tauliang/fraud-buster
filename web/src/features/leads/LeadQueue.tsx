@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { api, type Lead } from '../../api/client';
 import { useResource } from '../../api/useResource';
 import { DataHealth } from '../health/DataHealth';
+import { StatusContext } from '../references/StatusContext';
 import { SignalDetail } from './SignalDetail';
 export function LeadQueue({snapshotId,onCreateCase,initialTab='growth'}:{snapshotId:string,initialTab?:string,onCreateCase?:(lead:Lead)=>void}):ReactElement{
  const [rule,setRule]=useState('');const [subject,setSubject]=useState('');const [cursor,setCursor]=useState('');const [selected,setSelected]=useState('');const [tab,setTab]=useState(initialTab);
@@ -14,7 +15,7 @@ export function LeadQueue({snapshotId,onCreateCase,initialTab='growth'}:{snapsho
  <nav aria-label="Lead views"><button aria-pressed={tab==='growth'} onClick={()=>setTab('growth')}>Analytical anomalies</button><button aria-pressed={tab==='source'} onClick={()=>setTab('source')}>Source issues</button><button aria-pressed={tab==='reference'} onClick={()=>setTab('reference')}>Status reconciliation</button></nav>
  {health.loading&&<p role="status">Loading data health…</p>}{health.error&&<div role="alert">{health.error.message}<button onClick={health.retry}>Retry health</button></div>}
  {health.data&&<DataHealth health={health.data}/>}
- {tab==='reference'&&<p>Status reconciliation unavailable: reference interpretation has not been qualified.</p>}
+ {tab==='reference'&&<StatusContext key={snapshotId} snapshotId={snapshotId}/>}
  {tab==='growth'&&<><label>Rule<select value={rule} onChange={event=>{setRule(event.target.value);setCursor('');setSelected('');}}><option value="">All available rules</option><option value="R001">R001 count growth</option></select></label>
  <label>Provider NPI<input value={subject} onChange={event=>{setSubject(event.target.value);setCursor('');setSelected('');}}/></label>
  {blocked&&<p role="status">Analysis blocked</p>}
