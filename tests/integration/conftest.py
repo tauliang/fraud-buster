@@ -40,7 +40,8 @@ def db(postgres_url):
         try:
             connection.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
             with connection.transaction():
-                connection.execute(Path("migrations/001_catalog.sql").read_text())
+                for migration in sorted(Path('migrations').glob('*.sql')):
+                    connection.execute(migration.read_text())
             yield connection
         finally:
             connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

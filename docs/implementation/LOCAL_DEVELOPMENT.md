@@ -41,6 +41,8 @@ Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal
 
 Apply `migrations/001_catalog.sql` once in a transaction, in the application schema. These are forward migrations, not an idempotent startup script. Schema migration privileges belong to the operator; application writes use the repository interfaces.
 
+Apply `migrations/002_quality_payloads.sql` after 001 for versioned quality artifacts and capability payloads. Integration fixtures apply all migrations in lexical order. Legacy rows are retained, but quality rows without a verified assessment artifact remain unavailable through the new repository reader.
+
 ## Local artifact publication
 
 Use closed staging files and an existing absolute publication root. The repository copies staged bytes into root-local scratch before publication, so the atomic operation stays on one filesystem even if build scratch is elsewhere. Published files are read-only content-addressed objects; matching retries verify the old object instead of replacing it. Descriptor-relative no-follow opens protect the publication namespace against symlink escapes. Keep the root under operator control: an administrator can still replace files, and verification detects corruption rather than preventing privileged tampering.
@@ -66,3 +68,11 @@ After `import_local` verifies and registers a retained read-only Parquet revisio
 `normalize_cell(dataset, logical_row, policy)` consumes logical fields from the exact versioned adapter mapping. Dataset is `hcpcs`, `ndc`, `enrollment` or `revoked`. Policy requires `version`; optional fields are `sentinel_dates` (ISO dates), `end_mode` (`unsupported` by default or `inclusive`), `absent_end_open` (false by default) and `currency_assumption`. Source methodology must justify date interpretation before setting an inclusive/open-end policy. Invalid values remain null with flags, originals remain detached and preserved, and amounts stay diagnostics.
 
 `write_typed_facts(path, revision_id, dataset, adapter_dict, policy, artifact_root)` combines reading, mapping and typed output. Supply a reviewed adapter dictionary and an existing absolute publication root. It validates source names/types, conserves rows and publishes a closed immutable Parquet artifact with pinned policy/adapter metadata. The returned artifact manifest and row count can feed later pipeline publication; this function does not activate a snapshot. Normal curation tests use tiny synthetic sources and do not require live HHS processing.
+
+## Quality and capability gates
+
+`build_ledger(rows, capability, policy)` consumes a complete typed cohort with physical locators. Policy includes `version` and `scope` (dataset, program, provider role, revision set and cohort label). Source-reviewed minimum line/beneficiary thresholds and `suppression_basis` are explicit. No threshold is guessed when methodology is absent. The `max_rows` default is 100,000; oversize fails visibly. Use a measured budget for complete cohorts and never split a spending grain across arbitrary chunks when resolving duplicates. Full-source performance qualification remains later work.
+
+Pass `{'ledger': ledger, 'reference_status': 'unknown'}` and a policy with `version` and `expected_scope` to `evaluate_capability`. Reference availability is `known`, `unknown` or `unavailable`. Monetary decisions additionally require a complete trusted reviewer approval and an explicit aware `as_of` run timestamp. Analyst filters cannot provide those records. Returned decisions preserve coverage and unresolved populations.
+
+`record_quality_results(connection, snapshot_id, ledger, decision, artifact_root)` publishes the complete source-issue artifact and registers immutable results for the referenced existing snapshot and revisions. Matching retries reuse IDs. `read_quality_issues(connection, quality_id)` returns a verified artifact reference or an unavailable status; it does not emit anomaly candidates or fraud findings.
