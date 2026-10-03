@@ -76,3 +76,22 @@ def test_restored_reads_use_backup_objects_without_original_storage(api_env,tmp_
             assert get_case(db,case['case_id'],who)==case
             assert recompute(api_env['publication']['bundles'][0])['rows']>0
     finally:hidden.rename(original)
+
+def test_default_public_schema_restores_into_empty_database(postgres_url,tmp_path,isolated):
+    from psycopg.conninfo import make_conninfo
+    name='public_backup_'+uuid4().hex
+    with psycopg.connect(postgres_url,autocommit=True) as admin:
+        admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
+    try:
+        with psycopg.connect(make_conninfo(postgres_url,dbname=name),autocommit=True) as source:
+            source.execute('CREATE TABLE public.restore_fixture (id int PRIMARY KEY)')
+            source.execute('INSERT INTO public.restore_fixture VALUES (1)')
+            root=tmp_path/'public-backup';root.mkdir()
+            backup=backup_inventory(source,{'backup_root':str(root)})
+            assert backup['schema']=='public'
+            assert restore_inventory(backup,isolated)['case_hashes_match']
+            with psycopg.connect(isolated['database_url']) as target:
+                assert target.execute('SELECT id FROM public.restore_fixture').fetchall()==[(1,)]
+    finally:
+        with psycopg.connect(postgres_url,autocommit=True) as admin:
+            admin.execute(sql.SQL('DROP DATABASE {} WITH (FORCE)').format(sql.Identifier(name)))

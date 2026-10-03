@@ -10,3 +10,24 @@ def test_worker_executes_accepted_query(api_env):
     result=work_once(e['db'],e['settings'])
     assert result['request_id']==request['request_id'] and result['status']=='complete'
     assert work_once(e['db'],e['settings'])=={'status':'idle'}
+
+def test_worker_loop_stops_cleanly_after_accepted_export(api_env):
+    from fiscal_sentry.cases.service import create_case
+    from fiscal_sentry.cases.exports import request_export,get_export
+    from fiscal_sentry.operations.worker import main
+    from threading import Event,Timer
+    import psycopg
+    from psycopg import sql
+    e=api_env;scope={k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')}
+    who={'sub':'fictional-loop','roles':['analyst'],'data_scopes':[scope]}
+    case=create_case(e['db'],who,'loop-export',{'signal_ids':[e['publication']['bundles'][0]['signal_id']],'title':'Fictional worker export'})
+    job=request_export(e['db'],case['case_id'],who,1)
+    schema=e['db'].execute('SELECT current_schema()').fetchone()[0]
+    def connect():
+        db=psycopg.connect(e['db'].info.dsn,autocommit=True)
+        db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
+        return db
+    stop=Event();timer=Timer(.2,stop.set);timer.start()
+    try:main(settings=e['settings'],stop=stop,connection_factory=connect)
+    finally:timer.cancel()
+    assert get_export(e['db'],job['job_id'],who)['state']=='complete'

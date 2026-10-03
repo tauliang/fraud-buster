@@ -18,7 +18,7 @@ x-runtime: &runtime
   secrets: [database_url, cursor_secret]
   networks: [private]
   volumes:
-    - ${HHS_RAW_HOST:?Set verified raw directory}:/srv/fiscal/raw:ro
+    - ${HHS_DATA_ROOT:?Set verified external raw directory}:/srv/fiscal/raw:ro
     - ${FISCAL_BUILD_HOST:?Set private scratch directory}:/srv/fiscal/build
     - ${FISCAL_ARTIFACT_HOST:?Set durable artifact directory}:/srv/fiscal/artifacts
     - ${FISCAL_DAGSTER_HOST:?Set private Dagster directory}:/srv/fiscal/dagster
@@ -45,7 +45,7 @@ services:
     depends_on:
       database: {condition: service_healthy}
     volumes:
-      - ${HHS_RAW_HOST}:/srv/fiscal/raw:ro
+      - ${HHS_DATA_ROOT}:/srv/fiscal/raw:ro
       - ${FISCAL_BUILD_HOST}:/srv/fiscal/build
       - ${FISCAL_ARTIFACT_HOST}:/srv/fiscal/artifacts:ro
     networks: [private, identity]

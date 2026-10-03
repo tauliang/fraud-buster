@@ -32,3 +32,9 @@ web/test-results/
 # Local deployment configuration and private qualification results
 deploy/shared.env
 pilot-results/
+
+# Raw source trees and columnar exports stay on configured local storage.
+/raw/
+*.arrow
+*.feather
+*.tsv

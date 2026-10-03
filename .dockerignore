@@ -10,3 +10,17 @@ web/playwright-report
 raw
 *.parquet
 deploy/shared.env
+
+.env
+.env.*
+.raw
+data
+runtime
+artifacts
+pilot-results
+*.arrow
+*.feather
+*.csv
+*.tsv
+*.zip
+*.duckdb

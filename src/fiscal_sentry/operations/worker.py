@@ -27,14 +27,16 @@ def work_once(connection,settings):
     finally:connection.execute('SELECT pg_advisory_unlock(%s)',(fence,))
 
 
-def main():
-    settings,_=load_settings(os.environ);stop=Event()
-    import signal
-    signal.signal(signal.SIGTERM,lambda *_:stop.set())
-    signal.signal(signal.SIGINT,lambda *_:stop.set())
+def main(*,settings=None,stop=None,connection_factory=None):
+    if settings is None:settings,_=load_settings(os.environ)
+    if stop is None:
+        stop=Event()
+        import signal
+        signal.signal(signal.SIGTERM,lambda *_:stop.set())
+        signal.signal(signal.SIGINT,lambda *_:stop.set())
+    factory=connection_factory or (lambda:psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True))
     while not stop.is_set():
-        with psycopg.connect(settings['database_url'].get_secret_value(),autocommit=True) as connection:
-            work_once(connection,settings)
+        with factory() as connection:work_once(connection,settings)
         stop.wait(2)
 
 if __name__=='__main__':main()

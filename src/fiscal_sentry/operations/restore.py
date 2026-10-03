@@ -28,7 +28,8 @@ def _tool(command,dsn):
     for field,var in [('host','PGHOST'),('port','PGPORT'),('dbname','PGDATABASE'),('user','PGUSER'),('password','PGPASSWORD')]:
         if field in values:env[var]=values[field]
     result=subprocess.run(command,env=env,capture_output=True,timeout=3600)
-    if result.returncode:raise IntegrityFailure('Database backup/restore tool failed; inspect private operator logs')
+    if result.returncode:raise IntegrityFailure('Database backup/restore tool failed')
+    return result.stdout
 
 
 def _rows(connection,schema,limit):
@@ -142,7 +143,17 @@ def restore_inventory(backup_manifest,target):
         for obj in backup_manifest['objects']:
             destination=root/'roots'/_root_key(obj['logical']['root']);destination.mkdir(parents=True,exist_ok=True)
             commit_artifact(artifact_path(obj['backup']),destination,obj['logical']['sha256'])
-        _tool(['pg_restore','--dbname='+conninfo_to_dict(target['database_url'])['dbname'],'--exit-on-error','--single-transaction','--no-owner','--no-privileges',str(artifact_path(backup_manifest['database']))],target['database_url'])
+        dump=artifact_path(backup_manifest['database'])
+        command=['pg_restore','--dbname='+conninfo_to_dict(target['database_url'])['dbname'],'--exit-on-error','--single-transaction','--no-owner','--no-privileges']
+        if backup_manifest['schema']=='public':
+            # Every new PostgreSQL database already owns its default public schema.
+            # Omit that single CREATE SCHEMA TOC item rather than dropping anything.
+            listing=_tool(['pg_restore','--list',str(dump)],target['database_url']).decode()
+            lines=[line for line in listing.splitlines() if ' SCHEMA - public ' not in line]
+            with tempfile.TemporaryDirectory(prefix='.restore-',dir=root) as scratch:
+                toc=Path(scratch)/'restore.list';toc.write_text('\n'.join(lines)+'\n')
+                _tool(command+['--use-list='+str(toc),str(dump)],target['database_url'])
+        else:_tool(command+[str(dump)],target['database_url'])
         with connection.transaction():
             rows=_rows(connection,backup_manifest['schema'],backup_manifest['max_rows'])
         hashes=_hashes(rows)
