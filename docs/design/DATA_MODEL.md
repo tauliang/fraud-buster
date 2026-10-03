@@ -65,6 +65,8 @@ The following is a logical schema; physical migrations must encode these constra
 
 Use foreign keys for operational references. Reject dangling evidence and case-signal links. Cascading deletion is unsuitable for published provenance; retire records and retain history. A retention job must prove that no cases, exports, snapshots or legal/administrative holds reference an artifact before removal.
 
+Iteration 02 stores the initial revision provenance immutably and appends later labels, source dates, mapping versions and scope observations to `revision_observation`. Registration requires a caller attestation of verified whole-artifact integrity and matching observed/expected bytes when the expected size is known. Unknown expected size stays null. Source transfer and hashing enforce that attestation in iteration 03. Operational records can be registered only against a matching complete artifact; ready snapshots reference complete artifacts.
+
 ## Lineage and eligibility
 
 A row-set artifact contains sorted unique physical locators, dataset revision and extraction-policy version. Feature lineage maps each feature key to input row sets and the aggregation expression hash. Evidence references complete row sets plus bounded extracts; UI preview truncation does not truncate reproducibility.

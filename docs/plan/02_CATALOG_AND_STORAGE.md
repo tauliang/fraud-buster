@@ -42,7 +42,7 @@
 - Produces: `register_revision(connection, payload: dict[str, object]) -> dict[str, object]` — registered revision or matching existing revision.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_revision_identity_ignores_release_label` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_revision_identity_ignores_release_label` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 first = register_revision(db, revision_a)
@@ -50,13 +50,13 @@ assert register_revision(db, same_bytes_new_label)['revision_id'] == first['revi
 assert register_revision(db, changed_bytes_same_label)['revision_id'] != first['revision_id']
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/catalog/test_revisions.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/catalog/test_revisions.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create migrations/001_catalog.sql for dataset_revision, artifact, pipeline_run, snapshot, snapshot_channel, quality_result and capability_result. Fixtures use one dataset, two artifact hashes and varied labels; preserve observation metadata separately without mutating original provenance. Enforce unique keys/foreign keys and reject registration lacking verified integrity.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create migrations/001_catalog.sql for dataset_revision, artifact, pipeline_run, snapshot, snapshot_channel, quality_result and capability_result. Fixtures use one dataset, two artifact hashes and varied labels; preserve observation metadata separately without mutating original provenance. Enforce unique keys/foreign keys and reject registration lacking verified integrity.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/catalog/test_revisions.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/catalog/test_revisions.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 02 catalog migrations and revision repository`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 02 catalog migrations and revision repository`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Immutable local artifact repository
 
