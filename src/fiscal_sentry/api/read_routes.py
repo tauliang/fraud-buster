@@ -25,6 +25,28 @@ def register_reads(app,catalog,auth,secret):
     def answer(request,body,snapshot=None):
         return {'contract_version':1,'request_id':request.state.request_id,**body,**({'snapshot_id':snapshot} if snapshot else {})}
 
+
+    @routes.get('/session')
+    def session(request:Request):
+        return answer(request,{'principal':auth(request).model_dump()})
+
+    @routes.get('/snapshots')
+    def snapshots(request:Request,limit:int=100):
+        if not 1<=limit<=100: raise ValueError('Invalid snapshot limit')
+        person=auth(request);person.require_action('read')
+        from psycopg.rows import dict_row
+        from psycopg.types.json import Jsonb
+        with request.state.connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute('''SELECT DISTINCT s.snapshot_id,e.payload->'provenance'->'scope' AS scope,
+                e.rule_hash,e.config_hash,COALESCE(c.channel_name,'historical') AS channel
+                FROM snapshot s JOIN rule_evaluation e USING(snapshot_id)
+                LEFT JOIN snapshot_channel c USING(snapshot_id)
+                WHERE s.state='ready' AND EXISTS (SELECT 1 FROM jsonb_array_elements(%s::jsonb) a
+                    WHERE e.payload->'provenance'->'scope' @> a)
+                ORDER BY s.snapshot_id LIMIT %s''',
+                (Jsonb([scope.model_dump() for scope in person.data_scopes]),limit))
+            return answer(request,{'items':cursor.fetchall()})
+
     @routes.get('/datasets')
     def datasets(request:Request,dataset:str|None=None):
         return answer(request,{'items':request.state.catalog.datasets(auth(request),dataset)})
@@ -42,6 +64,10 @@ def register_reads(app,catalog,auth,secret):
     @routes.get('/signals/{identity}')
     def signal(identity:str,request:Request):
         return answer(request,request.state.catalog.signal(hash_id(identity),auth(request)))
+
+    @routes.get('/signals/{identity}/preview')
+    def preview(identity:str,request:Request,limit:int=100):
+        return answer(request,request.state.catalog.preview(hash_id(identity),auth(request),limit))
 
     @routes.get('/snapshots/{identity}/quality')
     def quality(identity:str,request:Request):

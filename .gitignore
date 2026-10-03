@@ -23,3 +23,8 @@ coverage.xml
 htmlcov/
 dist/
 *.egg-info/
+
+# Browser build/test outputs; analyst drafts are never persisted here.
+web/coverage/
+web/playwright-report/
+web/test-results/
