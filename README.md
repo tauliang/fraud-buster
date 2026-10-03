@@ -2,7 +2,7 @@
 
 Fiscal Sentry is a proposed analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. Its architecture combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
 
-This repository currently contains the architecture and supporting design documents. Start with [the software architecture](docs/architecture/ARCHITECTURE.md).
+Epic 01 adds tested identity/manifest contracts, validated runtime settings and a locked Python environment. See [local development](docs/implementation/LOCAL_DEVELOPMENT.md) to install and test it, or [the software architecture](docs/architecture/ARCHITECTURE.md) for the complete planned application.
 
 ## Design documents
 

@@ -1,0 +1,36 @@
+# Local development
+
+Use Python 3.12.14 and uv 0.12.22. The project supports the Python 3.12 minor series, and `.python-version` pins the runtime used for qualification. Install uv using its documented installation method, then run:
+
+```sh
+uv python install 3.12.14
+uv sync --locked --python 3.12.14
+uv pip check
+uv run --locked python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
+```
+
+`uv.lock` records exact versions and distribution hashes for the complete dependency graph. CI installs this lock, including development dependencies, and requires at least 80% branch-aware coverage. GitHub Actions are pinned by commit. `deploy/runtime-image.txt` records the official Python 3.12.14 slim-bookworm image by manifest digest for later container work; CI qualifies the Linux runtime with uv, not a deployment image build.
+
+The integration fixture writes synthetic Parquet, runs a dbt table model inside a Dagster asset, closes the writer and reads the persisted result through DuckDB. It needs no HHS downloads, PostgreSQL server or live network service. Set `DO_NOT_TRACK=1` and `DBT_SEND_ANONYMOUS_USAGE_STATS=false` to disable dependency telemetry while testing.
+
+## Settings
+
+`validate_settings(values)` accepts an explicit string mapping, validates it and returns typed settings. It does not load `.env`, connect to databases, validate tokens or schedule work. `.env.example` lists the supported names. Supply secrets through the environment or secret manager; `database_url` is a Pydantic `SecretStr`, accessed deliberately through `get_secret_value()`.
+
+Required settings are `HHS_DATA_ROOT`, `FISCAL_BUILD_ROOT`, `FISCAL_ARTIFACT_ROOT`, `DATABASE_URL`, `FISCAL_AUTH_MODE`, `FISCAL_ANALYTICS_MEMORY_LIMIT` and `FISCAL_SPILL_LIMIT`.
+
+All three roots must be existing absolute local directories, with no overlap after symlink resolution. Create directories before validation. Object-storage roots will be added with the storage adapter in iteration 15. Memory and spill quantities are positive whole numbers with `KiB`, `MiB` or `GiB` suffixes. Validation requires each budget to leave measured memory/disk headroom at startup; workers will enforce the actual execution budgets in later iterations.
+
+Local mode accepts literal loopback addresses and `localhost`. Shared mode uses `FISCAL_AUTH_MODE=oidc`, with an HTTPS issuer, audience and HTTPS JWKS URL. The later API must validate tokens; the shared deployment must provide TLS. Configuration validation alone does not authenticate requests.
+
+Defaults: four analytics threads, one build, 60-second query timeout, 10,000 result rows and 100 MiB query output. Query settings can lower those ceilings. Catalog polling defaults to disabled with a 604800-second interval; an enabled setting is still configuration, not an active scheduler. OIDC key-cache duration defaults to 3600 seconds and can only be lowered.
+
+Unknown names, nonstring values, missing roots, unsupported modes, nonpositive limits and excessive query/build/cache ceilings fail validation. Errors do not echo database credentials.
+
+## Contract conventions
+
+`canonical_id(kind, payload)` hashes a UTF-8 JSON envelope containing `contract_version=1`, `kind` and `payload`. Keys are sorted; arrays retain order. Finite decimals become strings preserving precision, dates use ISO format and aware timestamps are normalized to UTC. Naive timestamps, nonfinite values, nonstring keys, cycles and unsupported objects are rejected.
+
+`input_fingerprint(payload)` sorts the declared revision/reference sets and rejects duplicates. The caller must supply the complete resolved semantic inputs and exclude runtime attempt IDs. Other arrays, including feature order, remain ordered.
+
+`validate_manifest(payload)` validates a version-one asset manifest and returns a detached JSON snapshot. Complete manifests require resolved inputs, output hashes/counts/schema/partition metadata and passed checks. Building and failed manifests can contain partial outputs or failed/not-evaluated checks. Artifact hashing and durable immutability are enforced by later storage/publication work.
