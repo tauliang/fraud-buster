@@ -1,0 +1,50 @@
+"""Composition root with safe versioned errors and server-generated request IDs."""
+from uuid import uuid4
+import psycopg
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+from fiscal_sentry.api.auth import Authenticator
+from fiscal_sentry.api.read_routes import register_reads
+from fiscal_sentry.contracts.errors import FiscalSentryError
+
+
+def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
+    auth=Authenticator(settings,services)
+    secret=services.get('cursor_secret')
+    if not isinstance(secret,bytes) or len(secret)<32: raise ValueError('Cursor signing secret must contain at least 32 bytes')
+    catalog=services['catalog']
+    app=FastAPI(title='Fiscal Sentry',version='1',docs_url=None,redoc_url=None)
+    app.state.auth=auth;app.state.services=services;app.state.settings=settings
+
+    @app.middleware('http')
+    async def request_identity(request,call_next):
+        request.state.request_id=str(uuid4())
+        response=await call_next(request)
+        response.headers['X-Request-ID']=request.state.request_id
+        return response
+
+    def error(request,code,message,status,retryable=False):
+        identity=getattr(request.state,'request_id',str(uuid4()))
+        return JSONResponse({'code':code,'message':message,'request_id':identity,'retryable':retryable},
+            status_code=status,headers={'X-Request-ID':identity})
+
+    @app.exception_handler(FiscalSentryError)
+    async def domain(request,exc): return error(request,exc.code,str(exc),exc.http_status)
+
+    @app.exception_handler(ValueError)
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request,exc): return error(request,'invalid_input','Request fields are invalid',400)
+
+    @app.exception_handler(psycopg.Error)
+    async def database(request,exc): return error(request,'dependency_unavailable','Catalog is temporarily unavailable',503,True)
+
+    @app.exception_handler(HTTPException)
+    async def protocol(request,exc): return error(request,'not_found' if exc.status_code==404 else 'invalid_input','Request is unavailable',exc.status_code)
+
+    @app.exception_handler(Exception)
+    async def unexpected(request,exc): return error(request,'internal_failure','Request could not be completed',500)
+
+    register_reads(app,catalog,auth,secret)
+    return app

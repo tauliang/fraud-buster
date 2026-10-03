@@ -68,3 +68,9 @@ Readiness approval binds a hash of attached signals, evidence, material assertio
 | Manage access and execution | No | No | Yes |
 
 All roles still need dataset/cohort scope. Privileged management does not bypass evidence contracts. Enforce ownership/assignment changes and reviewer authority on the server, not merely disabled buttons.
+
+## Iteration 09 authentication and read implementation
+
+The application receives validated runtime settings, a catalog service and a secret of at least 32 bytes for HMAC-SHA256 pagination. Shared identity tokens use RS256 with required `iss`, `aud`, `exp`, `iat` and `sub`; the configured HTTPS JWKS resolver has a bounded cache and network timeout. Verified `roles` and `data_scopes` claims must be issued by the trusted identity authority. Scope entries explicitly bind `dataset`, `program`, `provider_role` and `cohort`; administrator role alone grants no data access. Configure that claim mapping at the identity provider before shared deployment. A key resolver may be supplied by the deployment composition root, never by an HTTP request.
+
+Signal queues use immutable per-snapshot priority ranks with signal IDs as tie-breakers. Cursors bind `snapshot`, canonical `rule`/`subject`/`queue` filters and `priority-v1`. Monthly history accepts an inclusive range of at most 120 months and returns missing months as null with `missing_or_suppressed`, while amount fields remain null/unqualified. Internal artifact URIs and roots are excluded from public responses.

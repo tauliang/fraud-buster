@@ -1,6 +1,6 @@
 # Iteration 09: Authorized APIs and durable asynchronous jobs Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Scoped reads, idempotent requests and bounded analytical queries.
 
@@ -42,20 +42,20 @@
 - Produces: `create_app(settings: dict[str, object], services: dict[str, object]) -> FastAPI` — /v1 dataset,quality,signal,provider and run endpoints.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_unauthorized_snapshot_and_changed_cursor` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_unauthorized_snapshot_and_changed_cursor` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 assert client.get(unauthorized_signal_url).status_code == 403
 assert client.get(changed_filter_cursor_url).status_code == 400
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/api/test_reads.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/api/test_reads.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create api/read_routes.py to register the read routes; api/app.py owns create_app. Add api/auth.py validating issuer/audience/expiry and dataset/cohort scope; no actor identity from bodies. Implement signed snapshot/filter-bound cursors, 1–100 lead limits, decimal strings and safe error envelopes. Test expired/invalid audience tokens, unknown/null values and snapshot stability across activation.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create api/read_routes.py to register the read routes; api/app.py owns create_app. Add api/auth.py validating issuer/audience/expiry and dataset/cohort scope; no actor identity from bodies. Implement signed snapshot/filter-bound cursors, 1–100 lead limits, decimal strings and safe error envelopes. Test expired/invalid audience tokens, unknown/null values and snapshot stability across activation.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/api/test_reads.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `A02`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/api/test_reads.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `A02`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 09 read api and authentication boundary`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 09 read api and authentication boundary`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Outbox submission and bounded query jobs
 
