@@ -61,3 +61,15 @@ it('opens bounded link review with blocked live generation',async()=>{
  expect(await screen.findByRole('heading',{name:'Link review'})).toBeVisible();
  expect(screen.getByText(/Live candidate generation is blocked/)).toBeVisible();
 });
+
+it('retains an uncertain link command across primary navigation',async()=>{
+ mockApi({noSnapshots:true});const original=globalThis.fetch;const id='a'.repeat(64);const calls:string[]=[];
+ const proposal={proposal_id:id,proposal_hash:'b'.repeat(64),current_view_version:0,activation:'fixture',evidence_hash:'c'.repeat(64),scope:{dataset:'hcpcs',program:'Medicaid',provider_role:'billing',cohort:'fictional'},observations:['d','e'].map(c=>({record_id:c.repeat(64),observed_at:'2024-01-01',npi_raw:null,name:'Fictional '+c,address:null}))};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url==='/v1/session')return Response.json(envelope({principal:{sub:'fictional-reviewer',roles:['reviewer'],data_scopes:[proposal.scope]}}));
+  if(url.startsWith('/v1/link-proposals/')){if(init?.method==='POST'){calls.push(String(init.body));if(calls.length===1)throw new Error('lost acknowledgment');return Response.json(envelope({proposal_id:id,choice:'accept',view_version:1,view_hash:'f'.repeat(64),activation:'fixture'}));}return Response.json(envelope(proposal));}
+  return original(url,init);
+ }));
+ render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:'Link review'}));await userEvent.type(screen.getByLabelText('Proposal ID'),id);await userEvent.click(screen.getByRole('button',{name:'Open proposal'}));await screen.findByText('Fictional d');await userEvent.type(screen.getByLabelText('Review reason'),'Original reason');await userEvent.click(screen.getByRole('button',{name:'Accept link'}));await screen.findByRole('button',{name:'Retry decision'});
+ await userEvent.click(screen.getByRole('button',{name:'Runs'}));await userEvent.click(screen.getByRole('button',{name:'Link review'}));await userEvent.click(screen.getByRole('button',{name:'Retry decision'}));await screen.findByText(/Recorded accept at identity view version 1/);expect(calls[1]).toBe(calls[0]);
+});

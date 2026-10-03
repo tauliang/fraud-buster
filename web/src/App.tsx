@@ -29,5 +29,6 @@ export function App(){
  {view==='Cases'&&<form onSubmit={event=>{event.preventDefault();setCaseId(caseDraft);}}><label>Case ID<input value={caseDraft} onChange={event=>setCaseDraft(event.target.value)} required pattern="[0-9a-fA-F-]{36}"/></label><button>Open case</button></form>}
  {caseId&&<div hidden={view!=='Cases'}><CaseWorkspace key={caseId} caseId={caseId}/></div>}
  {view==='Providers'&&<RelationshipGraph/>}
- {view==='Link review'?<LinkReview canReview={session.roles.includes('reviewer')}/>:view==='Cases'?null:view==='Runs'?<Runs/>:snapshot&&<>{view==='Providers'&&<p>Select a signal to inspect role-aware provider history.</p>}<LeadQueue key={snapshot+view} snapshotId={snapshot} onCreateCase={session.roles.some(role=>role==='analyst'||role==='reviewer')&&!creating&&!pendingCreation.current?lead=>void createCase(lead.signal_id):undefined} initialTab={view==='Data health'?'source':'growth'}/></>}</main></div>;
+ <div hidden={view!=='Link review'}><LinkReview canReview={session.roles.includes('reviewer')}/></div>
+ {view==='Link review'||view==='Cases'?null:view==='Runs'?<Runs/>:snapshot&&<>{view==='Providers'&&<p>Select a signal to inspect role-aware provider history.</p>}<LeadQueue key={snapshot+view} snapshotId={snapshot} onCreateCase={session.roles.some(role=>role==='analyst'||role==='reviewer')&&!creating&&!pendingCreation.current?lead=>void createCase(lead.signal_id):undefined} initialTab={view==='Data health'?'source':'growth'}/></>}</main></div>;
 }

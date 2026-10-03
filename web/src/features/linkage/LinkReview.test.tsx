@@ -50,3 +50,17 @@ describe('link review',()=>{
   expect(await screen.findByText(/Recorded reject/)).toBeVisible();
  });
 });
+
+it('cannot discard a committed but unacknowledged command by reopening',async()=>{
+ const calls:string[]=[];let reads=0;
+ vi.spyOn(globalThis,'fetch').mockImplementation(async(_path,init)=>{if(init?.method==='POST'){calls.push(String(init.body));return calls.length===1?Promise.reject(new Error('lost acknowledgment')):new Response(JSON.stringify(success));}reads++;return new Response(JSON.stringify({...proposal,current_view_version:reads===1?0:1}));});
+ render(<LinkReview canReview/>);await open();await userEvent.type(screen.getByLabelText('Review reason'),'Original pinned reason');await userEvent.click(screen.getByRole('button',{name:'Accept link'}));await screen.findByRole('alert');
+ expect(screen.getByRole('button',{name:'Open proposal'})).toBeDisabled();
+ await userEvent.click(screen.getByRole('button',{name:'Open proposal'}));expect(reads).toBe(1);
+ await userEvent.click(screen.getByRole('button',{name:'Retry decision'}));await screen.findByText(/Recorded accept at identity view version 1/);expect(calls[1]).toBe(calls[0]);
+});
+it('allows loading the latest view after a definitive stale-version rejection',async()=>{
+ vi.spyOn(globalThis,'fetch').mockImplementation(async(_path,init)=>new Response(JSON.stringify(init?.method==='POST'?{code:'stale_version'}:proposal),{status:init?.method==='POST'?409:200}));
+ render(<LinkReview canReview/>);await open();await userEvent.type(screen.getByLabelText('Review reason'),'Original reason');await userEvent.click(screen.getByRole('button',{name:'Accept link'}));await screen.findByRole('alert');
+ expect(screen.getByRole('button',{name:'Open proposal'})).toBeEnabled();expect(screen.queryByRole('button',{name:'Retry decision'})).toBeNull();
+});
