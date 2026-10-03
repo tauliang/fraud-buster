@@ -28,6 +28,8 @@ pythonpath = ["src"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "config/adapters" = "fiscal_sentry/ingestion/adapters"
+"dbt_project.yml" = "fiscal_sentry/features/dbt/dbt_project.yml"
+"models" = "fiscal_sentry/features/dbt/models"
 
 [tool.coverage.run]
 branch = true

@@ -1,0 +1,8 @@
+name: fiscal_sentry
+version: '1.0.0'
+config-version: 2
+profile: fiscal_sentry
+model-paths: [models]
+models:
+  fiscal_sentry:
+    +materialized: table
