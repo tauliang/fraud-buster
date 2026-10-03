@@ -165,4 +165,6 @@ def restore_inventory(backup_manifest,target):
         if not matches or missing:raise IntegrityFailure('Restored catalog or referenced evidence differs from backup')
         return {'state':'verified','backup_id':backup_manifest['backup_id'],'missing_referenced_artifacts':missing,
                 'case_hashes_match':matches,'event_hashes_match':matches,'scope_hashes':backup_manifest['scope_hashes'],
-                'table_hashes':hashes,'objects_verified':len(backup_manifest['objects'])}
+                'table_hashes':hashes,'objects_verified':len(backup_manifest['objects']),
+                'restored_snapshot_ids':sorted(r['snapshot_id'] for r in rows.get('snapshot',[])),
+                'basis_id':target.get('acceptance_basis_id')}

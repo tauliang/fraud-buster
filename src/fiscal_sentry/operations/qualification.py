@@ -16,6 +16,10 @@ import pyarrow.parquet as pq
 from fiscal_sentry.contracts.identity import canonical_id
 from fiscal_sentry.evidence.verify import recompute
 from fiscal_sentry.jobs.query_worker import _execute
+from fiscal_sentry.operations.acceptance import acceptance_basis,closed_publication
+from fiscal_sentry.storage.artifacts import verify_artifact
+from fiscal_sentry.features.monthly import artifact_path
+import json
 
 BASELINES={
  'hcpcs':(238015729,3072545478,'f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94','2026-02-09'),
@@ -193,28 +197,51 @@ def qualify_pilot(manifest,settings):
     reports=[_source(s,settings) for s in sources]
     full=({s['key'] for s in sources}==set(BASELINES) and all((s['rows'],s['bytes'],s['sha256'],s['release'])==BASELINES[s['key']] for s in sources))
     quality={'state':'verified' if (full or not settings['require_full_sources']) and all(r['state']=='verified' for r in reports) else 'failed','sources':reports,'full_baselines_match':full}
+    publication=None;basis=None;publication_failed=False
+    if manifest.get('publication') is not None:
+        try:
+            publication=closed_publication(manifest['publication'],sources)
+            basis=acceptance_basis(publication,sources,settings)
+        except Exception:publication_failed=True
     triggers=[]
     for bundle in manifest.get('trigger_bundles',[]):
         try:triggers.append({'bundle_id':bundle['bundle_id'],'state':'verified','result':recompute(bundle)})
         except Exception:triggers.append({'bundle_id':bundle.get('bundle_id'),'state':'failed','error_code':'trigger_not_reproducible'})
     benchmark=manifest.get('benchmark')
     # A report is evidence only for exactly this source identity set and resource profile.
-    expected=canonical_id('benchmark_basis',{'sources':sources,'budgets':{k:settings[k] for k in required}})
+    expected=basis
     performance={'state':'unavailable','p95_seconds':None,'pipeline_seconds':None,'reason':'overlapping_five_user_full_pipeline_benchmark_required'}
     if isinstance(benchmark,dict):
-        valid=benchmark.get('basis_id')==expected and benchmark.get('state')=='measured' and benchmark.get('users')==5 and benchmark.get('all_reads_overlap_build') is True and benchmark.get('published_completion_verified') is True
+        valid=expected is not None and benchmark.get('basis_id')==expected and benchmark.get('completion_snapshot_id')==publication['snapshot_id'] and benchmark.get('state')=='measured' and benchmark.get('users')==5 and benchmark.get('all_reads_overlap_build') is True and benchmark.get('published_completion_verified') is True
         if valid:
             p95=benchmark.get('p95_seconds');duration=benchmark.get('pipeline_seconds')
             if type(p95) in (int,float) and math.isfinite(p95) and p95>=0 and type(duration) in (int,float) and math.isfinite(duration) and duration>0:
                 performance={'state':'passed' if p95<=2 and duration<=14400 else 'missed','p95_seconds':p95,'pipeline_seconds':duration,'reason':None,'basis_id':expected}
     restore=manifest.get('restore',{})
-    restore_gate={'state':'verified' if restore.get('state')=='verified' and restore.get('missing_referenced_artifacts')==[] and restore.get('case_hashes_match') is True and restore.get('event_hashes_match') is True and bool(restore.get('backup_id')) else 'unavailable'}
+    restore_gate={'state':'verified' if basis is not None and restore.get('basis_id')==basis and publication['snapshot_id'] in restore.get('restored_snapshot_ids',[]) and restore.get('state')=='verified' and restore.get('missing_referenced_artifacts')==[] and restore.get('case_hashes_match') is True and restore.get('event_hashes_match') is True and bool(restore.get('backup_id')) else 'unavailable'}
     review=review_outcomes(manifest.get('review'))
+    review_matches=_review_matches(manifest.get('review'),publication,basis)
+    trigger_matches=publication is not None and {t['bundle_id'] for t in triggers}=={b['bundle_id'] for b in publication['bundles']} and manifest.get('trigger_bundles')==publication['bundles']
     blockers=[]
-    for name,passed in [('performance',performance['state']=='passed'),('restore',restore_gate['state']=='verified'),('triggers',bool(triggers) and all(t['state']=='verified' for t in triggers)),('review',review['state']=='measured')]:
+    if basis is None:blockers.append('acceptance_basis')
+    for name,passed in [('performance',performance['state']=='passed'),('restore',restore_gate['state']=='verified'),('triggers',trigger_matches and bool(triggers) and all(t['state']=='verified' for t in triggers)),('review',review['state']=='measured' and review_matches)]:
         if not passed:blockers.append(name)
-    failed=quality['state']=='failed' or any(t['state']=='failed' for t in triggers) or review['state']=='invalid'
-    return {'contract_version':1,'qualification_id':identity,'state':'failed' if failed else 'blocked' if blockers else 'qualified' if settings['require_full_sources'] else 'qualified_fixture',
+    failed=publication_failed or quality['state']=='failed' or any(t['state']=='failed' for t in triggers) or review['state']=='invalid'
+    return {'contract_version':1,'qualification_id':identity,'acceptance_basis_id':basis,'state':'failed' if failed else 'blocked' if blockers else 'qualified' if settings['require_full_sources'] else 'qualified_fixture',
             'qualification_mode':'full_source' if settings['require_full_sources'] else 'fixture','quality':quality,'performance':performance,'restore':restore_gate,'triggers':triggers,'review':review,'blockers':blockers,
             'hardware':{'architecture':platform.machine(),'logical_cpus':psutil.cpu_count(),'memory_bytes':psutil.virtual_memory().total},
             'budgets':{k:settings[k] for k in required},'fraud_rate':None}
+
+
+def _review_matches(sample,publication,basis):
+    if basis is None or not isinstance(sample,dict) or sample.get('basis_id')!=basis or sample.get('snapshot_id')!=publication['snapshot_id']:return False
+    try:
+        expected={item['evidence_id']:item for item in sample['items']}
+        artifacts={artifact['sha256']:artifact for artifact in sample['evidence_artifacts']}
+        if set(artifacts)!=set(expected):return False
+        for key,artifact in artifacts.items():
+            if artifact['bytes']>1024**2 or not verify_artifact(artifact):return False
+            payload=json.loads(artifact_path(artifact).read_bytes())
+            if payload.get('snapshot_id')!=publication['snapshot_id'] or payload.get('publication_manifest_hash')!=publication['manifest_hash'] or payload.get('sample_id')!=expected[key]['sample_id'] or payload.get('kind')!=expected[key]['kind'] or payload.get('scope')!=publication['context']['count_input']['ledger']['scope']:return False
+        return True
+    except (KeyError,TypeError,ValueError,OSError):return False

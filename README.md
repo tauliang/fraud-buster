@@ -43,7 +43,8 @@ export HHS_DATA_ROOT=/absolute/path/to/hhs/raw
 
 Use `--raw-root /another/absolute/directory` to override the environment setting
 for one qualification run. The application validates `HHS_DATA_ROOT` at startup;
-Compose uses `HHS_DATA_ROOT` to bind that external directory read-only. Missing,
+Use `scripts/deploy_pilot.py` for Compose; it checks host mount separation and
+uses `HHS_DATA_ROOT` to bind that external directory read-only. Missing,
 relative or unsafe roots fail validation. Raw sources and generated reports are
 ignored by Git and excluded from container build contexts. Only metadata,
 checksums, code and documentation belong in the repository.

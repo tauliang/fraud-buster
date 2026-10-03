@@ -27,7 +27,7 @@ def main():
     token=Path(config['bearer_token_file']).read_text().strip()
     if not token or any(c.isspace() for c in token):parser.error('Invalid bearer token file')
     budgets=config['qualification_settings'];sources=config['sources']
-    basis=canonical_id('benchmark_basis',{'sources':sources,'budgets':{k:budgets[k] for k in ('memory_mb','spill_mb','threads','timeout_seconds','require_full_sources')}})
+    basis='pending_publication'
     def lookup():
         for url in endpoints:
             with urlopen(Request(url,headers={'Authorization':'Bearer '+token}),timeout=min(10,budgets['timeout_seconds'])) as response:
@@ -58,12 +58,13 @@ def main():
                         os.killpg(process.pid,signal.SIGTERM)
                         try:process.wait(timeout=5)
                         except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=5)
+            if completion.stat().st_size>100*1024**2:raise ValueError('Completion exceeds the report budget')
             result=json.loads(completion.read_text())
             result['pipeline_seconds']=monotonic()-start
             result['resource_measurements']={'peak_process_tree_rss_bytes':peak_rss,'peak_spill_bytes':peak_spill}
             return result
     report=benchmark_pilot(build,lookup,{'users':5,'reads_per_user':config.get('reads_per_user',10),
-        'timeout_seconds':budgets['timeout_seconds'],'basis_id':basis,'expected_source_hashes':[s['sha256'] for s in sources]})
+        'timeout_seconds':budgets['timeout_seconds'],'basis_id':basis,'qualification_sources':sources,'qualification_settings':budgets,'expected_source_hashes':[s['sha256'] for s in sources]})
     args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_bytes(canonical_json(report))
     print(json.dumps({k:report[k] for k in ('state','error_code','p95_seconds','pipeline_seconds','all_reads_overlap_build')}))
     return 0 if report['state']=='measured' else 2

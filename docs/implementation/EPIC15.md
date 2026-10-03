@@ -12,15 +12,6 @@ Final Python suite: **670 tests passed, 92.03% branch-inclusive coverage**. Focu
 
 The deployment serves API/web over TLS, with OIDC and private DB/Dagster services, immutable raw mounts, separate writable roots and a bounded query/export worker. Dagster exposes the existing qualified feature graph. Shared automatic analytical submission/publication still requires an operator job/config resolver and qualified completion producer; it is recorded as a deployment gate, not claimed as a completed full pipeline.
 
-## Rulings
-
-# SDD ledger — plan: docs/plan/15_PILOT_QUALIFICATION.md
-Todo: Task 1 in progress; Task 2 pending.
-Ruling: Reuse the clean dedicated checkout and create feat/epic15 from main610425a after PR68 merged — established authorized branch workflow — cost if wrong: concurrent branch work needs another checkout.
-Pre-flight: Task1 produces a real isolated PostgreSQL/artifact restore integrity report and deployable private services; Task2 consumes restored integrity and pinned inputs to report qualification, resource measurements and independent reviewer evidence. Missing live sources/reviewers remain explicitly unqualified, never fabricated acceptance.
-Ruling: Use durable local POSIX volumes for the pilot, so no object-storage adapter is added — the plan makes that adapter conditional on shared object hosting — cost if wrong: an object-store deployment needs a separately qualified adapter.
-Ruling: Preserve frozen logical artifact roots through trusted read-only restore mounts — rewriting embedded paths would invalidate bundle hashes — cost if wrong: restore operators must configure matching trusted mounts before serving relocated evidence.
-
 ## Story 15.2: source qualification and evaluated pilot tooling
 
 Behavioral RED: six qualification/budget/retry/version/failure/review assertions failed before implementation. GREEN includes ten qualification fixtures, three real-build concurrency fixtures, configurable-root precedence and failure checks, and default-public-schema restoration. The final affected operational suite and coverage are recorded below.
@@ -36,12 +27,39 @@ Full-source qualification ran against the previously downloaded files through **
 
 The 18,346,455 enrollment repetitions are at the visible source grain; missing publisher keys preclude interpreting them as erroneous enrollment. Spending sources cover 2018-01 through 2024-12. Identifier/check-digit and amount diagnostics are retained as data-quality observations; monetary and cross-program capabilities remain blocked. HCPCS duplicate-grain profiling exceeded 512 MB and 2048 MB limits before succeeding at 8192 MB. Those failures were explicit `source_memory_limit`, with no clean-result claim.
 
-The authenticated HTTP fixture ran five clients, each with two reads and separate PostgreSQL sessions, while a real synthetic immutable publication was built. Measured fixture p95 was 0.0731 seconds over ten requests and build wall time 0.2829 seconds; every read overlapped the build. These values are synthetic functional measurements, not full-source throughput or live acceptance. The operator benchmark script enforces time/RSS/spill ceilings and verifies the closed completion instead of trusting a successful process exit.
+The earlier authenticated HTTP fixture ran five clients, each with two reads and separate PostgreSQL sessions, while a real synthetic immutable publication was built. Measured fixture p95 was 0.0731 seconds over ten requests and build wall time 0.2829 seconds; every read overlapped the build. These values are synthetic functional measurements, not full-source throughput or live acceptance. The operator benchmark script enforces time/RSS/spill ceilings and verifies the closed completion instead of trusting a successful process exit.
 
 Latest full Python regression before the public-schema fix: **686 passed, 91.98% coverage**. Web: **67 passed**, 97.3% statement / 95.08% branch coverage. Final backend and edge images built; Compose validation and Git tracked-source/ignore audits passed. A supplemental real public-schema restore first failed at PostgreSQL’s existing default schema, then passed after omitting only that CREATE SCHEMA archive item; no target schema is dropped.
 
-Qualification report `86a35eab985d3c61727220856aeb31baeab5bdd8bbfd53da42bda2cef82d7800`: source quality verified, overall **blocked** on performance, live restore, live trigger bundles and independent review. No human reviewer results are fabricated. Shared automatic analytical submission/completion wiring and hosting activation remain deployment prerequisites, documented in the runbooks; pilot promotion is not claimed. Generated full-data reports stay in ignored local storage.
+Pre-review source qualification report `86a35eab985d3c61727220856aeb31baeab5bdd8bbfd53da42bda2cef82d7800`: source quality verified, overall **blocked** on performance, live restore, live trigger bundles and independent review. No human reviewer results are fabricated. Shared automatic analytical submission/completion wiring and hosting activation remain deployment prerequisites, documented in the runbooks; pilot promotion is not claimed. Generated full-data reports stay in ignored local storage.
 
 User-requested storage configuration: `HHS_DATA_ROOT` drives both local qualification and the Compose read-only raw bind; `--raw-root` overrides it for one run. There is no default raw path inside the repository. Raw trees, columnar/CSV/TSV exports, local settings and generated reports are ignored by Git and Docker. Only metadata, code and documentation are committed.
 
 Final affected operational verification: **26 passed, 89.40% branch-inclusive coverage**; restore 94%, qualification 88%, benchmark 89%, startup 83%, worker 84%. Both story commits pass the user's 80% threshold. Story 15.1 commit: `b075ff4`.
+
+## Final review corrections
+
+One final review identified three Important findings. All were accepted at that severity and addressed in one fix pass: benchmark readers now run in owned processes that are terminated at the deadline; acceptance receipts are tied to a closed publication, snapshot, source versions, transform/config/dependency/runtime identity, scope and budgets; the deployment wrapper validates canonical host directories before Compose creates read/write mounts. Equal, nested and symlink-alias roots are refused. All three regression tests first failed and then passed. A separate active hung-reader regression checks that lookup execution is interrupted, not merely that reader startup times out.
+
+The browser fixture previously drained its worker before the asynchronous query acceptance committed. It now waits for the visible queued acknowledgment before invoking the worker. The application timeout remains unchanged. Five authenticated HTTP readers use a real local HTTP server and separate PostgreSQL sessions during the build.
+
+## Final rulings and their costs
+
+-  Reuse the clean dedicated checkout and create feat/epic15 from main610425a after PR68 merged — established authorized branch workflow — cost if wrong: concurrent branch work needs another checkout.
+-  Use durable local POSIX volumes for the pilot, so no object-storage adapter is added — the plan makes that adapter conditional on shared object hosting — cost if wrong: an object-store deployment needs a separately qualified adapter.
+-  Preserve frozen logical artifact roots through trusted read-only restore mounts — rewriting embedded paths would invalidate bundle hashes — cost if wrong: restore operators must configure matching trusted mounts before serving relocated evidence.
+-  Label first/repeated scans as cold-engine and warm-engine, with OS cache uncontrolled — checksum verification itself warms the source cache — cost if wrong: storage-cold latency needs a separate controlled hosting measurement.
+-  Keep full shared pipeline and independent investigator acceptance blocked when their evidence is absent — source scans and synthetic builds cannot establish production throughput or human dispositions — cost if wrong: operators must finish those qualification runs before pilot promotion.
+-  Keep live full-pipeline throughput and shared submission/completion wiring as blocked deployment prerequisites — reviewer declined to judge unavailable live wiring — cost if wrong: shared analytical requests cannot be promoted until operators qualify that integration.
+-  Treat production TLS/OIDC activation and hosting restore RPO/RTO as unverified — reviewer declined to judge the unavailable hosting environment — cost if wrong: operators must activate identity/TLS and rehearse recovery before serving the live pilot.
+-  Require actual independent human dispositions and live trigger acceptance — reviewer declined to judge unavailable investigators and live publication — cost if wrong: synthetic acceptance cannot authorize pilot promotion.
+-  Retain durable POSIX hosting without an object-storage adapter — reviewer declined to judge the conditional object-storage requirement — cost if wrong: future object-store hosting needs a separately qualified adapter.
+-  Retain explicit uncontrolled OS-cache labels — reviewer declined to judge storage-cold performance — cost if wrong: the host needs a separate controlled storage-cold performance run.
+
+## Final verification
+
+**700 Python tests passed, 92.02% branch-inclusive coverage.** Changed operational modules: acceptance 96%, benchmark 87%, host paths 100%, qualification 89%, reader 100%, restore 94%, startup 85%. All three Important review findings have behavioral RED→GREEN regressions and the complete suite passed after the fix pass. No Minor findings were deferred.
+
+**67 web tests passed**, with 97.3% statement and 95.08% branch coverage; **seven browser workflows passed** against the actual local API and PostgreSQL fixture. The web build, updated backend image, host-wrapper Compose configuration and dependency compatibility checks passed. The tracked raw-data audit found no Parquet/Arrow/Feather/CSV/TSV/DuckDB files. Generated qualification reports and external source files remain on disk outside Git.
+
+The per-story commits were pushed separately: `b075ff4` (15.1), `684735a` (15.2). Final corrections add bounded lookup processes, publication-bound receipts and canonical host mount checks. Live activation and investigator acceptance remain blocked as described above.

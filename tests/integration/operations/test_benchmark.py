@@ -29,7 +29,7 @@ def test_benchmark_limits_reject_invalid_values():
     with pytest.raises(ValueError):benchmark_pilot(None,None,{'users':6,'reads_per_user':1,'timeout_seconds':2,'basis_id':'x'})
 
 def test_five_authenticated_api_users_read_pinned_snapshot_during_build(api_env,tmp_path):
-    from fastapi.testclient import TestClient
+    import socket, threading, time, urllib.request, urllib.parse, json, uvicorn
     import psycopg
     from psycopg import sql
     from fiscal_sentry.api.app import create_app
@@ -42,14 +42,26 @@ def test_five_authenticated_api_users_read_pinned_snapshot_during_build(api_env,
         return db
     services={k:v for k,v in e['services'].items() if k!='connection'}
     services.update(connection_factory=connect,catalog=CatalogReads(None))
-    client=TestClient(create_app(e['settings'],services))
+    server=uvicorn.Server(uvicorn.Config(create_app(e['settings'],services),log_level='error'))
+    sock=socket.socket();sock.bind(('127.0.0.1',0))
+    port=sock.getsockname()[1]
+    thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True);thread.start()
+    deadline=time.monotonic()+5
+    while not server.started and time.monotonic()<deadline:time.sleep(.01)
+    assert server.started
+    snapshot=e['publication']['snapshot_id'];token=e['token']()
+    url='http://127.0.0.1:'+str(port)+'/v1/signals?'+urllib.parse.urlencode({'snapshot':snapshot})
     def lookup():
-        response=client.get('/v1/signals',params={'snapshot':e['publication']['snapshot_id']},headers={'Authorization':'Bearer '+e['token']()})
-        assert response.status_code==200 and response.json()['snapshot_id']==e['publication']['snapshot_id']
+        req=urllib.request.Request(url,headers={'Authorization':'Bearer '+token})
+        with urllib.request.urlopen(req,timeout=5) as response:
+            assert response.status==200 and json.load(response)['snapshot_id']==snapshot
     def build(started,cancel):
         started.set()
         return {'completion':build_publication({'context':e['publication']['context']},tmp_path)}
-    result=benchmark_pilot(build,lookup,{'users':5,'reads_per_user':2,'timeout_seconds':30,'basis_id':'fictional-http-build'})
-    assert result['state']=='measured' and result['requests']==10 and result['all_reads_overlap_build']
-    assert result['p95_seconds']>0
-    (tmp_path/'benchmark.json').write_text(__import__('json').dumps(result))
+    try:
+        result=benchmark_pilot(build,lookup,{'users':5,'reads_per_user':2,'timeout_seconds':30,'basis_id':'fictional-http-build'})
+        assert result['state']=='measured' and result['requests']==10 and result['all_reads_overlap_build']
+        assert result['p95_seconds']>0
+        (tmp_path/'benchmark.json').write_text(__import__('json').dumps(result))
+    finally:
+        server.should_exit=True;thread.join(timeout=5);sock.close()

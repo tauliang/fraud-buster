@@ -7,6 +7,7 @@ x-runtime: &runtime
   restart: unless-stopped
   env_file: shared.env
   environment:
+    FISCAL_HOST_ROOTS_JSON: ${FISCAL_HOST_ROOTS_JSON:?Run scripts/deploy_pilot.py to validate host roots}
     HHS_DATA_ROOT: /srv/fiscal/raw
     FISCAL_BUILD_ROOT: /srv/fiscal/build
     FISCAL_ARTIFACT_ROOT: /srv/fiscal/artifacts

@@ -1,5 +1,6 @@
 """Shared service startup: explicit validated settings and file-mounted secrets."""
 import os
+import json
 from pathlib import Path
 import psycopg
 from fastapi import FastAPI
@@ -10,6 +11,9 @@ from fiscal_sentry.api.catalog import CatalogReads
 
 
 def load_settings(env):
+    if env.get('FISCAL_HOST_ROOTS_JSON'):
+        from fiscal_sentry.operations.host_paths import check_attestation
+        check_attestation(json.loads(env['FISCAL_HOST_ROOTS_JSON']))
     values={k:v for k,v in env.items() if k in _REQUIRED|_DEFAULTS.keys()|_OIDC}
     if env.get('DATABASE_URL_FILE'):
         values['DATABASE_URL']=Path(env['DATABASE_URL_FILE']).read_text().strip()

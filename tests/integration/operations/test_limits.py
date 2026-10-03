@@ -91,10 +91,17 @@ def test_synthetic_inputs_do_not_claim_full_baselines(inputs):
     assert result['qualification_mode']=='fixture'
 
 def test_trigger_failure_and_performance_misses_are_visible(inputs,api_publication):
-    from fiscal_sentry.contracts.identity import canonical_id
-    m,s=inputs;m=deepcopy(m);m['trigger_bundles']=api_publication['bundles']
-    basis=canonical_id('benchmark_basis',{'sources':m['sources'],'budgets':s})
-    m['benchmark']={'state':'measured','basis_id':basis,'users':5,'all_reads_overlap_build':True,'published_completion_verified':True,'p95_seconds':3.,'pipeline_seconds':30.}
+    from fiscal_sentry.operations.acceptance import acceptance_basis
+    from fiscal_sentry.features.monthly import artifact_path
+    import pyarrow.parquet as pq
+    _,s=inputs
+    artifact=api_publication['context']['sources'][0]['artifact']
+    path=artifact_path(artifact)
+    source={'key':'fictional','path':str(path),'sha256':artifact['sha256'],'bytes':artifact['bytes'],
+            'rows':pq.ParquetFile(path).metadata.num_rows,'release':'fixture'}
+    m={'contract_version':1,'sources':[source],'publication':api_publication,'trigger_bundles':api_publication['bundles']}
+    basis=acceptance_basis(api_publication,m['sources'],s)
+    m['benchmark']={'state':'measured','basis_id':basis,'completion_snapshot_id':api_publication['snapshot_id'],'users':5,'all_reads_overlap_build':True,'published_completion_verified':True,'p95_seconds':3.,'pipeline_seconds':30.}
     report=qualify_pilot(m,s)
     assert report['triggers'][0]['state']=='verified' and report['performance']['state']=='missed'
     m['benchmark']['basis_id']='stale'
