@@ -77,3 +77,22 @@ def test_boundary_program_scope_and_category_selection():
     assert evaluate_status(match,resolve_rule('R002',config))['candidate'] is None
     with pytest.raises(ValueError):resolve_rule('R002',config|{'categories':['absence']})
     with pytest.raises(ValueError):resolve_rule('R002',config|{'categories':['conflicting_status','conflicting_status']})
+
+
+@pytest.mark.parametrize('altered',[{'status_description':'Unmapped'}, {'raw_start':'1900-01-01'}, {'raw_end':'2019-01-01'}])
+def test_mixed_valid_and_uninterpretable_references_are_not_clean(altered):
+    match,rule=inputs(action=None)
+    policy=json.loads(Path('config/status-mappings/synthetic.v1.json').read_text())
+    refs=[]
+    for i,changes in enumerate([{},altered]):
+        row={'npi':'1234567893','state':'NY','status_code':'A','status_description':'Synthetic active',
+          'raw_start':'2020-01-01','raw_end':'2020-12-31','source_revision_id':'b'*64,
+          'row_group':0,'row_in_group':i,'physical_ordinal':i,
+          'source_row_id':canonical_id('source_row',{'revision_id':'b'*64,'row_group':0,'row_in_group':i})}|changes
+        refs.append(interpret_reference('enrollment',row,{'cohort':'fictional','observed':'2026-03-02'},policy))
+    mixed=match_month(match['subject'],'2020-02',refs,policy)
+    assert mixed['temporal_status']=='insufficient_history'
+    assert len(mixed['matching_locators'])==1 and len(mixed['exhibits'])==2
+    result=evaluate_status(mixed,rule)
+    assert result['outcome']=='not_evaluable' and result['candidate'] is None and result['counts'] is None
+    assert result['reasons']==['insufficient_history']

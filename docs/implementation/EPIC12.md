@@ -34,3 +34,26 @@ Initial missing-interface and behavior RED assertions preceded GREEN verificatio
 3. Store R002 context separately from sealed R001 case bundles. Cost: attaching R002 context to a case requires an explicit later contract extension; timelines identify it as supplemental.
 
 Latest focused verification: 70 tests passed; branch-aware Epic 12 coverage 94.35% (status 90%, exhibits 92%, publication 89%, adapters 97%, temporal 98%). The additional activity-integrity fixture observed HTTP 200 before the fix and HTTP 409 afterward. Full Python before that final read-path fix: 613 passed at 92.20% in 111.32 seconds. Final verification reruns are recorded below.
+
+## Final review and integration
+
+One fresh-context review by `gpt-6-astra` inspected `5b7eb54..4401793`. It reproduced a mixed valid/unmapped reference incorrectly yielding a completed evaluation. The reviewer also noted missing monthly activity counts in the boundary queue; this was promoted from Minor to Important because the design explicitly requires that activity context. Both findings were handled in one TDD fix pass:
+
+- `test_mixed_valid_and_uninterpretable_references_are_not_clean`, with unmapped status, sentinel start and reversed interval: three behavioral RED failures, then GREEN. Valid exhibits remain visible, but unresolved references make evaluation not evaluable with null counts.
+- PostgreSQL/API and frontend boundary fixtures: missing activity-field and missing visible count RED failures, then GREEN. Counts come from verified pinned monthly activity and remain explicitly unallocated across reference dates. No payment-loss metric is introduced.
+
+Post-fix focused checks: 73 passed, Epic 12 branch-aware coverage 94.35%, every new Python module above 80%. Frontend: 60 passed; per-file 80% thresholds pass, new status view 100% throughout. Production TypeScript/Vite build passes. No deferred minor findings remain. Final full Python and browser runs are recorded in the exit results below.
+
+Hosted Actions run [37132190862](https://github.com/tauliang/fiscal-sentry/actions/runs/37132190862) completed with no test steps. GitHub's check annotation states that recent account payments failed or the spending limit needs increasing. This is an external hosted-verification blocker; local test evidence is recorded separately.
+
+The reviewer explicitly left three judgments to the implementer. These additional rulings preserve the original order:
+
+4. Live source semantic validity and full-source capacity remain gated; synthetic acceptance establishes neither. Cost: live execution needs reviewed methodology and measured capacity.
+5. Hosted CI is externally blocked, so final software verification runs locally and the PR discloses the hosted gate. Cost: hosted verification awaits restored account billing.
+6. R002 case attachment remains outside the sealed R001 interface; supplemental timelines preserve the original case bundle. Cost: automatic attachment requires a future explicit contract extension.
+
+## Exit results
+
+Final post-review verification: **617 Python tests passed at 92.21% branch-aware repository coverage** in 112.71 seconds. Epic 12 focused verification: **73 passed at 94.35%**, with every new module above 80%. **60 frontend tests passed**, all per-file 80% gates satisfied; the new status view has 100% coverage. **TypeScript/Vite build passed**. **Six real-API Chromium acceptance tests passed** in 12.2 seconds, including unchanged R001 case review, export, retry, old-evidence and authorization workflows plus R002 queue/provider context.
+
+Both final-review findings are resolved by behavioral RED→GREEN fixtures and this full green suite. No re-review was dispatched. Story 12.1 is `6f78b15`; Story 12.2 is `4401793`; the subsequent review-fix commit records the two verified corrections. No live semantic activation, data ingestion, deployment or merge occurred. Hosted CI remains externally blocked by account billing; live-source mapping validity and full-source capacity remain qualification gates.

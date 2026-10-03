@@ -66,6 +66,7 @@ test('R002 shows dated cross-program context and keeps later actions separate',a
  await page.getByRole('button',{name:'Status reconciliation',exact:true}).click();
  const queue=page.getByRole('region',{name:'Status reconciliation queue'});
  await expect(queue.getByText('Medicare · provider')).toHaveCount(2);
+ await expect(queue.getByText('Released lines for the month: 150 (unallocated across reference dates).')).toHaveCount(2);
  await expect(queue.getByText(/boundary_ambiguity/)).toHaveCount(2);
  await expect(queue.getByText(/later_context/)).toBeVisible();
  await expect(queue.getByText('Observed: 2026-03-02')).toHaveCount(2);

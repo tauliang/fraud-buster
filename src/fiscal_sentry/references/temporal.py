@@ -84,7 +84,7 @@ def match_month(subject:dict[str,object],month:str,references:list[dict[str,obje
                 if left['semantic_status']!=right['semantic_status'] and max(start,a,c)<min(end,b,d):conflict=True
     blocked=not model.reviewed or any(item['interpretation_status']=='blocked' for item in relevant)
     usable=npi(person.npi)[1]=='structurally_valid' and npi(person.npi)[0]==person.npi
-    status='unusable_identity' if not usable else 'insufficient_history' if blocked else 'conflicting_status' if conflict else 'boundary_ambiguity' if boundary else 'known_overlap' if matches else 'insufficient_history' if unknown else 'no_public_match'
+    status='unusable_identity' if not usable else 'insufficient_history' if blocked or unknown else 'conflicting_status' if conflict else 'boundary_ambiguity' if boundary else 'known_overlap' if matches else 'no_public_match'
     categories=[]
     if not blocked and usable:
         if conflict:categories.append('conflicting_status')

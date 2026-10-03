@@ -55,6 +55,7 @@ def test_status_context_retries_scopes_and_failed_evidence(api_env,tmp_path):
     client.headers['Authorization']='Bearer '+env['token'](data_scopes=scopes)
     response=client.get('/v1/status-context/'+first['exhibit_id']);assert response.status_code==200,response.text
     body=response.json();assert body['evaluation']['candidate']['categories']==['contemporaneous_action','boundary_ambiguity']
+    assert body['activity']=={'released_lines':150,'allocation_status':'unallocated_across_reference_dates'}
     assert body['reference_scopes'][0]['program']=='Medicare'
     assert body['exhibits'][0]['source_dates']['observed']=='2026-03-02'
     assert body['scope']['program']=='Medicaid' and 'root' not in response.text and 'file:' not in response.text

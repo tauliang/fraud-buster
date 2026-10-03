@@ -57,6 +57,7 @@ def read_status_context(catalog,identity,actor):
     evaluation=payload['evaluation']|{'candidate':None if candidate is None else {k:v for k,v in candidate.items() if k not in {'exhibits','matching_locators'}}}
     return public({'exhibit_id':identity,'snapshot_id':row['snapshot_id'],'subject':payload['subject'],'month':payload['month'],
       'scope':payload['match']['scope'],'reference_scopes':payload['reference_scopes'],'evaluation':evaluation,
+      'activity':{'released_lines':activity['items'][0]['released_lines'],'allocation_status':'unallocated_across_reference_dates'},
       'exhibits':preview,'total_reference_rows':total,'truncated':total>len(preview),
       'case_attachment_status':payload['case_attachment_status'],'policy_hash':payload['match']['policy_hash']})
 
