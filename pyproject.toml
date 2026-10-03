@@ -18,6 +18,9 @@ dependencies = [
   "psutil>=6,<8",
   "pydantic>=2.10,<3",
   "pyjwt[crypto]>=2.10,<3",
+  "dagster-webserver>=1.10,<2",
+  "uvicorn>=0.34,<1",
+  "cloudpickle>=3.1,<4",
 ]
 
 [project.scripts]

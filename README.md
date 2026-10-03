@@ -30,3 +30,21 @@ Source files remain outside Git and should be accessed through a configurable da
 Current data-quality findings affect the architecture: placeholder drug codes dominate raw drug amounts; both spending files contain extreme payment values requiring reconciliation; many identifiers are missing; and the 2026 Medicare revocation snapshot cannot supply a complete historical Medicaid eligibility determination. The system therefore records eligibility and blocked analyses explicitly alongside reviewable results.
 
 The first delivery slice is a verified source release, qualified count-based features, one explainable rule, frozen evidence, and an analyst-reviewed case. Full application implementation follows review of these design documents.
+
+## Raw source data on disk
+
+Keep downloaded datasets outside this checkout. Set `HHS_DATA_ROOT` to an
+existing absolute directory containing the four publisher Parquet files:
+
+```sh
+export HHS_DATA_ROOT=/absolute/path/to/hhs/raw
+.venv/bin/python scripts/qualify_sources.py --memory-mb 8192 --spill-mb 20480 --output pilot-results/full-source.json
+```
+
+Use `--raw-root /another/absolute/directory` to override the environment setting
+for one qualification run. The application validates `HHS_DATA_ROOT` at startup;
+Use `scripts/deploy_pilot.py` for Compose; it checks host mount separation and
+uses `HHS_DATA_ROOT` to bind that external directory read-only. Missing,
+relative or unsafe roots fail validation. Raw sources and generated reports are
+ignored by Git and excluded from container build contexts. Only metadata,
+checksums, code and documentation belong in the repository.

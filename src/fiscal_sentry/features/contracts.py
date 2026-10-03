@@ -54,7 +54,8 @@ class RunContext(BaseModel):
         if input_fingerprint(self.semantic_inputs())!=self.fingerprint or self.snapshot_id!=self.fingerprint:
             raise ValueError('Context fingerprint/snapshot does not match resolved semantic inputs')
         for name in ('build_root','artifact_root'):
-            path=Path(getattr(self,name))
+            from fiscal_sentry.storage.mounts import resolve_root
+            path=resolve_root(getattr(self,name))
             if not path.is_absolute() or not path.is_dir() or path.is_symlink():
                 raise ValueError('Runtime roots must be existing absolute nonsymlink directories')
         return self

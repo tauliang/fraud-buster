@@ -11,6 +11,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from fiscal_sentry.contracts.errors import IntegrityFailure
+from fiscal_sentry.storage.mounts import resolve_root, require_writable
 
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _CHUNK = 1024**2
@@ -95,6 +96,7 @@ def commit_artifact(staged_path: Path, root: Path, expected_hash: str) -> dict[s
     Hash mismatch is ValueError; corrupt existing objects are IntegrityFailure.
     IO failures propagate and never return a completed manifest.
     """
+    require_writable(root)
     if not isinstance(expected_hash, str) or not _HASH.fullmatch(expected_hash):
         raise ValueError("Expected SHA-256 must be 64 lowercase hexadecimal characters")
     if not isinstance(staged_path, Path) or not staged_path.is_absolute():
@@ -135,8 +137,8 @@ def verify_artifact(manifest: dict[str, object]) -> bool:
     """
     try:
         model = ArtifactManifest.model_validate(manifest)
-        with _root_directory(Path(model.root)) as (anchor, root_fd):
-            expected = anchor / "objects" / "sha256" / model.sha256[:2] / model.sha256
+        with _root_directory(resolve_root(model.root)) as (anchor, root_fd):
+            expected = Path(model.root) / "objects" / "sha256" / model.sha256[:2] / model.sha256
             if model.uri != expected.as_uri():
                 return False
             with _object_directory(root_fd, model.sha256, False) as directory:
