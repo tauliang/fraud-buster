@@ -1,0 +1,67 @@
+{
+  "contract_version": 1,
+  "mapping_version": "1",
+  "schema_version": "1",
+  "key": "revoked",
+  "dataset_id": "medicare-revoked-providers-and-suppliers",
+  "program": "Medicare",
+  "catalog_url": "https://opendata.hhs.gov/datasets/medicare-revoked-providers-and-suppliers/",
+  "pinned_release": "2026-03-02",
+  "pinned_artifact_sha256": "4e70cc64f1a8a3a091e6d7332566219f031897aa8ab15421d11e2136b80b4f43",
+  "required_columns": {
+    "ENRLMT_ID": {
+      "type": "string",
+      "logical": "enrollment_id"
+    },
+    "NPI": {
+      "type": "string",
+      "logical": "npi"
+    },
+    "FIRST_NAME": {
+      "type": "string",
+      "logical": "first_name"
+    },
+    "MDL_NAME": {
+      "type": "string",
+      "logical": "middle_name"
+    },
+    "LAST_NAME": {
+      "type": "string",
+      "logical": "last_name"
+    },
+    "ORG_NAME": {
+      "type": "string",
+      "logical": "organization_name"
+    },
+    "MULTIPLE_NPI_FLAG": {
+      "type": "string",
+      "logical": "multiple_npi"
+    },
+    "STATE_CD": {
+      "type": "string",
+      "logical": "state"
+    },
+    "PROVIDER_TYPE_DESC": {
+      "type": "string",
+      "logical": "provider_type_description"
+    },
+    "REVOCATION_RSN": {
+      "type": "string",
+      "logical": "reason"
+    },
+    "REVOCATION_EFCTV_DT": {
+      "type": "date32[day]",
+      "logical": "raw_effective_date"
+    },
+    "REENROLLMENT_BAR_EXPRTN_DT": {
+      "type": "date32[day]",
+      "logical": "raw_bar_expiration"
+    }
+  },
+  "allowed_additive_columns": {},
+  "additive_policy": "only_reviewed_additions_are_ignored",
+  "source_dates": {
+    "release": "2026-03-02",
+    "extract": "2026-02-14"
+  }
+}

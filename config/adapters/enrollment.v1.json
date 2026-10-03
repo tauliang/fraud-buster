@@ -1,0 +1,58 @@
+{
+  "contract_version": 1,
+  "mapping_version": "1",
+  "schema_version": "1",
+  "key": "enrollment",
+  "dataset_id": "medicaid-provider-enrollment-segments",
+  "program": "Medicaid",
+  "catalog_url": "https://opendata.hhs.gov/datasets/medicaid-provider-enrollment-segments/",
+  "pinned_release": "2026-07-24",
+  "pinned_artifact_sha256": "c763c53946e5f8822e46db47d2cbd0de09c153c6b7045b57504c461afa2ce92a",
+  "required_columns": {
+    "NPI": {
+      "type": "string",
+      "logical": "npi"
+    },
+    "STATE_CD": {
+      "type": "string",
+      "logical": "state"
+    },
+    "ENRL_START_DT": {
+      "type": "date32[day]",
+      "logical": "raw_start"
+    },
+    "ENRL_END_DT": {
+      "type": "date32[day]",
+      "logical": "raw_end"
+    },
+    "ENRL_STATUS_CD": {
+      "type": "string",
+      "logical": "status_code"
+    },
+    "ENRL_STATUS_DESC": {
+      "type": "string",
+      "logical": "status_description"
+    },
+    "ENRL_PLAN_CD": {
+      "type": "string",
+      "logical": "plan_code"
+    },
+    "ENRL_PLAN_DESC": {
+      "type": "string",
+      "logical": "plan_description"
+    },
+    "PRVDR_TYPE": {
+      "type": "string",
+      "logical": "provider_type"
+    },
+    "PRVDR_TYPE_DESC": {
+      "type": "string",
+      "logical": "provider_type_description"
+    }
+  },
+  "allowed_additive_columns": {},
+  "additive_policy": "only_reviewed_additions_are_ignored",
+  "source_dates": {
+    "release": "2026-07-24"
+  }
+}

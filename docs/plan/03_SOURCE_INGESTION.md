@@ -42,7 +42,7 @@
 - Produces: `import_local(source: dict[str, object], settings: dict[str, object], connection) -> dict[str, object]` — registered revision with verified schema mapping.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_local_import_blocks_renamed_required_column` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_local_import_blocks_renamed_required_column` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 result = import_local(renamed_column_source, settings, db)
@@ -50,13 +50,13 @@ assert result['state'] == 'contract_blocked'
 assert result['registered'] is False
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/ingestion/test_local_import.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/ingestion/test_local_import.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Create versioned mappings under config/adapters/ for HCPCS, NDC, enrollment and revoked sources based on the actual pinned Parquet schemas. Define required names/types, known additive-column policy and source dates. Test matched size/hash, corrupt bytes, missing field and repeated import without copying raw data.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create versioned mappings under config/adapters/ for HCPCS, NDC, enrollment and revoked sources based on the actual pinned Parquet schemas. Define required names/types, known additive-column policy and source dates. Test matched size/hash, corrupt bytes, missing field and repeated import without copying raw data.
 
-- [ ] **Step 4: Run `python -m pytest tests/integration/ingestion/test_local_import.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D03`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/integration/ingestion/test_local_import.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D03`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 03 local imports and adapter contracts`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 03 local imports and adapter contracts`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ### Task 2: Bounded transfer and resume
 
