@@ -72,11 +72,12 @@ def register_revision(connection, payload: dict[str, object]) -> dict[str, objec
     provenance.update(revision_id=identity, artifact_id=artifact_id)
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("""INSERT INTO artifact (artifact_id,content_hash,uri,bytes,format,completion_state)
-            VALUES (%s,%s,%s,%s,%s,'complete') ON CONFLICT (content_hash) DO NOTHING""",
+            VALUES (%s,%s,%s,%s,%s,'complete') ON CONFLICT DO NOTHING""",
             (artifact_id,model.artifact_hash,model.artifact_uri,model.observed_bytes,model.format))
         cursor.execute("SELECT * FROM artifact WHERE content_hash=%s FOR SHARE", (model.artifact_hash,))
         artifact = cursor.fetchone()
-        if (artifact["bytes"] != model.observed_bytes or artifact["format"] != model.format
+        if (artifact is None or artifact["artifact_id"] != artifact_id
+                or artifact["bytes"] != model.observed_bytes or artifact["format"] != model.format
                 or artifact["completion_state"] != "complete"):
             raise IntegrityFailure("Existing artifact metadata does not match verified input")
         # The first registered, recoverable artifact location is authoritative.
@@ -84,12 +85,15 @@ def register_revision(connection, payload: dict[str, object]) -> dict[str, objec
         cursor.execute("""INSERT INTO dataset_revision
             (revision_id,dataset_id,artifact_hash,artifact_id,release_label,schema_hash,integrity_state,manifest_uri,provenance)
             VALUES (%s,%s,%s,%s,%s,%s,'verified',%s,%s)
-            ON CONFLICT (dataset_id,artifact_hash) DO NOTHING""",
+            ON CONFLICT DO NOTHING""",
             (identity,model.dataset_id,model.artifact_hash,artifact["artifact_id"],model.release_label,
              model.schema_hash,model.manifest_uri,Jsonb(provenance)))
         cursor.execute("SELECT provenance FROM dataset_revision WHERE dataset_id=%s AND artifact_hash=%s",
                        (model.dataset_id,model.artifact_hash))
-        registered = cursor.fetchone()["provenance"]
+        row = cursor.fetchone()
+        if row is None:
+            raise IntegrityFailure("Revision identity conflicts with existing provenance")
+        registered = row["provenance"]
         cursor.execute("""INSERT INTO revision_observation (revision_id,release_label,observed_at,metadata)
             VALUES (%s,%s,%s,%s)""", (identity,model.release_label,model.observed_at,Jsonb(provenance)))
     return registered

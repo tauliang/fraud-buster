@@ -40,3 +40,9 @@ Unknown names, nonstring values, missing roots, unsupported modes, nonpositive l
 Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FISCAL_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
 
 Apply `migrations/001_catalog.sql` once in a transaction, in the application schema. These are forward migrations, not an idempotent startup script. Schema migration privileges belong to the operator; application writes use the repository interfaces.
+
+## Local artifact publication
+
+Use closed staging files and an existing absolute publication root. The repository copies staged bytes into root-local scratch before publication, so the atomic operation stays on one filesystem even if build scratch is elsewhere. Published files are read-only content-addressed objects; matching retries verify the old object instead of replacing it. Descriptor-relative no-follow opens protect the publication namespace against symlink escapes. Keep the root under operator control: an administrator can still replace files, and verification detects corruption rather than preventing privileged tampering.
+
+Use `verify_artifact` with pinned, trusted catalog manifests. It returns false for corrupt or unavailable objects. Callers must show an integrity/unavailable outcome, never a clean-result claim. Publication IO errors propagate; a retry can reuse an already-linked, verified object after an interrupted acknowledgement. This storage implementation requires POSIX filesystem operations on Linux/macOS; remote object stores are later work.

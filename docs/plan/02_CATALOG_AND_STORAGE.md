@@ -70,7 +70,7 @@ assert register_revision(db, changed_bytes_same_label)['revision_id'] != first['
 - Produces: `commit_artifact(staged_path: Path, root: Path, expected_hash: str) -> dict[str, object]` — immutable content-addressed URI/hash/bytes manifest.
 - Result fields and exception mappings are fixed by the linked design and [shared contract](EXECUTION_CONTRACT.md); fixtures are defined locally in the named test module.
 
-- [ ] **Step 1: Write `test_artifact_hash_mismatch_preserves_prior_object` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
+- [x] **Step 1: Write `test_artifact_hash_mismatch_preserves_prior_object` and its named fixture assertions.** Use the concrete assertions below, plus this task's assigned Review Focus fixtures. Define every helper/fixture shown in the test file or conftest; a missing helper is not an acceptable passing test.
 
 ```python
 with pytest.raises(ValueError):
@@ -78,13 +78,13 @@ with pytest.raises(ValueError):
 assert original_object.read_bytes() == original_bytes
 ```
 
-- [ ] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/storage/test_artifacts.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
+- [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/storage/test_artifacts.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [ ] **Step 3: Implement the declared interface and module boundary.** Implement same-filesystem atomic staging completion, hash verification, bounded reads and safe path resolution. Test attempts to escape the configured root, a repeated matching object and a collision with different bytes. Add verify_artifact(manifest: dict[str, object]) -> bool; object-store support comes in iteration 15.
+- [x] **Step 3: Implement the declared interface and module boundary.** Implement same-filesystem atomic staging completion, hash verification, bounded reads and safe path resolution. Test attempts to escape the configured root, a repeated matching object and a collision with different bytes. Add verify_artifact(manifest: dict[str, object]) -> bool; object-store support comes in iteration 15.
 
-- [ ] **Step 4: Run `python -m pytest tests/unit/storage/test_artifacts.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `E02 storage basis`; include fixture input/version and actual outcome, not only a test count.
+- [x] **Step 4: Run `python -m pytest tests/unit/storage/test_artifacts.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `E02 storage basis`; include fixture input/version and actual outcome, not only a test count.
 
-- [ ] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 02 immutable local artifact repository`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
+- [x] **Step 5: Review the task diff and commit its files.** Stage only the named task files and required configuration/migrations; use commit message `feat: iteration 02 immutable local artifact repository`. Never commit raw sources, private notes, credentials or generated full-data artifacts.
 
 ## Iteration exit gate
 

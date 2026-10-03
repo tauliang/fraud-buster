@@ -78,6 +78,13 @@ def test_conflicting_artifact_metadata_rolls_back(db, revision):
     assert db.execute("SELECT count(*) FROM revision_observation").fetchone()[0] == 1
 
 
+def test_existing_uri_cannot_be_reassigned_to_new_bytes(db, revision):
+    register_revision(db, revision)
+    with pytest.raises(IntegrityFailure):
+        register_revision(db, revision | {"artifact_hash": "b" * 64})
+    assert db.execute("SELECT count(*) FROM artifact").fetchone()[0] == 1
+
+
 def test_outer_transaction_controls_commit(db, revision):
     with pytest.raises(RuntimeError):
         with db.transaction():

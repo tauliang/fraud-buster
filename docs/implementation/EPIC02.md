@@ -17,4 +17,18 @@ Verification: Python 3.12.14, PostgreSQL 14.23; `python -m pytest tests/integrat
 - Reuse the clean checkout on the requested branch. Cost if wrong: move the branch to an isolated worktree.
 - Registration accepts caller-attested whole-file verification and checks known lengths. Transfer hashing belongs to iteration 03; an unknown expected size remains null, never zero. Cost if wrong: revise the registration boundary before ingestion ships.
 
-Story 02.2 and the final review are in progress. Live ingestion and deployment are outside this iteration.
+Story 02.1 pushed commit: `0674e0d`.
+
+## Story 02.2: immutable local artifact repository
+
+`commit_artifact` streams a closed regular file in chunks no larger than 1 MiB into a private copy under the publication root. It verifies the complete SHA-256, makes the copy read-only and fsyncs it before atomically linking the hash name without overwriting. All publication descendants are opened relative to pinned directory descriptors with symlink following disabled. Temporary objects are removed on success and failure. Existing matching objects are verified and reused; corrupt objects fail visibly and remain untouched. Independent copying prevents later source mutations from altering published bytes.
+
+`verify_artifact` validates the version-1 manifest and its exact root-relative content address, then streams the stored file to check both hash and length. Unavailable, malformed, escaped or corrupt objects return false. The manifest's root must come from trusted catalog context; it does not confer authorization. POSIX local storage is supported; object-store support remains iteration 15.
+
+E02 storage basis: a 19-byte `synthetic evidence` fixture is published and verified, repeated publication returns the same manifest, changed bytes receive a different URI, and an incorrect expected hash preserves the first object. Fixtures also cover simultaneous writers, namespace/object symlinks, corrupt existing bytes, a 3,000,000-byte streaming copy and interrupted publication.
+
+Verification: `python -m pytest tests/unit/storage/test_artifacts.py --cov=fiscal_sentry.storage --cov-branch --cov-fail-under=80 -q`: **23 passed, 95.52% branch-aware storage coverage**. Initial RED run failed on the absent storage module. An integration fixture registers a physically published artifact in PostgreSQL and verifies that changing its source leaves catalog provenance and published bytes intact.
+
+Full-suite verification: **166 tests passed, 96.86% branch-aware coverage**. The first combined run exposed an actual concurrent-insert race: deduplication targeted the content-hash index while the primary-key index could still conflict. Registration now handles all unique conflicts and validates the resulting existing record. A conflicting-URI regression also reproduced a raw database error before the fix and now returns IntegrityFailure with no partial registration.
+
+Final review and Story 02.2 CI are pending. Story 02.1 [Linux CI passed](https://github.com/tauliang/fiscal-sentry/actions/runs/37081303001). Live ingestion and deployment are outside this iteration.
