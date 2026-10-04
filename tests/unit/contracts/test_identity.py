@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from fiscal_sentry.contracts.identity import canonical_id, canonical_json, input_fingerprint
+from fraud_scout.contracts.identity import canonical_id, canonical_json, input_fingerprint
 
 
 def test_canonical_identity():

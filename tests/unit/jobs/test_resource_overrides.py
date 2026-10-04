@@ -1,6 +1,6 @@
 import json
-from fiscal_sentry.jobs.query_worker import limits, _execute
-from fiscal_sentry.operations.demo_seed import _context
+from fraud_scout.jobs.query_worker import limits, _execute
+from fraud_scout.operations.demo_seed import _context
 
 
 def test_query_engine_applies_lower_resource_limits(tmp_path):

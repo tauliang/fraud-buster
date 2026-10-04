@@ -8,10 +8,10 @@ from uuid import uuid4
 from urllib.parse import unquote, urlparse
 
 import pytest
-from fiscal_sentry.contracts.errors import IdempotencyConflict, StaleVersion
-from fiscal_sentry.contracts.identity import input_fingerprint
-from fiscal_sentry.pipelines.assets import build_assets
-from fiscal_sentry.runtime.build_context import claim_build, root_for
+from fraud_scout.contracts.errors import IdempotencyConflict, StaleVersion
+from fraud_scout.contracts.identity import input_fingerprint
+from fraud_scout.pipelines.assets import build_assets
+from fraud_scout.runtime.build_context import claim_build, root_for
 
 
 def path_of(output):
@@ -101,7 +101,7 @@ def test_missing_cached_evidence_is_not_success(sparse_month_input,run_context):
 
 
 def test_failed_dbt_is_not_a_clean_scan(sparse_month_input,run_context,monkeypatch):
-    import fiscal_sentry.pipelines.dbt_runner as runner
+    import fraud_scout.pipelines.dbt_runner as runner
     def fail(*args,**kwargs):
         raise OSError('synthetic storage failure')
     monkeypatch.setattr(runner,'run_dbt',fail)
@@ -112,13 +112,13 @@ def test_failed_dbt_is_not_a_clean_scan(sparse_month_input,run_context,monkeypat
 def test_cli_build(sparse_month_input,run_context,tmp_path):
     file=tmp_path/'input.json'
     file.write_text(json.dumps({'inputs':sparse_month_input,'context':run_context}))
-    run=subprocess.run([sys.executable,'-m','fiscal_sentry.cli','build','--input-manifest',str(file)],
+    run=subprocess.run([sys.executable,'-m','fraud_scout.cli','build','--input-manifest',str(file)],
         text=True,capture_output=True,timeout=120)
     assert run.returncode==0,run.stderr
     result=json.loads(run.stdout)
     assert result['features_built'] is True
     file.write_text('{}')
-    bad=subprocess.run([sys.executable,'-m','fiscal_sentry.cli','build','--input-manifest',str(file)],
+    bad=subprocess.run([sys.executable,'-m','fraud_scout.cli','build','--input-manifest',str(file)],
         text=True,capture_output=True,timeout=20)
     assert bad.returncode!=0 and json.loads(bad.stdout)['state']=='failed'
 
@@ -129,12 +129,12 @@ def test_unsafe_run_identity(run_context):
 
 
 def test_cli_reports_blocked_and_invalid_input(sparse_month_input,run_context,tmp_path,monkeypatch,capsys):
-    from fiscal_sentry.cli import main
+    from fraud_scout.cli import main
     file=tmp_path/'cli.json'
     bad=deepcopy(sparse_month_input)
     bad['foundation_checks']['contract']='failed'
     file.write_text(json.dumps({'inputs':bad,'context':run_context}))
-    monkeypatch.setattr(sys,'argv',['fiscal-sentry','build','--input-manifest',str(file)])
+    monkeypatch.setattr(sys,'argv',['fraud-scout','build','--input-manifest',str(file)])
     assert main()==2
     assert json.loads(capsys.readouterr().out)['state']=='blocked'
     file.write_text('{}')
@@ -143,7 +143,7 @@ def test_cli_reports_blocked_and_invalid_input(sparse_month_input,run_context,tm
 
 
 def test_private_database_serialization(tmp_path):
-    from fiscal_sentry.pipelines.dbt_runner import database_writer
+    from fraud_scout.pipelines.dbt_runner import database_writer
     with database_writer(tmp_path):
         with pytest.raises(IdempotencyConflict):
             with database_writer(tmp_path):
@@ -158,7 +158,7 @@ def test_missing_source_on_retry_is_visible(sparse_month_input,run_context):
 
 
 def test_lost_owner_before_outputs_is_fenced(sparse_month_input,run_context,monkeypatch):
-    import fiscal_sentry.pipelines.dbt_runner as runner
+    import fraud_scout.pipelines.dbt_runner as runner
     original=runner.run_dbt
     def lose_owner(folder,qualified,limits):
         table=original(folder,qualified,limits)
@@ -189,7 +189,7 @@ def test_corrupt_receipt_fails_visibly(sparse_month_input,run_context):
 
 
 def test_programmer_failure_propagates(sparse_month_input,run_context,monkeypatch):
-    import fiscal_sentry.pipelines.dbt_runner as runner
+    import fraud_scout.pipelines.dbt_runner as runner
     def defect(*args,**kwargs):
         raise RuntimeError('synthetic programmer defect')
     monkeypatch.setattr(runner,'run_dbt',defect)
@@ -200,13 +200,13 @@ def test_programmer_failure_propagates(sparse_month_input,run_context,monkeypatc
 
 def test_dagster_definitions_are_loadable():
     from dagster import Definitions
-    from fiscal_sentry.pipelines.definitions import defs
+    from fraud_scout.pipelines.definitions import defs
     Definitions.validate_loadable(defs)
 
 
 def test_dagster_resource_claims_private_attempt(sparse_month_input,run_context,tmp_path):
     from dagster import build_resources
-    from fiscal_sentry.pipelines.definitions import configured_bundle
+    from fraud_scout.pipelines.definitions import configured_bundle
     path=tmp_path/'resource.json'
     path.write_text(json.dumps({'inputs':sparse_month_input,'context':run_context}))
     with build_resources({'bundle':configured_bundle},
@@ -230,7 +230,7 @@ def test_configured_definitions_execute_with_default_settings(sparse_month_input
     with DagsterInstance.local_temp(tempdir=str(instance_root),
             overrides={'telemetry':{'enabled':False}}) as instance:
         job=ReconstructableJob(ReconstructableRepository(
-            ModuleCodePointer('fiscal_sentry.pipelines.definitions','defs',None)),'__ASSET_JOB')
+            ModuleCodePointer('fraud_scout.pipelines.definitions','defs',None)),'__ASSET_JOB')
         result=execute_job(job,instance=instance,
             run_config={'resources':{'bundle':{'config':{'input_manifest':str(path)}}}})
         assert result.success
@@ -238,7 +238,7 @@ def test_configured_definitions_execute_with_default_settings(sparse_month_input
 
 @pytest.mark.parametrize('field',['all','decision_id','policy_hash','policy_basis'])
 def test_malformed_nested_capability_is_rejected(sparse_month_input,run_context,tmp_path,monkeypatch,capsys,field):
-    from fiscal_sentry.cli import main
+    from fraud_scout.cli import main
     bad=deepcopy(sparse_month_input)
     if field=='all':
         bad['capability']={}
@@ -248,7 +248,7 @@ def test_malformed_nested_capability_is_rejected(sparse_month_input,run_context,
         build_assets(bad,run_context)
     path=tmp_path/'malformed.json'
     path.write_text(json.dumps({'inputs':bad,'context':run_context}))
-    monkeypatch.setattr(sys,'argv',['fiscal-sentry','build','--input-manifest',str(path)])
+    monkeypatch.setattr(sys,'argv',['fraud-scout','build','--input-manifest',str(path)])
     assert main()==2
     result=json.loads(capsys.readouterr().out)
     assert result['state']=='failed' and not result['features_built']
@@ -256,8 +256,8 @@ def test_malformed_nested_capability_is_rejected(sparse_month_input,run_context,
 
 
 def test_malformed_ledger_is_input_validation_error(sparse_month_input):
-    from fiscal_sentry.features.contracts import CountInput
-    from fiscal_sentry.contracts.identity import canonical_id
+    from fraud_scout.features.contracts import CountInput
+    from fraud_scout.contracts.identity import canonical_id
     data=deepcopy(sparse_month_input)
     malformed={'contract_version':1,'kind':'source_quality'}
     malformed['ledger_id']=canonical_id('quality_ledger',malformed)

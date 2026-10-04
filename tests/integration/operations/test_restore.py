@@ -5,10 +5,10 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 import pytest
-from fiscal_sentry.operations.restore import backup_inventory,restore_inventory,restored_reads
-from fiscal_sentry.cases.service import create_case,get_case
-from fiscal_sentry.contracts.errors import IntegrityFailure
-from fiscal_sentry.evidence.verify import recompute
+from fraud_scout.operations.restore import backup_inventory,restore_inventory,restored_reads
+from fraud_scout.cases.service import create_case,get_case
+from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_scout.evidence.verify import recompute
 
 
 def fixture(e,tmp_path):
@@ -61,7 +61,7 @@ def test_scope_and_provenance(api_env,tmp_path,isolated):
     assert report['backup_id']==backup['backup_id'] and report['scope_hashes']==backup['scope_hashes']
     with psycopg.connect(isolated['database_url'],autocommit=True) as db,restored_reads(backup,isolated):
         db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(backup['schema'])))
-        from fiscal_sentry.contracts.errors import Forbidden
+        from fraud_scout.contracts.errors import Forbidden
         with pytest.raises(Forbidden):get_case(db,case['case_id'],who|{'data_scopes':[]})
     with pytest.raises(ValueError):restore_inventory(backup,isolated)
 

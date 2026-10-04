@@ -1,10 +1,10 @@
 # Local Compose deployment
 
-Approved specification: [issue #73](https://github.com/tauliang/fiscal-sentry/issues/73).
+Approved specification: [issue #73](https://github.com/tauliang/fraud-scout/issues/73).
 
 ## Goal
 
-From a fresh checkout, run `docker compose up --build -d` at the repository root and open `http://localhost:8080` to use a working local Fiscal Sentry application. Docker with Compose v2 is the only required host runtime. Python, Node, PostgreSQL clients, certificates and an external identity provider must not require manual installation or setup.
+From a fresh checkout, run `docker compose up --build -d` at the repository root and open `http://localhost:8080` to use a working local Fraud Scout application. Docker with Compose v2 is the only required host runtime. Python, Node, PostgreSQL clients, certificates and an external identity provider must not require manual installation or setup.
 
 The default experience uses clearly labeled fictional data so a new user can follow a lead through evidence inspection, case review and verified export. This is a local evaluation environment. It does not qualify live HHS analysis or establish findings of fraud.
 

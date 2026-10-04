@@ -9,7 +9,7 @@ import pytest
 
 
 def bootstrap(connection, settings):
-    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    module=importlib.import_module('fraud_scout.operations.bootstrap')
     return module.bootstrap_local(connection,settings)
 
 
@@ -83,7 +83,7 @@ def test_unwritable_storage_does_not_apply_migrations(empty_catalog):
 
 
 def test_secrets_are_stable_private_and_partial_store_is_rejected(tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    module=importlib.import_module('fraud_scout.operations.bootstrap')
     root=tmp_path/'secrets'
     module.initialize_secrets(root)
     before={p.name:p.read_bytes() for p in root.iterdir()}
@@ -97,7 +97,7 @@ def test_secrets_are_stable_private_and_partial_store_is_rejected(tmp_path):
 
 
 def test_readonly_migration_verification_detects_changed_image(empty_catalog):
-    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    module=importlib.import_module('fraud_scout.operations.bootstrap')
     db,settings,_=empty_catalog;bootstrap(db,settings)
     module.verify_migrations(db,settings)
     (settings['migrations_root']/'001_test.sql').write_text('DROP TABLE sample')
@@ -106,7 +106,7 @@ def test_readonly_migration_verification_detects_changed_image(empty_catalog):
 
 def test_bootstrap_command_completes_a_real_catalog_without_secret_output(empty_catalog,capsys):
     from contextlib import contextmanager
-    module=importlib.import_module('fiscal_sentry.operations.bootstrap')
+    module=importlib.import_module('fraud_scout.operations.bootstrap')
     db,settings,_=empty_catalog
     (settings['migrations_root']/'002_receipt.sql').write_text('CREATE TABLE local_receipt(receipt_key text PRIMARY KEY,config_hash text,payload jsonb)')
     @contextmanager

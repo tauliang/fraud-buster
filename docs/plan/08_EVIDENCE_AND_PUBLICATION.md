@@ -33,7 +33,7 @@
 ### Task 1: Recomputable evidence packaging
 
 **Files:**
-- Create: `src/fiscal_sentry/evidence/bundles.py`.
+- Create: `src/fraud_scout/evidence/bundles.py`.
 - Test: `tests/integration/evidence/test_bundles.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert verify_bundle(tampered_bundle) is False
 ### Task 2: Ready snapshot and compare-and-swap activation
 
 **Files:**
-- Create: `src/fiscal_sentry/catalog/publication.py`.
+- Create: `src/fraud_scout/catalog/publication.py`.
 - Test: `tests/integration/catalog/test_publication.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

@@ -6,11 +6,11 @@ import hashlib,json
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fiscal_sentry.contracts.identity import canonical_id,canonical_json,input_fingerprint
-from fiscal_sentry.features.relationships import build_edges
-from fiscal_sentry.storage.artifacts import commit_artifact
-from fiscal_sentry.features.monthly import artifact_path
-from fiscal_sentry.contracts.errors import CapabilityBlocked,IntegrityFailure
+from fraud_scout.contracts.identity import canonical_id,canonical_json,input_fingerprint
+from fraud_scout.features.relationships import build_edges
+from fraud_scout.storage.artifacts import commit_artifact
+from fraud_scout.features.monthly import artifact_path
+from fraud_scout.contracts.errors import CapabilityBlocked,IntegrityFailure
 
 
 def relationship_input(root,rows=None,reference_changes=None):

@@ -3,10 +3,10 @@ from copy import deepcopy
 import hashlib
 from pathlib import Path
 import pytest
-from fiscal_sentry.contracts.identity import canonical_id, canonical_json
-from fiscal_sentry.contracts.errors import IntegrityFailure
-from fiscal_sentry.storage.artifacts import commit_artifact
-from fiscal_sentry.linkage.resolve import resolve_entities
+from fraud_scout.contracts.identity import canonical_id, canonical_json
+from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_scout.storage.artifacts import commit_artifact
+from fraud_scout.linkage.resolve import resolve_entities
 
 
 def store(root, payload):

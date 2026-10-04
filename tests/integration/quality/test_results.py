@@ -7,13 +7,13 @@ from urllib.parse import unquote, urlsplit
 import psycopg
 import pytest
 
-from fiscal_sentry.catalog.revisions import register_revision
-from fiscal_sentry.catalog.quality import record_quality_results, read_quality_issues
-from fiscal_sentry.contracts.errors import IntegrityFailure
-from fiscal_sentry.contracts.identity import canonical_id
-from fiscal_sentry.quality.ledger import build_ledger
-from fiscal_sentry.quality.eligibility import evaluate_capability
-from fiscal_sentry.storage.artifacts import commit_artifact
+from fraud_scout.catalog.revisions import register_revision
+from fraud_scout.catalog.quality import record_quality_results, read_quality_issues
+from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.quality.ledger import build_ledger
+from fraud_scout.quality.eligibility import evaluate_capability
+from fraud_scout.storage.artifacts import commit_artifact
 
 
 @pytest.fixture

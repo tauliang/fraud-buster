@@ -1,5 +1,5 @@
 import pytest
-from fiscal_sentry.contracts.errors import FiscalSentryError, IdempotencyConflict, StaleVersion, Forbidden, IntegrityFailure, CapabilityBlocked
+from fraud_scout.contracts.errors import FraudScoutError, IdempotencyConflict, StaleVersion, Forbidden, IntegrityFailure, CapabilityBlocked
 
 
 @pytest.mark.parametrize("error,code,status", [(IdempotencyConflict, "idempotency_conflict", 409),
@@ -7,7 +7,7 @@ from fiscal_sentry.contracts.errors import FiscalSentryError, IdempotencyConflic
     (IntegrityFailure, "integrity_failure", 409), (CapabilityBlocked, "capability_blocked", 422)])
 def test_domain_failure_has_safe_api_contract(error, code, status):
     failure = error("Operation cannot proceed")
-    assert isinstance(failure, FiscalSentryError)
+    assert isinstance(failure, FraudScoutError)
     assert str(failure) == "Operation cannot proceed"
     assert failure.code == code
     assert failure.http_status == status

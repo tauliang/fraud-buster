@@ -3,12 +3,12 @@ from pathlib import Path
 from uuid import uuid4
 import uvicorn
 from fastapi import Request
-from fiscal_sentry.cases.commands import apply_command
-from fiscal_sentry.cases.service import get_case
-from fiscal_sentry.cases.export_worker import run_export
-from fiscal_sentry.jobs.query_worker import run_query
-from fiscal_sentry.catalog.publication import publish_snapshot
-from fiscal_sentry.features.monthly import artifact_path
+from fraud_scout.cases.commands import apply_command
+from fraud_scout.cases.service import get_case
+from fraud_scout.cases.export_worker import run_export
+from fraud_scout.jobs.query_worker import run_query
+from fraud_scout.catalog.publication import publish_snapshot
+from fraud_scout.features.monthly import artifact_path
 
 
 def test_browser_server(api_env,tmp_path):
@@ -22,7 +22,7 @@ def test_browser_server(api_env,tmp_path):
     graph=runpy.run_path('tests/integration/queries/test_neighborhood.py')['graph_fixture'](e['db'],tmp_path/'graph',105)
     graph_scopes=[scope.model_dump() for scope in graph['actor'].data_scopes]
     from tests.integration.linkage.test_review import sample
-    from fiscal_sentry.linkage.review import register_link_proposal
+    from fraud_scout.linkage.review import register_link_proposal
     link_root=tmp_path/'links';link_root.mkdir()
     proposal,_,operator,_,_=sample(link_root,e['scope'])
     register_link_proposal(e['db'],operator,proposal)

@@ -12,8 +12,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request,urlopen
 
 import psutil
-from fiscal_sentry.contracts.identity import canonical_id,canonical_json
-from fiscal_sentry.operations.benchmark import benchmark_pilot
+from fraud_scout.contracts.identity import canonical_id,canonical_json
+from fraud_scout.operations.benchmark import benchmark_pilot
 
 
 def main():
@@ -34,9 +34,9 @@ def main():
                 payload=response.read(1024**2+1)
                 if response.status!=200 or len(payload)>1024**2 or json.loads(payload).get('contract_version')!=1:raise ValueError('Lookup failed validation')
     def build(started,cancel):
-        with tempfile.TemporaryDirectory(prefix='fiscal-benchmark-') as scratch:
+        with tempfile.TemporaryDirectory(prefix='fraud_scout-benchmark-') as scratch:
             root=Path(scratch);completion=root/'completion.json';env=os.environ.copy()
-            env['FISCAL_BENCHMARK_COMPLETION']=str(completion)
+            env['FRAUD_SCOUT_BENCHMARK_COMPLETION']=str(completion)
             start=monotonic();peak_rss=0;peak_spill=0
             with (root/'private-build.log').open('wb') as log:
                 process=subprocess.Popen(command,env=env,stdout=log,stderr=log,start_new_session=True)

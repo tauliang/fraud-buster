@@ -7,7 +7,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fiscal_sentry.ingestion.importer import import_local
+from fraud_scout.ingestion.importer import import_local
 
 SCHEMAS = {
     "hcpcs": [("BILLING_PROVIDER_NPI_NUM", pa.string()), ("SERVICING_PROVIDER_NPI_NUM", pa.string()),

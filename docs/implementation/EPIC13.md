@@ -34,7 +34,7 @@ A fresh read-only whole-branch reviewer found one Important P2 and no Critical/M
 
 Final verification after the fix: Python **636 passed**, branch-aware coverage **92.15%**; focused publication/neighborhood **8 passed**, **94.94%**; frontend **67 passed**, all per-file 80% gates passed; TypeScript/Vite build passed; Playwright **7 passed** in 13.5 seconds. The build reports its large-chunk advisory (795.72 kB before gzip). Locked Python dependencies: 111 compatible packages.
 
-Story commits: #38 `a0c8a5b`, #39 `144c52e`. Both were pushed individually. Final review fix: `16b0bc5`. [PR #67](https://github.com/tauliang/fiscal-sentry/pull/67) targets `main` from `feat/epic13` and closes #37/#38/#39. GitHub Actions run [37134242961](https://github.com/tauliang/fiscal-sentry/actions/runs/37134242961) failed before running any steps: its annotation states recent account payments failed or the spending limit must be increased. This is an external CI blocker; local verification above succeeded.
+Story commits: #38 `a0c8a5b`, #39 `144c52e`. Both were pushed individually. Final review fix: `16b0bc5`. [PR #67](https://github.com/tauliang/fraud-scout/pull/67) targets `main` from `feat/epic13` and closes #37/#38/#39. GitHub Actions run [37134242961](https://github.com/tauliang/fraud-scout/actions/runs/37134242961) failed before running any steps: its annotation states recent account payments failed or the spending limit must be increased. This is an external CI blocker; local verification above succeeded.
 
 ## Rulings I made
 

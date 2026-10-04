@@ -1,6 +1,6 @@
-# Fiscal Sentry software architecture
+# Fraud Scout software architecture
 
-Proposed design dated October 2, 2026 for [tauliang/fiscal-sentry](https://github.com/tauliang/fiscal-sentry). Fiscal Sentry is an analyst tool for discovering and investigating possible waste, fraud, and abuse in HHS public data. It should turn reproducible data checks and explainable signals into review cases with supporting evidence and recorded analyst decisions.
+Proposed design dated October 2, 2026 for [tauliang/fraud-scout](https://github.com/tauliang/fraud-scout). Fraud Scout is an analyst tool for discovering and investigating possible waste, fraud, and abuse in HHS public data. It should turn reproducible data checks and explainable signals into review cases with supporting evidence and recorded analyst decisions.
 
 The recommended design is a modular application with a batch analytics pipeline. Dagster orchestrates verified source releases; DuckDB and Parquet hold the bulk analytical data; dbt Core manages SQL transformations and tests; PostgreSQL holds the source catalog, run metadata, review cases, and audit events; FastAPI and a React interface serve analysts. Rules are the first detection method. Statistical and network models are extensions to the same evidence contract.
 

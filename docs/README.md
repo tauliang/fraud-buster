@@ -1,4 +1,4 @@
-# Fiscal Sentry documentation
+# Fraud Scout documentation
 
 Start with the [software architecture](architecture/ARCHITECTURE.md), then use the [detailed design specifications](design/README.md) for module contracts and acceptance criteria.
 

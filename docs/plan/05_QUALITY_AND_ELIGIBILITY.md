@@ -33,7 +33,7 @@
 ### Task 1: Quality checks and duplicate-grain diagnostics
 
 **Files:**
-- Create: `src/fiscal_sentry/quality/ledger.py`.
+- Create: `src/fraud_scout/quality/ledger.py`.
 - Test: `tests/unit/quality/test_ledger.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert ledger['duplicate_grain_resolved'] is False
 ### Task 2: Capability decision service
 
 **Files:**
-- Create: `src/fiscal_sentry/quality/eligibility.py`.
+- Create: `src/fraud_scout/quality/eligibility.py`.
 - Test: `tests/unit/quality/test_eligibility.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

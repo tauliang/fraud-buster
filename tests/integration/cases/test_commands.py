@@ -2,9 +2,9 @@
 from uuid import uuid4
 import pytest
 import psycopg
-from fiscal_sentry.cases.service import create_case, get_case, list_events
-from fiscal_sentry.cases.commands import apply_command
-from fiscal_sentry.contracts.errors import Forbidden, StaleVersion, IdempotencyConflict
+from fraud_scout.cases.service import create_case, get_case, list_events
+from fraud_scout.cases.commands import apply_command
+from fraud_scout.contracts.errors import Forbidden, StaleVersion, IdempotencyConflict
 
 
 def actor(e, sub='fictional-analyst', roles=None):
@@ -189,8 +189,8 @@ def test_retry_checks_actor_and_current_scope(api_env):
 
 @pytest.mark.parametrize('stage',['request','approve'])
 def test_readiness_rejects_unavailable_evidence(api_env,stage):
-    from fiscal_sentry.features.monthly import artifact_path
-    from fiscal_sentry.contracts.errors import IntegrityFailure
+    from fraud_scout.features.monthly import artifact_path
+    from fraud_scout.contracts.errors import IntegrityFailure
     e=api_env;c=reviewing(e)
     if stage=='approve': c=command(e,c,'request_external_readiness',conclusion='Review frozen evidence')
     path=artifact_path(c['signals'][0]['bundle']['files'][0]['artifact']);original=path.read_bytes()

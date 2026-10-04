@@ -1,4 +1,4 @@
-# Fiscal Sentry detailed design
+# Fraud Scout detailed design
 
 Design baseline: October 2, 2026. These specifications expand the [published architecture](../architecture/ARCHITECTURE.md) into module contracts. They describe proposed behavior; examples are contracts, not installed software or validated performance results.
 

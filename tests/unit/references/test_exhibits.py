@@ -6,12 +6,12 @@ from copy import deepcopy
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fiscal_sentry.contracts.identity import canonical_id
-from fiscal_sentry.storage.artifacts import commit_artifact
-from fiscal_sentry.references.exhibits import build_exhibit, verify_exhibit
-from fiscal_sentry.references.adapters import resolve_policy
-from fiscal_sentry.detection.registry import resolve_rule
-from fiscal_sentry.contracts.errors import IntegrityFailure
+from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.storage.artifacts import commit_artifact
+from fraud_scout.references.exhibits import build_exhibit, verify_exhibit
+from fraud_scout.references.adapters import resolve_policy
+from fraud_scout.detection.registry import resolve_rule
+from fraud_scout.contracts.errors import IntegrityFailure
 
 
 def source(tmp_path,kind='revoked',effective='2020-02-15',empty=False):

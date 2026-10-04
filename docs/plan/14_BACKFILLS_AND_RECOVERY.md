@@ -33,7 +33,7 @@
 ### Task 1: Versioned invalidation planning
 
 **Files:**
-- Create: `src/fiscal_sentry/pipelines/invalidation.py`.
+- Create: `src/fraud_scout/pipelines/invalidation.py`.
 - Test: `tests/unit/pipelines/test_invalidation.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert trained_model_id in plan['models_to_reevaluate']
 ### Task 2: Run reconciliation and reference-aware cleanup
 
 **Files:**
-- Create: `src/fiscal_sentry/jobs/reconcile.py`.
+- Create: `src/fraud_scout/jobs/reconcile.py`.
 - Test: `tests/integration/jobs/test_reconcile.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

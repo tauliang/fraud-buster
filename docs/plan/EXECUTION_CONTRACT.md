@@ -8,7 +8,7 @@ Iteration 01 selects and records a compatible Python runtime/package lock using 
 
 Use standard `Path` from pathlib and `Iterator` from collections.abc. `RecordBatch` is PyArrow's type. A `connection` parameter means the chosen PostgreSQL driver's transaction-capable connection, locked in iteration 01. `FastAPI` and `ReactElement` are framework types. Parameter/return `dict[str, object]` describes a versioned validated JSON contract, not permission to accept arbitrary unvalidated dictionaries. Define schema models in the owning module and serialize them at this boundary.
 
-Create `src/fiscal_sentry/contracts/errors.py` in iteration 01: `IdempotencyConflict`, `StaleVersion`, `Forbidden`, `IntegrityFailure` and `CapabilityBlocked`. They inherit the domain base `FiscalSentryError`, carry stable safe codes, and map to the API status specified in the API design. Expected bad external inputs use domain errors or named unavailable outcomes; programmer defects are not converted to “no signals.” Unit tests may use ValueError for pure contract validation functions as explicitly shown in the plans.
+Create `src/fraud_scout/contracts/errors.py` in iteration 01: `IdempotencyConflict`, `StaleVersion`, `Forbidden`, `IntegrityFailure` and `CapabilityBlocked`. They inherit the domain base `FraudScoutError`, carry stable safe codes, and map to the API status specified in the API design. Expected bad external inputs use domain errors or named unavailable outcomes; programmer defects are not converted to “no signals.” Unit tests may use ValueError for pure contract validation functions as explicitly shown in the plans.
 
 ## Shared record shapes
 

@@ -1,7 +1,7 @@
 """R01: parameter identity and immutable rule requirements."""
 from copy import deepcopy
 import pytest
-from fiscal_sentry.detection.registry import resolve_rule, validate_rule
+from fraud_scout.detection.registry import resolve_rule, validate_rule
 
 CONFIG={'implementation_commit':'c'*40}
 

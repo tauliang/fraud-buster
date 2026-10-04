@@ -1,8 +1,8 @@
 import json
 import pytest
-from fiscal_sentry.operations.host_paths import check_attestation,validate_host_roots
+from fraud_scout.operations.host_paths import check_attestation,validate_host_roots
 from test_startup import environment
-from fiscal_sentry.operations.startup import load_settings
+from fraud_scout.operations.startup import load_settings
 
 @pytest.mark.parametrize('payload',[{},None,{'raw':'relative','build':'/b','artifact':'/a','dagster':'/d'},
     {'raw':'/raw','build':'/a/../b','artifact':'/a','dagster':'/d'},
@@ -13,7 +13,7 @@ def test_invalid_attestation_is_refused(payload):
 
 def test_startup_refuses_overlapping_attested_host_roots(tmp_path):
     env=environment(tmp_path)
-    with pytest.raises(ValueError):load_settings(env|{'FISCAL_HOST_ROOTS_JSON':json.dumps({'raw':'/raw','build':'/raw/build','artifact':'/a','dagster':'/d'})})
+    with pytest.raises(ValueError):load_settings(env|{'FRAUD_SCOUT_HOST_ROOTS_JSON':json.dumps({'raw':'/raw','build':'/raw/build','artifact':'/a','dagster':'/d'})})
 
 
 def test_missing_relative_or_file_host_root_is_refused(tmp_path):

@@ -4,8 +4,8 @@ from decimal import Decimal
 from copy import deepcopy
 import pytest
 from fastapi.testclient import TestClient
-from fiscal_sentry.catalog.publication import publish_snapshot
-from fiscal_sentry.api.app import create_app
+from fraud_scout.catalog.publication import publish_snapshot
+from fraud_scout.api.app import create_app
 
 
 def test_unauthorized_snapshot_and_changed_cursor(api_env):
@@ -120,7 +120,7 @@ def test_bad_signature_and_non_rsa_tokens_are_rejected(api_env):
 
 def test_dependency_failure_is_safe(api_env):
     import psycopg
-    from fiscal_sentry.api.catalog import CatalogReads
+    from fraud_scout.api.catalog import CatalogReads
     extra=psycopg.connect(api_env['db'].info.dsn)
     services=api_env['services']|{'catalog':CatalogReads(extra),'connection_factory':lambda:extra}
     c=TestClient(create_app(api_env['settings'],services))
@@ -132,7 +132,7 @@ def test_dependency_failure_is_safe(api_env):
 
 
 def test_missing_evidence_is_visible(api_env):
-    from fiscal_sentry.features.monthly import artifact_path
+    from fraud_scout.features.monthly import artifact_path
     e=api_env;c=e['client']; signal=e['publication']['bundles'][0]
     path=artifact_path(signal['files'][0]['artifact']); original=path.read_bytes()
     try:
@@ -161,7 +161,7 @@ def test_dataset_revision_metadata_is_scoped(api_env,scope_change):
 def test_default_connection_cannot_lose_acknowledged_http_submission(api_env):
     import psycopg
     from psycopg import sql
-    from fiscal_sentry.api.catalog import CatalogReads
+    from fraud_scout.api.catalog import CatalogReads
     e=api_env;db=e['db'];schema=db.execute('SELECT current_schema()').fetchone()[0]
     with psycopg.connect(db.info.dsn) as owned:
         owned.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)));owned.commit()
@@ -182,8 +182,8 @@ def test_default_connection_cannot_lose_acknowledged_http_submission(api_env):
 
 
 def test_history_rejects_oversized_input_before_hashing(api_env,monkeypatch):
-    from fiscal_sentry.api import catalog
-    from fiscal_sentry.contracts.errors import FiscalSentryError
+    from fraud_scout.api import catalog
+    from fraud_scout.contracts.errors import FraudScoutError
     e=api_env;service=e['services']['catalog']; original=service.snapshot
     def oversized(identity,actor):
         payload=deepcopy(original(identity,actor))
