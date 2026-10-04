@@ -7,8 +7,8 @@ from urllib.parse import urlparse, unquote
 import pyarrow.parquet as pq
 import pytest
 
-from fiscal_sentry.contracts.errors import CapabilityBlocked, IntegrityFailure
-from fiscal_sentry.features.monthly import build_count_features
+from fraud_scout.contracts.errors import CapabilityBlocked, IntegrityFailure
+from fraud_scout.features.monthly import build_count_features
 
 
 def file_path(artifact):
@@ -78,8 +78,8 @@ def test_unknown_context_and_unsafe_limits(sparse_month_input,run_context):
 def test_normalized_identity_must_match_qualified_source(sparse_month_input,run_context,tmp_path):
     import hashlib
     import pyarrow as pa
-    from fiscal_sentry.contracts.identity import input_fingerprint
-    from fiscal_sentry.storage.artifacts import commit_artifact
+    from fraud_scout.contracts.identity import input_fingerprint
+    from fraud_scout.storage.artifacts import commit_artifact
     data=deepcopy(sparse_month_input)
     rows=pq.read_table(file_path(data['facts'])).to_pylist()
     rows[0]['billing_npi']='1999999984'
@@ -96,8 +96,8 @@ def test_normalized_identity_must_match_qualified_source(sparse_month_input,run_
 
 def test_count_policy_timestamp_round_trips(sparse_month_input,run_context):
     from datetime import datetime, timezone
-    from fiscal_sentry.contracts.identity import input_fingerprint
-    from fiscal_sentry.quality.eligibility import evaluate_capability
+    from fraud_scout.contracts.identity import input_fingerprint
+    from fraud_scout.quality.eligibility import evaluate_capability
     data=deepcopy(sparse_month_input)
     data['capability']=evaluate_capability('count_history',{'ledger':data['ledger']},
         {'version':'dated-policy','expected_scope':data['ledger']['scope'],

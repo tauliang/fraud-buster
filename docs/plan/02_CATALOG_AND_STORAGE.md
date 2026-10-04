@@ -33,7 +33,7 @@
 ### Task 1: Catalog migrations and revision repository
 
 **Files:**
-- Create: `src/fiscal_sentry/catalog/revisions.py`.
+- Create: `src/fraud_scout/catalog/revisions.py`.
 - Test: `tests/integration/catalog/test_revisions.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert register_revision(db, changed_bytes_same_label)['revision_id'] != first['
 ### Task 2: Immutable local artifact repository
 
 **Files:**
-- Create: `src/fiscal_sentry/storage/artifacts.py`.
+- Create: `src/fraud_scout/storage/artifacts.py`.
 - Test: `tests/unit/storage/test_artifacts.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

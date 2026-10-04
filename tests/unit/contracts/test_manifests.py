@@ -1,7 +1,7 @@
 from copy import deepcopy
 import pytest
 
-from fiscal_sentry.contracts.manifests import validate_manifest
+from fraud_scout.contracts.manifests import validate_manifest
 
 
 def test_manifest_is_detached_and_preserves_provenance(asset_manifest):

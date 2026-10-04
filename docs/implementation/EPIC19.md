@@ -1,6 +1,6 @@
 # Epic 19: one-command local Docker deployment
 
-Implemented on `feat/docker` for [issue #73](https://github.com/tauliang/fiscal-sentry/issues/73). Specification: [local Compose](../design/LOCAL_COMPOSE.md); [six-task plan](../plan/19_LOCAL_COMPOSE.md); [operator runbook](../runbooks/local-compose.md).
+Implemented on `feat/docker` for [issue #73](https://github.com/tauliang/fraud-scout/issues/73). Specification: [local Compose](../design/LOCAL_COMPOSE.md); [six-task plan](../plan/19_LOCAL_COMPOSE.md); [operator runbook](../runbooks/local-compose.md).
 
 ## Delivered behavior
 
@@ -27,12 +27,12 @@ Commands ran against the implementation; skips are listed separately.
 
 | Verification | Result |
 |---|---|
-| `python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing -q` | 861 passed, 5 opt-in Docker tests skipped, 3 existing dependency warnings; 92.07% branch-inclusive coverage |
+| `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing -q` | 861 passed, 5 opt-in Docker tests skipped, 3 existing dependency warnings; 92.07% branch-inclusive coverage |
 | `npm --prefix web run coverage` | 83 tests passed; 96.80% statements, 93.48% branches; all per-module 80% gates passed |
 | `npm --prefix web run build` | Passed; existing large-chunk advisory remains |
 | `npm --prefix web run e2e` | Existing eight PostgreSQL/API browser tests passed |
-| Colima, `FISCAL_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` | All five actual lifecycle tests passed in 94.31 s, including both compiled-browser tests |
-| Docker Desktop, same command with `DOCKER_CONTEXT=desktop-linux FISCAL_ACCEPTANCE_PORT=18074` | All five actual lifecycle tests passed in 95.85 s, including both compiled-browser tests |
+| Colima, `FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` | All five actual lifecycle tests passed in 94.31 s, including both compiled-browser tests |
+| Docker Desktop, same command with `DOCKER_CONTEXT=desktop-linux FRAUD_SCOUT_ACCEPTANCE_PORT=18074` | All five actual lifecycle tests passed in 95.85 s, including both compiled-browser tests |
 
 Changed/new Python modules exceed the requested 80% branch-inclusive coverage: bootstrap 96.12%, local startup 98.97%, demo seed 98.73%, demo auth 97.30%, shared startup 86.54%, worker 85.71%, query worker 92.47%.
 
@@ -66,7 +66,7 @@ A separate Docker Desktop project mounted the existing four HHS Parquet sources 
 | Coverage and README/runbook/iteration ledger | Results above; linked documentation |
 | Native Linux x86_64 Compose/browser acceptance in CI | **Blocked, not passed:** the new Ubuntu CI job was not started because of GitHub billing/spending limits |
 
-[CI run 37162579279](https://github.com/tauliang/fiscal-sentry/actions/runs/37162579279), for `8b26273`, reports both jobs failed before starting with the annotation: “The job was not started because recent account payments have failed or your spending limit needs to be increased.” There are no executed steps to count as verification. The Linux `local-compose` job is implemented and must be rerun after the account restriction is resolved. Native Linux x86_64 is not represented by the arm64 Docker Desktop/Colima results. Issue #73 remains open until that acceptance gate is resolved.
+[CI run 37162579279](https://github.com/tauliang/fraud-scout/actions/runs/37162579279), for `8b26273`, reports both jobs failed before starting with the annotation: “The job was not started because recent account payments have failed or your spending limit needs to be increased.” There are no executed steps to count as verification. The Linux `local-compose` job is implemented and must be rerun after the account restriction is resolved. Native Linux x86_64 is not represented by the arm64 Docker Desktop/Colima results. Issue #73 remains open until that acceptance gate is resolved.
 
 ## Execution decisions
 

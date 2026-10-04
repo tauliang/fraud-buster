@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from fiscal_sentry.contracts.errors import IntegrityFailure
-from fiscal_sentry.storage.artifacts import commit_artifact, verify_artifact
+from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_scout.storage.artifacts import commit_artifact, verify_artifact
 
 
 @pytest.fixture
@@ -118,7 +118,7 @@ def test_partial_failure_is_visible(files, monkeypatch):
     staged, root, digest = files
     def unavailable(*args, **kwargs):
         raise OSError("publication unavailable")
-    monkeypatch.setattr("fiscal_sentry.storage.artifacts.os.link", unavailable)
+    monkeypatch.setattr("fraud_scout.storage.artifacts.os.link", unavailable)
     with pytest.raises(OSError, match="unavailable"):
         commit_artifact(staged, root, digest)
     assert not list(root.rglob(".pending-*"))
@@ -141,7 +141,7 @@ def test_large_file_uses_bounded_reads_and_isolated_copy(files, monkeypatch):
     def bounded_read(fd, count):
         assert 0 < count <= 1024**2
         return real_read(fd, count)
-    monkeypatch.setattr("fiscal_sentry.storage.artifacts.os.read", bounded_read)
+    monkeypatch.setattr("fraud_scout.storage.artifacts.os.read", bounded_read)
     manifest = commit_artifact(staged, root, hashlib.sha256(content).hexdigest())
     staged.write_bytes(b"mutated source")
     assert verify_artifact(manifest)

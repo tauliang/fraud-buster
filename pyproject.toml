@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fiscal-sentry"
+name = "fraud-scout"
 version = "0.1.0"
 description = "Reproducible HHS data investigation contracts and runtime"
 requires-python = ">=3.12,<3.13"
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-fiscal-sentry = "fiscal_sentry.cli:main"
+fraud-scout = "fraud_scout.cli:main"
 
 [dependency-groups]
 dev = [
@@ -40,14 +40,14 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"requirements/models.lock" = "fiscal_sentry/models/models.lock"
-"config/adapters" = "fiscal_sentry/ingestion/adapters"
-"dbt_project.yml" = "fiscal_sentry/features/dbt/dbt_project.yml"
-"models" = "fiscal_sentry/features/dbt/models"
+"requirements/models.lock" = "fraud_scout/models/models.lock"
+"config/adapters" = "fraud_scout/ingestion/adapters"
+"dbt_project.yml" = "fraud_scout/features/dbt/dbt_project.yml"
+"models" = "fraud_scout/features/dbt/models"
 
 [tool.coverage.run]
 branch = true
-source = ["fiscal_sentry"]
+source = ["fraud_scout"]
 
 [tool.coverage.report]
 fail_under = 80

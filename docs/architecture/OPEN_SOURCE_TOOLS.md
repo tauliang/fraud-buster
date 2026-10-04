@@ -1,10 +1,10 @@
-# Open source tool decisions for Fiscal Sentry
+# Open source tool decisions for Fraud Scout
 
 Reviewed October 2, 2026 against the maintainers' repositories and documentation. The recommendation is to reuse established infrastructure and detection libraries while building the HHS-specific eligibility logic, evidence contracts, and review workflow. General-purpose anomaly libraries do not supply the program context required to establish fraud.
 
 ## Recommended foundation
 
-| Project | Role in Fiscal Sentry | Reason for selection | Integration limit |
+| Project | Role in Fraud Scout | Reason for selection | Integration limit |
 |---|---|---|---|
 | [DuckDB](https://github.com/duckdb/duckdb) | Parquet scanning, joins, features and snapshot databases | Extends the already working local analysis approach | Build-private writers; immutable published reader snapshots |
 | [Dagster](https://github.com/dagster-io/dagster) | Asset graph, execution, run history and backfills | Fits release-driven data assets and explicit dependencies | Use open-source self-hosted services; keep application cases outside its execution database |
@@ -42,7 +42,7 @@ Superset supports interactive SQL and visual exploration; a general BI interface
 
 ## Build the domain logic
 
-Fiscal Sentry needs its own source contracts, identifier-role handling, suppression and coverage logic, temporal program reconciliation, payment-semantics gates, rule definitions, evidence manifests, review states, and evaluation records. These are where HHS-specific interpretation matters.
+Fraud Scout needs its own source contracts, identifier-role handling, suppression and coverage logic, temporal program reconciliation, payment-semantics gates, rule definitions, evidence manifests, review states, and evaluation records. These are where HHS-specific interpretation matters.
 
 Keep optional model and linkage dependencies behind interfaces. Do not import the full model stack into ingestion workers. Use one quality-result schema regardless of whether a check is SQL or Python, and one signal schema for rules, statistical models, and analyst-proposed hypotheses.
 

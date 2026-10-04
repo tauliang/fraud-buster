@@ -1,24 +1,24 @@
 from pathlib import Path
 import pytest
-from fiscal_sentry.operations.startup import load_settings,make_app
+from fraud_scout.operations.startup import load_settings,make_app
 
 def environment(tmp_path):
     roots={name:tmp_path/name for name in ('raw','build','artifacts')}
     for p in roots.values():p.mkdir()
     secret=tmp_path/'cursor';secret.write_bytes(b'x'*32)
-    return {'HHS_DATA_ROOT':str(roots['raw']),'FISCAL_BUILD_ROOT':str(roots['build']),
-        'FISCAL_ARTIFACT_ROOT':str(roots['artifacts']),'DATABASE_URL':'postgresql://postgres@localhost/test',
-        'FISCAL_AUTH_MODE':'oidc','FISCAL_BIND':'0.0.0.0','FISCAL_ANALYTICS_MEMORY_LIMIT':'64MiB','FISCAL_SPILL_LIMIT':'1MiB',
-        'FISCAL_OIDC_ISSUER':'https://example.test','FISCAL_OIDC_AUDIENCE':'fiscal','FISCAL_OIDC_JWKS_URL':'https://example.test/keys',
-        'FISCAL_CURSOR_SECRET_FILE':str(secret),'PATH':'irrelevant'}
+    return {'HHS_DATA_ROOT':str(roots['raw']),'FRAUD_SCOUT_BUILD_ROOT':str(roots['build']),
+        'FRAUD_SCOUT_ARTIFACT_ROOT':str(roots['artifacts']),'DATABASE_URL':'postgresql://postgres@localhost/test',
+        'FRAUD_SCOUT_AUTH_MODE':'oidc','FRAUD_SCOUT_BIND':'0.0.0.0','FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT':'64MiB','FRAUD_SCOUT_SPILL_LIMIT':'1MiB',
+        'FRAUD_SCOUT_OIDC_ISSUER':'https://example.test','FRAUD_SCOUT_OIDC_AUDIENCE':'fraud_scout','FRAUD_SCOUT_OIDC_JWKS_URL':'https://example.test/keys',
+        'FRAUD_SCOUT_CURSOR_SECRET_FILE':str(secret),'PATH':'irrelevant'}
 
 def test_shared_startup_rejects_local_identity(tmp_path):
-    with pytest.raises(ValueError):load_settings(environment(tmp_path)|{'FISCAL_AUTH_MODE':'local'})
+    with pytest.raises(ValueError):load_settings(environment(tmp_path)|{'FRAUD_SCOUT_AUTH_MODE':'local'})
 
 def test_secret_and_roots_are_validated_before_connecting(tmp_path):
     env=environment(tmp_path);settings,secret=load_settings(env)
     assert settings['auth_mode']=='oidc' and len(secret)==32
-    Path(env['FISCAL_CURSOR_SECRET_FILE']).write_bytes(b'short')
+    Path(env['FRAUD_SCOUT_CURSOR_SECRET_FILE']).write_bytes(b'short')
     with pytest.raises(ValueError):load_settings(env)
 
 def test_liveness_does_not_connect_and_readiness_fails_visibly(tmp_path):

@@ -33,7 +33,7 @@
 ### Task 1: Enriched reference linkage experiments
 
 **Files:**
-- Create: `src/fiscal_sentry/linkage/resolve.py`.
+- Create: `src/fraud_scout/linkage/resolve.py`.
 - Test: `tests/unit/linkage/test_resolve.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert result['invented_npis'] == []
 ### Task 2: Human link adjudication and dependency invalidation
 
 **Files:**
-- Create: `src/fiscal_sentry/linkage/review.py`.
+- Create: `src/fraud_scout/linkage/review.py`.
 - Test: `tests/integration/linkage/test_review.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

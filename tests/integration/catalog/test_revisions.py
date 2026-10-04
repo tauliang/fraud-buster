@@ -7,8 +7,8 @@ import psycopg
 from psycopg import sql
 import pytest
 
-from fiscal_sentry.catalog.revisions import register_revision
-from fiscal_sentry.contracts.errors import IntegrityFailure
+from fraud_scout.catalog.revisions import register_revision
+from fraud_scout.contracts.errors import IntegrityFailure
 
 
 @pytest.fixture

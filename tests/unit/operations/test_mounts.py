@@ -1,9 +1,9 @@
 from pathlib import Path
 import hashlib
 import pytest
-from fiscal_sentry.storage.artifacts import commit_artifact,verify_artifact
-from fiscal_sentry.storage.mounts import read_mounts,artifact_path
-from fiscal_sentry.contracts.errors import IntegrityFailure
+from fraud_scout.storage.artifacts import commit_artifact,verify_artifact
+from fraud_scout.storage.mounts import read_mounts,artifact_path
+from fraud_scout.contracts.errors import IntegrityFailure
 
 def test_read_mount_cannot_publish_or_escape_and_resets(tmp_path):
     a=tmp_path/'original';b=tmp_path/'copy';a.mkdir();b.mkdir()

@@ -1,4 +1,4 @@
-# Fiscal Sentry data pipeline contracts
+# Fraud Scout data pipeline contracts
 
 This document specifies the proposed pipeline from a published HHS artifact to a reproducible analytical snapshot. The orchestration unit is a data asset with a recorded input revision, transformation version, output manifest, checks, and status. Bulk rows stay outside the application database.
 

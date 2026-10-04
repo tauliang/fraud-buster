@@ -33,7 +33,7 @@
 ### Task 1: Interpretable interval and status mapping
 
 **Files:**
-- Create: `src/fiscal_sentry/references/temporal.py`.
+- Create: `src/fraud_scout/references/temporal.py`.
 - Test: `tests/unit/references/test_temporal.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -60,7 +60,7 @@ assert match_month(subject, '2020-02', midmonth_action, policy)['temporal_status
 ### Task 2: R002 evaluator and dated exhibits
 
 **Files:**
-- Create: `src/fiscal_sentry/detection/status.py`.
+- Create: `src/fraud_scout/detection/status.py`.
 - Test: `tests/unit/detection/test_status.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

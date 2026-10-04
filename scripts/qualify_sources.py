@@ -4,8 +4,8 @@ import argparse
 import json
 import os
 from pathlib import Path
-from fiscal_sentry.contracts.identity import canonical_json
-from fiscal_sentry.operations.qualification import BASELINES,qualify_pilot
+from fraud_scout.contracts.identity import canonical_json
+from fraud_scout.operations.qualification import BASELINES,qualify_pilot
 
 
 def resolve_raw_root(argument,environ):

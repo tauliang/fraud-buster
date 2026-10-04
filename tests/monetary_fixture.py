@@ -2,8 +2,8 @@
 from datetime import datetime,timezone
 from pathlib import Path
 import hashlib
-from fiscal_sentry.contracts.identity import canonical_id,canonical_json
-from fiscal_sentry.storage.artifacts import commit_artifact
+from fraud_scout.contracts.identity import canonical_id,canonical_json
+from fraud_scout.storage.artifacts import commit_artifact
 
 SCOPE={'dataset':'hcpcs','program':'Medicaid','provider_role':'billing','revision_ids':['a'*64],'cohort':'fictional-monetary'}
 
@@ -32,9 +32,9 @@ def approved(tmp_path,**changes):
 
 
 def repin(manifest,context):
-    from fiscal_sentry.contracts.identity import input_fingerprint
-    from fiscal_sentry.quality.monetary_policy import qualify_monetary_policy
-    from fiscal_sentry.quality.contracts import QualityPolicy
+    from fraud_scout.contracts.identity import input_fingerprint
+    from fraud_scout.quality.monetary_policy import qualify_monetary_policy
+    from fraud_scout.quality.contracts import QualityPolicy
     manifest['qualification']=qualify_monetary_policy(manifest['policy'],manifest['policy_evidence'])
     context.update(revision_ids=manifest['policy']['scope']['revision_ids'],
         input_ids=sorted([manifest['facts']['sha256'],manifest['ledger']['ledger_id'],manifest['qualification']['qualification_id']]),
@@ -50,7 +50,7 @@ def feature_input(tmp_path):
     from uuid import uuid4
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from fiscal_sentry.quality.ledger import build_ledger
+    from fraud_scout.quality.ledger import build_ledger
     policy,evidence=approved(tmp_path)
     quality={'version':'fictional-quality-v1','scope':SCOPE,'minimum_lines':1,'minimum_beneficiaries':1,'suppression_basis':'fictional-methodology'}
     rows=[]

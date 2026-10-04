@@ -6,7 +6,7 @@ Use Python 3.12.14 and uv 0.12.22. The project supports the Python 3.12 minor se
 uv python install 3.12.14
 uv sync --locked --python 3.12.14
 uv pip check
-uv run --locked python -m pytest --cov=fiscal_sentry --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
+uv run --locked python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
 ```
 
 `uv.lock` records exact versions and distribution hashes for the complete dependency graph. CI installs this lock, including development dependencies, and requires at least 80% branch-aware coverage. GitHub Actions are pinned by commit. `deploy/runtime-image.txt` records the official Python 3.12.14 slim-bookworm image by manifest digest for later container work; CI qualifies the Linux runtime with uv, not a deployment image build.
@@ -17,11 +17,11 @@ The integration fixture writes synthetic Parquet, runs a dbt table model inside 
 
 `validate_settings(values)` accepts an explicit string mapping, validates it and returns typed settings. It does not load `.env`, connect to databases, validate tokens or schedule work. `.env.example` lists the supported names. Supply secrets through the environment or secret manager; `database_url` is a Pydantic `SecretStr`, accessed deliberately through `get_secret_value()`.
 
-Required settings are `HHS_DATA_ROOT`, `FISCAL_BUILD_ROOT`, `FISCAL_ARTIFACT_ROOT`, `DATABASE_URL`, `FISCAL_AUTH_MODE`, `FISCAL_ANALYTICS_MEMORY_LIMIT` and `FISCAL_SPILL_LIMIT`.
+Required settings are `HHS_DATA_ROOT`, `FRAUD_SCOUT_BUILD_ROOT`, `FRAUD_SCOUT_ARTIFACT_ROOT`, `DATABASE_URL`, `FRAUD_SCOUT_AUTH_MODE`, `FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT` and `FRAUD_SCOUT_SPILL_LIMIT`.
 
 All three roots must be existing absolute local directories, with no overlap after symlink resolution. Create directories before validation. Object-storage roots will be added with the storage adapter in iteration 15. Memory and spill quantities are positive whole numbers with `KiB`, `MiB` or `GiB` suffixes. Validation requires each budget to leave measured memory/disk headroom at startup; workers will enforce the actual execution budgets in later iterations.
 
-Local mode accepts literal loopback addresses and `localhost`. Shared mode uses `FISCAL_AUTH_MODE=oidc`, with an HTTPS issuer, audience and HTTPS JWKS URL. The later API must validate tokens; the shared deployment must provide TLS. Configuration validation alone does not authenticate requests.
+Local mode accepts literal loopback addresses and `localhost`. Shared mode uses `FRAUD_SCOUT_AUTH_MODE=oidc`, with an HTTPS issuer, audience and HTTPS JWKS URL. The later API must validate tokens; the shared deployment must provide TLS. Configuration validation alone does not authenticate requests.
 
 Defaults: four analytics threads, one build, 60-second query timeout, 10,000 result rows and 100 MiB query output. Query settings can lower those ceilings. Catalog polling defaults to disabled with a 604800-second interval; an enabled setting is still configuration, not an active scheduler. OIDC key-cache duration defaults to 3600 seconds and can only be lowered.
 
@@ -37,7 +37,7 @@ Unknown names, nonstring values, missing roots, unsupported modes, nonpositive l
 
 ## PostgreSQL integration tests
 
-Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FISCAL_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
+Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FRAUD_SCOUT_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
 
 Apply `migrations/001_catalog.sql` once in a transaction, in the application schema. These are forward migrations, not an idempotent startup script. Schema migration privileges belong to the operator; application writes use the repository interfaces.
 
@@ -79,12 +79,12 @@ Pass `{'ledger': ledger, 'reference_status': 'unknown'}` and a policy with `vers
 
 ## Qualified count builds
 
-Run `uv run --locked fiscal-sentry build --input-manifest /absolute/path/to/build.json`. The JSON envelope has exactly `inputs` and `context`. Inputs contain `contract_version: 1`, the complete typed-facts `facts` artifact manifest, `quality_policy`, `ledger`, `capability` and nonempty `foundation_checks`. Start with the pinned typed facts from curation and the count assessment from Epic 05; the build independently revalidates them. Synthetic fixtures document this envelope without embedding live data.
+Run `uv run --locked fraud-scout build --input-manifest /absolute/path/to/build.json`. The JSON envelope has exactly `inputs` and `context`. Inputs contain `contract_version: 1`, the complete typed-facts `facts` artifact manifest, `quality_policy`, `ledger`, `capability` and nonempty `foundation_checks`. Start with the pinned typed facts from curation and the count assessment from Epic 05; the build independently revalidates them. Synthetic fixtures document this envelope without embedding live data.
 
 Context follows the resolved run contract and additionally names `artifact_root`, `snapshot_id` and sorted `input_ids` (facts SHA, ledger ID, decision ID). Compute `fingerprint` using `input_fingerprint` over revision/reference IDs, transform commit, policy/configuration hashes, dependency-lock hash, runtime and input IDs; `snapshot_id` matches that fingerprint. Runtime roots must already exist as absolute nonsymlink directories. Use UUID run/owner identifiers and a positive attempt. Resource limits specify `threads` (initial 4, at most 4), `memory_mb` (at least 64), `spill_mb` and `timeout_seconds`.
 
 The command writes one JSON result to stdout and exits 0 only for complete execution; blocked/failed results exit 2. It creates private run/attempt scratch and an execution receipt under the build root, and publishes content-addressed monthly/lineage artifacts. Different inputs/configuration or owners cannot overwrite an attempt. Change the attempt/run explicitly. A root-level lock limits the initial pilot to one active build; independent attempts retain separate directories. Run the same envelope to retry, with evidence reverified before reuse.
 
-For Dagster, load `fiscal_sentry.pipelines.definitions:defs` and configure the `bundle` resource with `input_manifest` pointing to the same envelope. Its resource claims ownership before materialization. Neither entry point activates a snapshot/channel; later publication handles catalog readiness. Full-source performance and live qualification remain separate gates.
+For Dagster, load `fraud_scout.pipelines.definitions:defs` and configure the `bundle` resource with `input_manifest` pointing to the same envelope. Its resource claims ownership before materialization. Neither entry point activates a snapshot/channel; later publication handles catalog readiness. Full-source performance and live qualification remain separate gates.
 
 Configured Dagster definitions explicitly use the in-process executor so their in-memory IO manager and resource-held ownership lock cover the complete graph. Capability payloads are strictly validated and sealed before execution; malformed nested inputs produce expected validation failures.

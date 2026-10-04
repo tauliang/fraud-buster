@@ -1,12 +1,12 @@
 from pathlib import Path
 from threading import Event
 import pytest
-from fiscal_sentry.operations.benchmark import benchmark_pilot
+from fraud_scout.operations.benchmark import benchmark_pilot
 
 def test_five_readers_overlap_real_build_and_failure_is_named(api_publication,tmp_path):
     from publication_fixture import build_publication
-    from fiscal_sentry.features.monthly import artifact_path
-    from fiscal_sentry.storage.artifacts import verify_artifact
+    from fraud_scout.features.monthly import artifact_path
+    from fraud_scout.storage.artifacts import verify_artifact
     import duckdb
     feature=api_publication['context']['feature_manifest']['outputs'][0]
     artifact={k:feature[k] for k in ('contract_version','root','uri','sha256','bytes','state')}
@@ -32,8 +32,8 @@ def test_five_authenticated_api_users_read_pinned_snapshot_during_build(api_env,
     import socket, threading, time, urllib.request, urllib.parse, json, uvicorn
     import psycopg
     from psycopg import sql
-    from fiscal_sentry.api.app import create_app
-    from fiscal_sentry.api.catalog import CatalogReads
+    from fraud_scout.api.app import create_app
+    from fraud_scout.api.catalog import CatalogReads
     from publication_fixture import build_publication
     e=api_env;schema=e['db'].execute('SELECT current_schema()').fetchone()[0]
     def connect():

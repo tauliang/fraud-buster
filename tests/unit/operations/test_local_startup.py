@@ -2,22 +2,22 @@ import importlib
 from pathlib import Path
 import pytest
 from tests.unit.operations.test_startup import environment
-from fiscal_sentry.operations.bootstrap import initialize_secrets
-from fiscal_sentry.operations.startup import load_settings
+from fraud_scout.operations.bootstrap import initialize_secrets
+from fraud_scout.operations.startup import load_settings
 
 
 def env(tmp_path):
     values=environment(tmp_path);root=tmp_path/'secrets';initialize_secrets(root)
-    return values|{'FISCAL_LOCAL_DEMO':'true','FISCAL_SECRET_ROOT':str(root)}
+    return values|{'FRAUD_SCOUT_LOCAL_DEMO':'true','FRAUD_SCOUT_SECRET_ROOT':str(root)}
 
 
 def test_requires_explicit_local_profile(tmp_path):
-    local=importlib.import_module('fiscal_sentry.operations.local')
+    local=importlib.import_module('fraud_scout.operations.local')
     values=env(tmp_path)
-    with pytest.raises(ValueError,match='explicit'):local.load_local_settings(values|{'FISCAL_LOCAL_DEMO':'false'})
+    with pytest.raises(ValueError,match='explicit'):local.load_local_settings(values|{'FRAUD_SCOUT_LOCAL_DEMO':'false'})
     settings,secret=local.load_local_settings(values)
     assert settings['auth_mode']=='oidc' and settings['local_demo'] is True
-    assert settings['oidc_issuer']=='https://local.fiscal-sentry.invalid'
+    assert settings['oidc_issuer']=='https://local.fraud-scout.invalid'
     assert len(secret)>=32
 
 
@@ -26,22 +26,22 @@ def test_shared_startup_refuses_demo_flag(tmp_path):
 
 
 def test_external_data_requires_fixture_disable(tmp_path):
-    local=importlib.import_module('fiscal_sentry.operations.local');values=env(tmp_path)
-    with pytest.raises(ValueError,match='seeding'):local.load_local_settings(values|{'FISCAL_EXTERNAL_RAW':'true'})
-    settings,_=local.load_local_settings(values|{'FISCAL_EXTERNAL_RAW':'true','FISCAL_SEED_DEMO':'false'})
+    local=importlib.import_module('fraud_scout.operations.local');values=env(tmp_path)
+    with pytest.raises(ValueError,match='seeding'):local.load_local_settings(values|{'FRAUD_SCOUT_EXTERNAL_RAW':'true'})
+    settings,_=local.load_local_settings(values|{'FRAUD_SCOUT_EXTERNAL_RAW':'true','FRAUD_SCOUT_SEED_DEMO':'false'})
     assert settings['seed_demo'] is False
 
 
-@pytest.mark.parametrize('flag',['FISCAL_EXTERNAL_RAW','FISCAL_SEED_DEMO'])
+@pytest.mark.parametrize('flag',['FRAUD_SCOUT_EXTERNAL_RAW','FRAUD_SCOUT_SEED_DEMO'])
 def test_invalid_boolean_configuration_is_refused(tmp_path,flag):
-    from fiscal_sentry.operations.local import load_local_settings
+    from fraud_scout.operations.local import load_local_settings
     with pytest.raises(ValueError):load_local_settings(env(tmp_path)|{flag:'yes'})
 
 
 def test_real_factory_reads_persisted_signer_and_reports_catalog_outage(tmp_path,monkeypatch):
     from fastapi.testclient import TestClient
-    from fiscal_sentry.operations.local import create_local_application
-    values=env(tmp_path)|{'DATABASE_URL':'postgresql://postgres@127.0.0.1:1/fiscal'}
+    from fraud_scout.operations.local import create_local_application
+    values=env(tmp_path)|{'DATABASE_URL':'postgresql://postgres@127.0.0.1:1/fraud_scout'}
     for name,value in values.items():monkeypatch.setenv(name,value)
     client=TestClient(create_local_application(),base_url="http://127.0.0.1")
     assert client.get('/health/live').status_code==200
@@ -51,8 +51,8 @@ def test_real_factory_reads_persisted_signer_and_reports_catalog_outage(tmp_path
 
 
 def test_external_root_must_be_readable_at_startup(tmp_path):
-    from fiscal_sentry.operations.local import load_local_settings
-    values=env(tmp_path)|{'FISCAL_EXTERNAL_RAW':'true','FISCAL_SEED_DEMO':'false'}
+    from fraud_scout.operations.local import load_local_settings
+    values=env(tmp_path)|{'FRAUD_SCOUT_EXTERNAL_RAW':'true','FRAUD_SCOUT_SEED_DEMO':'false'}
     raw=Path(values['HHS_DATA_ROOT']);raw.chmod(0)
     try:
         with pytest.raises((OSError,ValueError)):load_local_settings(values)

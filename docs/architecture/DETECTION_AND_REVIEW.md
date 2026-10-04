@@ -1,6 +1,6 @@
-# Fiscal Sentry detection and review design
+# Fraud Scout detection and review design
 
-Fiscal Sentry produces explainable signals that help an analyst decide what to investigate. A signal records a measurable pattern, its qualified population, and evidence. A case records the human review of one or more signals. Source quality, anomaly magnitude, eligibility reconciliation, and review outcomes remain distinguishable throughout the workflow.
+Fraud Scout produces explainable signals that help an analyst decide what to investigate. A signal records a measurable pattern, its qualified population, and evidence. A case records the human review of one or more signals. Source quality, anomaly magnitude, eligibility reconciliation, and review outcomes remain distinguishable throughout the workflow.
 
 ## Rule registry
 

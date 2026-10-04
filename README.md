@@ -1,6 +1,6 @@
-# Fiscal Sentry
+# Fraud Scout
 
-Fiscal Sentry is a proposed analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. Its architecture combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
+Fraud Scout is a proposed analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. Its architecture combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
 
 Epic 01 adds tested identity/manifest contracts, validated runtime settings and a locked Python environment. See [local development](docs/implementation/LOCAL_DEVELOPMENT.md) to install and test it, or [the software architecture](docs/architecture/ARCHITECTURE.md) for the complete planned application.
 
@@ -16,7 +16,7 @@ Open [http://localhost:8080](http://localhost:8080) and choose the fictional ana
 
 Use `docker compose up --build --wait --wait-timeout 300` to wait for readiness. Cold image builds include additional download time. Only the loopback web port is exposed; cases, publications and artifacts persist in named volumes through `docker compose down` and later startup.
 
-Set `FISCAL_PORT=8181` to change the port without rebuilding. `docker compose down --volumes` is a **destructive reset** of the local store. The [local runbook](docs/runbooks/local-compose.md) covers the demo journey, status/logs, resource overrides, read-only external `HHS_DATA_ROOT`, recovery and authentication. The [shared deployment](deploy/compose.yaml) retains its HTTPS/OIDC and host-root controls.
+Set `FRAUD_SCOUT_PORT=8181` to change the port without rebuilding. `docker compose down --volumes` is a **destructive reset** of the local store. The [local runbook](docs/runbooks/local-compose.md) covers the demo journey, status/logs, resource overrides, read-only external `HHS_DATA_ROOT`, recovery and authentication. The [shared deployment](deploy/compose.yaml) retains its HTTPS/OIDC and host-root controls.
 
 These are fictional investigation leads. Real-source qualification, monetary claims, model promotion and live probabilistic linkage have separate acceptance gates. See [Epic 19 verification](docs/implementation/EPIC19.md).
 
@@ -64,3 +64,9 @@ uses `HHS_DATA_ROOT` to bind that external directory read-only. Missing,
 relative or unsafe roots fail validation. Raw sources and generated reports are
 ignored by Git and excluded from container build contexts. Only metadata,
 checksums, code and documentation belong in the repository.
+
+## Repository and package naming
+
+The repository is [`tauliang/fraud-scout`](https://github.com/tauliang/fraud-scout). The Python distribution and command are `fraud-scout`, imports use `fraud_scout`, and application configuration uses the `FRAUD_SCOUT_` prefix. `HHS_DATA_ROOT` continues to select raw data outside the checkout. Update existing environment files and operator scripts to these names.
+
+The default local Compose project is `fraud-scout-local`; it creates its own named volumes. Existing deployments retain their previous volumes and credentials. Follow the [backup and restore runbook](docs/runbooks/deployment.md#backup-and-isolated-restore) before moving an existing catalog or immutable evidence store into the renamed deployment; changing a project name does not migrate data.

@@ -1,8 +1,8 @@
 from pathlib import Path
 import importlib
 import pytest
-from fiscal_sentry.cases.service import create_case
-from fiscal_sentry.contracts.errors import IntegrityFailure
+from fraud_scout.cases.service import create_case
+from fraud_scout.contracts.errors import IntegrityFailure
 
 
 def settings(tmp_path):
@@ -12,7 +12,7 @@ def settings(tmp_path):
 
 
 def test_published_demo_is_real_idempotent_and_keeps_cases(db,tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     result=module.seed_local_demo(db,cfg)
     assert result['activation']=='fixture'
     assert db.execute('SELECT count(*) FROM signal').fetchone()[0]>=1
@@ -30,7 +30,7 @@ def test_published_demo_is_real_idempotent_and_keeps_cases(db,tmp_path):
 
 
 def test_missing_or_changed_seed_evidence_fails_closed(db,tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     result=module.seed_local_demo(db,cfg)
     artifact=Path(result['artifacts'][0]['root'])/'objects'/'sha256'/result['artifacts'][0]['sha256'][:2]/result['artifacts'][0]['sha256']
     artifact.chmod(0o644);artifact.write_bytes(b'corrupt')
@@ -39,14 +39,14 @@ def test_missing_or_changed_seed_evidence_fails_closed(db,tmp_path):
 
 
 def test_changed_seed_version_requires_explicit_upgrade(db,tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     module.seed_local_demo(db,cfg)
     changed=tmp_path/'scenario.json';changed.write_text('{"version":"changed"}')
     with pytest.raises(ValueError,match='version|changed'):module.seed_local_demo(db,cfg|{'scenario_file':changed})
 
 
 def test_external_root_is_never_seeded(db,tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     with pytest.raises(ValueError):module.seed_local_demo(db,cfg|{'external_raw':True})
     result=module.seed_local_demo(db,cfg|{'external_raw':True,'seed_demo':False})
     assert result['state']=='unseeded'
@@ -57,10 +57,10 @@ def test_external_root_is_never_seeded(db,tmp_path):
 def test_local_readiness_reports_corrupt_seed_as_unavailable(db,tmp_path):
     from cryptography.hazmat.primitives.asymmetric import rsa
     from fastapi.testclient import TestClient
-    from fiscal_sentry.operations.local import make_local_app
-    from fiscal_sentry.api.catalog import CatalogReads
+    from fraud_scout.operations.local import make_local_app
+    from fraud_scout.api.catalog import CatalogReads
     from contextlib import contextmanager
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     result=module.seed_local_demo(db,cfg)
     @contextmanager
     def connection():yield db
@@ -75,14 +75,14 @@ def test_local_readiness_reports_corrupt_seed_as_unavailable(db,tmp_path):
 
 
 def test_seed_contains_distinct_count_releases_for_pinned_evidence_demo(db,tmp_path):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     receipt=module.seed_local_demo(db,cfg)
     assert db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==2
     assert receipt['counts']['snapshot_id']!=receipt['historical']['snapshot_id']
 
 
 def test_interrupted_seed_rolls_back_catalog_and_resumes(db,tmp_path,monkeypatch):
-    module=importlib.import_module('fiscal_sentry.operations.demo_seed');cfg=settings(tmp_path)
+    module=importlib.import_module('fraud_scout.operations.demo_seed');cfg=settings(tmp_path)
     original=module._status
     def unavailable(*args):raise OSError('reference storage unavailable')
     monkeypatch.setattr(module,'_status',unavailable)

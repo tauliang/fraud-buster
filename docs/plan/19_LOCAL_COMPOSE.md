@@ -6,11 +6,11 @@ Global constraints: preserve shared OIDC and loopback-only local authentication;
 
 ## Implementation plan
 
-Implement these six deliverables in order. Each gets its own focused failing tests, implementation, green verification and commit. The acceptance criteria above are the binding specification; read [Deployment and Operations](https://github.com/tauliang/fiscal-sentry/blob/main/docs/design/DEPLOYMENT_AND_OPERATIONS.md), [API and Case Service](https://github.com/tauliang/fiscal-sentry/blob/main/docs/design/API_AND_CASE_SERVICE.md) and the [execution contract](https://github.com/tauliang/fiscal-sentry/blob/main/docs/plan/EXECUTION_CONTRACT.md) before changing interfaces.
+Implement these six deliverables in order. Each gets its own focused failing tests, implementation, green verification and commit. The acceptance criteria above are the binding specification; read [Deployment and Operations](https://github.com/tauliang/fraud-scout/blob/main/docs/design/DEPLOYMENT_AND_OPERATIONS.md), [API and Case Service](https://github.com/tauliang/fraud-scout/blob/main/docs/design/API_AND_CASE_SERVICE.md) and the [execution contract](https://github.com/tauliang/fraud-scout/blob/main/docs/plan/EXECUTION_CONTRACT.md) before changing interfaces.
 
 ### Task 1: Repeatable catalog and storage bootstrap
 
-**Files:** add `src/fiscal_sentry/operations/bootstrap.py`, `tests/integration/operations/test_bootstrap.py`; modify `deploy/Dockerfile` to package migrations and initialization assets. Add a numbered migration for the migration ledger if needed; never change an already applied migration.
+**Files:** add `src/fraud_scout/operations/bootstrap.py`, `tests/integration/operations/test_bootstrap.py`; modify `deploy/Dockerfile` to package migrations and initialization assets. Add a numbered migration for the migration ledger if needed; never change an already applied migration.
 
 **Interface:** `bootstrap_local(connection, settings: dict[str, object]) -> dict[str, object]` initializes/validates the local stores and schema and returns a versioned status receipt. Store migration filenames/checksums under a PostgreSQL advisory lock. Run migrations transactionally; reconcile a successful migration on retry instead of replaying its SQL. Recognized existing application schemas require an explicit validated adoption path; refuse unknown schemas.
 
@@ -22,7 +22,7 @@ Implement these six deliverables in order. Each gets its own focused failing tes
 
 ### Task 2: Container-safe local identity and application startup
 
-**Files:** add `src/fiscal_sentry/operations/local.py`, `src/fiscal_sentry/api/demo_auth.py`, `deploy/local-entrypoint.py`, `tests/unit/operations/test_local_startup.py`, `tests/integration/api/test_demo_auth.py`; modify the web sign-in flow and its tests.
+**Files:** add `src/fraud_scout/operations/local.py`, `src/fraud_scout/api/demo_auth.py`, `deploy/local-entrypoint.py`, `tests/unit/operations/test_local_startup.py`, `tests/integration/api/test_demo_auth.py`; modify the web sign-in flow and its tests.
 
 **Interfaces:** `load_local_settings(env: dict[str, str]) -> tuple[dict[str, object], bytes]`; `create_local_application() -> FastAPI`; demo session response `{contract_version, request_id, access_token, expires_at}` for one of the two allowlisted personas. Generate/persist a local RSA key pair during 19.1, issue bounded JWTs and reuse the API's verified issuer/audience/signature/expiry path through a trusted local key resolver. Derive roles/scopes on the server. Register the demo session route only in this local factory, not the shared application.
 
@@ -34,7 +34,7 @@ Implement these six deliverables in order. Each gets its own focused failing tes
 
 ### Task 3: Application-owned fictional demo publication
 
-**Files:** add `src/fiscal_sentry/operations/demo_seed.py`, `config/demo/scenarios.json`, `tests/integration/operations/test_demo_seed.py`; adapt existing publication/reference/linkage modules only where a supported interface is missing.
+**Files:** add `src/fraud_scout/operations/demo_seed.py`, `config/demo/scenarios.json`, `tests/integration/operations/test_demo_seed.py`; adapt existing publication/reference/linkage modules only where a supported interface is missing.
 
 **Interface:** `seed_local_demo(connection, settings: dict[str, object]) -> dict[str, object]` returns a versioned seed manifest with source/publication IDs and fixture activation. Generate synthetic Parquet in the designated fixture volume; invoke real normalization, qualification, feature, detection and publication interfaces. Register dated reference context, product relationships and the fictional link proposal through their existing contracts. Do not import fixtures from `tests/` or commit generated Parquet.
 
@@ -48,7 +48,7 @@ Implement these six deliverables in order. Each gets its own focused failing tes
 
 **Files:** add root `compose.yaml`, `deploy/compose.raw.yaml`, `deploy/Caddyfile.local`, `deploy/Dockerfile.web.local`, `.env.example`; modify runtime entry points/images as required; add `tests/integration/deployment/test_compose.py`.
 
-**Service contract:** database healthy → bootstrap exits successfully → API and query/export worker start → edge becomes available on `127.0.0.1:${FISCAL_PORT:-8080}`. Use the distinct project name `fiscal-sentry-local` and named volumes for the default profile; never reuse the shared deployment's volume names. Reuse existing locked image builds and existing worker implementations. Include private Dagster services only when required by a documented application flow; installing idle orchestration services does not satisfy analytical execution. Keep `deploy/compose.yaml` as the shared profile.
+**Service contract:** database healthy → bootstrap exits successfully → API and query/export worker start → edge becomes available on `127.0.0.1:${FRAUD_SCOUT_PORT:-8080}`. Use the distinct project name `fraud-scout-local` and named volumes for the default profile; never reuse the shared deployment's volume names. Reuse existing locked image builds and existing worker implementations. Include private Dagster services only when required by a documented application flow; installing idle orchestration services does not satisfy analytical execution. Keep `deploy/compose.yaml` as the shared profile.
 
 - [ ] Write failing Compose checks for first boot, startup ordering, loopback-only exposure, missing manual secrets, health checks, non-root writes, external read-only mounts and configurable port/resource limits.
 - [ ] Implement the local stack; API readiness must depend on the completed schema/seed receipt, not only `SELECT 1`. Start the existing query/export loop with local settings and preserve its lease/session fencing.

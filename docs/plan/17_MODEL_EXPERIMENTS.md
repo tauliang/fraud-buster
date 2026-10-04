@@ -33,7 +33,7 @@
 ### Task 1: Reproducible training/scoring pipeline
 
 **Files:**
-- Create: `src/fiscal_sentry/models/experiments.py`.
+- Create: `src/fraud_scout/models/experiments.py`.
 - Test: `tests/unit/models/test_experiments.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert result['score_field'] == 'anomaly_score'
 ### Task 2: Candidate-budget comparison and promotion record
 
 **Files:**
-- Create: `src/fiscal_sentry/models/evaluation.py`.
+- Create: `src/fraud_scout/models/evaluation.py`.
 - Test: `tests/unit/models/test_evaluation.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

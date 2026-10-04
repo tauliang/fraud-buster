@@ -33,7 +33,7 @@
 ### Task 1: Qualified monthly count model
 
 **Files:**
-- Create: `src/fiscal_sentry/features/monthly.py`.
+- Create: `src/fraud_scout/features/monthly.py`.
 - Test: `tests/integration/features/test_monthly.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert load_feature(result, '2018-01')['lines'] == 30
 ### Task 2: Dagster assets with private build ownership
 
 **Files:**
-- Create: `src/fiscal_sentry/pipelines/assets.py`.
+- Create: `src/fraud_scout/pipelines/assets.py`.
 - Test: `tests/integration/pipelines/test_assets.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -80,7 +80,7 @@ assert result['features_built'] is False
 
 - [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/integration/pipelines/test_assets.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [x] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fiscal-sentry build --input-manifest PATH for the foundation/count chain.
+- [x] **Step 3: Implement the declared interface and module boundary.** Create pipelines/definitions.py, pipelines/dbt_runner.py and runtime/build_context.py. Serialize dbt writes per private DuckDB database; set four initial threads and explicit memory/spill ceilings. Test ownership fencing, downstream blocking and unrelated capability independence. Build the CLI command fraud-scout build --input-manifest PATH for the foundation/count chain.
 
 - [x] **Step 4: Run `python -m pytest tests/integration/pipelines/test_assets.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `P02 execution basis/O02`; include fixture input/version and actual outcome, not only a test count.
 

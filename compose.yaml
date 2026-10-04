@@ -1,6 +1,6 @@
-name: fiscal-sentry-local
+name: fraud-scout-local
 x-runtime: &runtime
-  image: ${COMPOSE_PROJECT_NAME:-fiscal-sentry-local}-api
+  image: ${COMPOSE_PROJECT_NAME:-fraud-scout-local}-api
   pull_policy: never
   user: '10001:10001'
   init: true
@@ -10,24 +10,24 @@ x-runtime: &runtime
   security_opt: [no-new-privileges:true]
   networks: [private]
   environment: &environment
-    FISCAL_LOCAL_DEMO: 'true'
-    FISCAL_SEED_DEMO: 'true'
-    FISCAL_EXTERNAL_RAW: 'false'
-    FISCAL_AUTH_MODE: oidc
-    FISCAL_BIND: 0.0.0.0
-    HHS_DATA_ROOT: /srv/fiscal/raw
-    FISCAL_BUILD_ROOT: /srv/fiscal/build
-    FISCAL_ARTIFACT_ROOT: /srv/fiscal/artifacts
-    FISCAL_SECRET_ROOT: /srv/fiscal/secrets
-    FISCAL_ANALYTICS_MEMORY_LIMIT: ${FISCAL_ANALYTICS_MEMORY_LIMIT:-256MiB}
-    FISCAL_SPILL_LIMIT: ${FISCAL_SPILL_LIMIT:-1GiB}
-    FISCAL_ANALYTICS_THREADS: ${FISCAL_ANALYTICS_THREADS:-2}
+    FRAUD_SCOUT_LOCAL_DEMO: 'true'
+    FRAUD_SCOUT_SEED_DEMO: 'true'
+    FRAUD_SCOUT_EXTERNAL_RAW: 'false'
+    FRAUD_SCOUT_AUTH_MODE: oidc
+    FRAUD_SCOUT_BIND: 0.0.0.0
+    HHS_DATA_ROOT: /srv/fraud_scout/raw
+    FRAUD_SCOUT_BUILD_ROOT: /srv/fraud_scout/build
+    FRAUD_SCOUT_ARTIFACT_ROOT: /srv/fraud_scout/artifacts
+    FRAUD_SCOUT_SECRET_ROOT: /srv/fraud_scout/secrets
+    FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT: ${FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT:-256MiB}
+    FRAUD_SCOUT_SPILL_LIMIT: ${FRAUD_SCOUT_SPILL_LIMIT:-1GiB}
+    FRAUD_SCOUT_ANALYTICS_THREADS: ${FRAUD_SCOUT_ANALYTICS_THREADS:-2}
   entrypoint: [python, /app/local-entrypoint.py]
   volumes:
-    - fixtures:/srv/fiscal/raw:ro
-    - scratch:/srv/fiscal/build
-    - artifacts:/srv/fiscal/artifacts
-    - credentials:/srv/fiscal/secrets:ro
+    - fixtures:/srv/fraud_scout/raw:ro
+    - scratch:/srv/fraud_scout/build
+    - artifacts:/srv/fraud_scout/artifacts
+    - credentials:/srv/fraud_scout/secrets:ro
 services:
   init-storage:
     <<: *runtime
@@ -37,55 +37,55 @@ services:
     user: '0:0'
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
-    entrypoint: [python, -m, fiscal_sentry.operations.bootstrap]
+    entrypoint: [python, -m, fraud_scout.operations.bootstrap]
     command: [init-storage]
     restart: 'no'
     volumes:
-      - fixtures:/srv/fiscal/raw
-      - scratch:/srv/fiscal/build
-      - artifacts:/srv/fiscal/artifacts
-      - credentials:/srv/fiscal/secrets
+      - fixtures:/srv/fraud_scout/raw
+      - scratch:/srv/fraud_scout/build
+      - artifacts:/srv/fraud_scout/artifacts
+      - credentials:/srv/fraud_scout/secrets
   database:
     image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
     restart: unless-stopped
     environment:
-      POSTGRES_DB: fiscal
-      POSTGRES_USER: fiscal
-      POSTGRES_PASSWORD_FILE: /srv/fiscal/secrets/identity/postgres_password
+      POSTGRES_DB: fraud_scout
+      POSTGRES_USER: fraud_scout
+      POSTGRES_PASSWORD_FILE: /srv/fraud_scout/secrets/identity/postgres_password
     volumes:
       - postgres:/var/lib/postgresql/data
-      - credentials:/srv/fiscal/secrets:ro
+      - credentials:/srv/fraud_scout/secrets:ro
     networks: [private]
     depends_on:
       init-storage: {condition: service_completed_successfully}
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U fiscal -d fiscal']
+      test: [CMD-SHELL, 'pg_isready -U fraud_scout -d fraud_scout']
       interval: 2s
       timeout: 5s
       retries: 30
   bootstrap:
     <<: *runtime
-    entrypoint: [python, -m, fiscal_sentry.operations.bootstrap]
+    entrypoint: [python, -m, fraud_scout.operations.bootstrap]
     command: [bootstrap]
-    mem_limit: ${FISCAL_BOOTSTRAP_MEMORY:-2g}
+    mem_limit: ${FRAUD_SCOUT_BOOTSTRAP_MEMORY:-2g}
     volumes:
-      - fixtures:/srv/fiscal/raw
-      - scratch:/srv/fiscal/build
-      - artifacts:/srv/fiscal/artifacts
-      - credentials:/srv/fiscal/secrets:ro
+      - fixtures:/srv/fraud_scout/raw
+      - scratch:/srv/fraud_scout/build
+      - artifacts:/srv/fraud_scout/artifacts
+      - credentials:/srv/fraud_scout/secrets:ro
     depends_on:
       database: {condition: service_healthy}
     restart: 'no'
   api:
     <<: *runtime
-    command: [uvicorn, fiscal_sentry.operations.local:create_local_application, --factory, --host, 0.0.0.0, --port, '8000']
+    command: [uvicorn, fraud_scout.operations.local:create_local_application, --factory, --host, 0.0.0.0, --port, '8000']
     restart: unless-stopped
-    mem_limit: ${FISCAL_API_MEMORY:-1g}
+    mem_limit: ${FRAUD_SCOUT_API_MEMORY:-1g}
     volumes:
-      - fixtures:/srv/fiscal/raw:ro
-      - scratch:/srv/fiscal/build
-      - artifacts:/srv/fiscal/artifacts:ro
-      - credentials:/srv/fiscal/secrets:ro
+      - fixtures:/srv/fraud_scout/raw:ro
+      - scratch:/srv/fraud_scout/build
+      - artifacts:/srv/fraud_scout/artifacts:ro
+      - credentials:/srv/fraud_scout/secrets:ro
     depends_on:
       bootstrap: {condition: service_completed_successfully}
     healthcheck:
@@ -97,16 +97,16 @@ services:
     <<: *runtime
     command: [worker]
     healthcheck:
-      test: [CMD, python, -m, fiscal_sentry.operations.local]
+      test: [CMD, python, -m, fraud_scout.operations.local]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
-    mem_limit: ${FISCAL_WORKER_MEMORY:-2g}
+    mem_limit: ${FRAUD_SCOUT_WORKER_MEMORY:-2g}
     depends_on:
       bootstrap: {condition: service_completed_successfully}
   edge:
-    image: ${COMPOSE_PROJECT_NAME:-fiscal-sentry-local}-web
+    image: ${COMPOSE_PROJECT_NAME:-fraud-scout-local}-web
     build:
       context: .
       dockerfile: deploy/Dockerfile.web.local
@@ -116,7 +116,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
-    ports: ['127.0.0.1:${FISCAL_PORT:-8080}:8080']
+    ports: ['127.0.0.1:${FRAUD_SCOUT_PORT:-8080}:8080']
     networks: [private, edge]
     depends_on:
       api: {condition: service_healthy}

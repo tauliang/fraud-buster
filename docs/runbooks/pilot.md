@@ -15,7 +15,7 @@ The first scan starts with an empty DuckDB engine; the second reuses it. OS/stor
 
 A matching baseline means source integrity and diagnostic coverage were measured. Count-temporal eligibility still needs the existing qualified population ledger and source replay. Monetary and cross-program conclusions stay blocked without their policies. Missingness is never filled with zeros, raw HCPCS/NDC amounts are never added as loss estimates, and identifier structural validity is not historical registry confirmation.
 
-The same `HHS_DATA_ROOT` setting configures the application. For Compose, set `HHS_DATA_ROOT` to that external disk directory; it is mounted read-only at `/srv/fiscal/raw` and supplied as `HHS_DATA_ROOT` inside containers. `.env` files, raw trees, common source/export formats and generated qualification reports are ignored by Git and excluded from Docker build contexts.
+The same `HHS_DATA_ROOT` setting configures the application. For Compose, set `HHS_DATA_ROOT` to that external disk directory; it is mounted read-only at `/srv/fraud_scout/raw` and supplied as `HHS_DATA_ROOT` inside containers. `.env` files, raw trees, common source/export formats and generated qualification reports are ignored by Git and excluded from Docker build contexts.
 
 ## Five-user benchmark during a build
 
@@ -23,7 +23,7 @@ Use `scripts/benchmark_pilot.py --config /private/benchmark.json --output pilot-
 
 - `sources`: the exact pinned source records used by qualification, including absolute paths, hashes, releases and baselines.
 - `qualification_settings`: `memory_mb`, `spill_mb`, `threads` (at most four), `timeout_seconds` (at most 14400) and `require_full_sources`.
-- `pipeline_command`: an executable and argument list, with no shell interpolation. It must perform the actual baseline pipeline and write `{"completion": <PublicationManifest>}` to the fresh path in environment variable `FISCAL_BENCHMARK_COMPLETION`. A source scan or feature-only command cannot satisfy this contract.
+- `pipeline_command`: an executable and argument list, with no shell interpolation. It must perform the actual baseline pipeline and write `{"completion": <PublicationManifest>}` to the fresh path in environment variable `FRAUD_SCOUT_BENCHMARK_COMPLETION`. A source scan or feature-only command cannot satisfy this contract.
 - `lookup_urls`: representative precomputed lead/provider API GET URLs under HTTPS `/v1/`, not health checks; `bearer_token_file`: a private scoped OIDC token file; `reads_per_user`: 1–100.
 - `spill_root`: the private build scratch directory whose peak disk use is measured. Keep other workloads out of that directory.
 

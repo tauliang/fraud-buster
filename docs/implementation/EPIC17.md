@@ -16,7 +16,7 @@ Review evaluation extension: fictional fixed budget 2, four holdout observations
 
 Focused module coverage: experiments 86.70%, evaluation 85.93%, combined 86.26% before the resolved-hyperparameter regression. Full milestone evidence follows below.
 
-GitHub run [37150980533](https://github.com/tauliang/fiscal-sentry/actions/runs/37150980533), Story 17.1 head `ebff2a6`: job `111284644269` ran zero steps. Annotation: account payments failed or spending limit needs to be increased. This is a CI infrastructure blocker, not a successful hosted test run.
+GitHub run [37150980533](https://github.com/tauliang/fraud-scout/actions/runs/37150980533), Story 17.1 head `ebff2a6`: job `111284644269` ran zero steps. Annotation: account payments failed or spending limit needs to be increased. This is a CI infrastructure blocker, not a successful hosted test run.
 
 Story 17.2 milestone: 785 tests passed, 91.77% full branch-inclusive coverage. The focused model suite passed 47 tests, including the extra resolved-hyperparameter regression added after full-suite collection. `uv lock --check --offline` passed; the ingestion lock is unchanged.
 
@@ -38,6 +38,6 @@ One fresh independent gpt-6-astra reviewer found two Important defects and no Cr
 - Final: Ruling: Hard process limits and cross-platform bitwise identity remain outside fixture guarantees — admission bounds are enforced, hosting supervision is required before live execution, and changed model bytes create new identities — cost if wrong: add supervised resource enforcement and platform qualification.
 - Ruling: Proceed with the already requested push and PR without a finishing menu — the user's integration choice is explicit — cost if wrong: the PR can be closed without merging.
 
-Delivery: [PR #71](https://github.com/tauliang/fiscal-sentry/pull/71), non-draft, `feat/epic17` → `main`. Separate story commits: `ebff2a6` (#50) and `ab86678` (#51); final review corrections: `3f6cd6f`.
+Delivery: [PR #71](https://github.com/tauliang/fraud-scout/pull/71), non-draft, `feat/epic17` → `main`. Separate story commits: `ebff2a6` (#50) and `ab86678` (#51); final review corrections: `3f6cd6f`.
 
-Final code-head hosted check [37151653480](https://github.com/tauliang/fiscal-sentry/actions/runs/37151653480), head `3f6cd6f`, job `111286609243`: zero executed steps. Exact annotation: “The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings”. Local tests passed; hosted CI remains blocked by account billing/spending settings.
+Final code-head hosted check [37151653480](https://github.com/tauliang/fraud-scout/actions/runs/37151653480), head `3f6cd6f`, job `111286609243`: zero executed steps. Exact annotation: “The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings”. Local tests passed; hosted CI remains blocked by account billing/spending settings.

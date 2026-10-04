@@ -4,9 +4,9 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from fiscal_sentry.contracts.identity import canonical_json
-from fiscal_sentry.storage.artifacts import commit_artifact, verify_artifact
-from fiscal_sentry.models.experiments import fit_and_score
+from fraud_scout.contracts.identity import canonical_json
+from fraud_scout.storage.artifacts import commit_artifact, verify_artifact
+from fraud_scout.models.experiments import fit_and_score
 
 
 def store(root, payload):
@@ -152,7 +152,7 @@ def test_tampered_artifact_fails(tmp_path):
 
 def test_missing_row_set_blocks_experiment(tmp_path):
     train, hold, config, t, _ = fixture(tmp_path)
-    from fiscal_sentry.storage.mounts import artifact_path
+    from fraud_scout.storage.mounts import artifact_path
     artifact_path(t['rows'][0]['row_set']).unlink()
     with pytest.raises(ValueError, match='row-set'):
         fit_and_score(train, hold, config)

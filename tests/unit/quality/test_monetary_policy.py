@@ -1,8 +1,8 @@
 from copy import deepcopy
 import pytest
 from monetary_fixture import approved,SCOPE
-from fiscal_sentry.features.monthly import artifact_path
-from fiscal_sentry.quality.monetary_policy import qualify_monetary_policy
+from fraud_scout.features.monthly import artifact_path
+from fraud_scout.quality.monetary_policy import qualify_monetary_policy
 
 
 def test_trimming_extremes_alone_cannot_qualify_money(tmp_path):

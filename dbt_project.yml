@@ -1,8 +1,8 @@
-name: fiscal_sentry
+name: fraud_scout
 version: '1.0.0'
 config-version: 2
-profile: fiscal_sentry
+profile: fraud_scout
 model-paths: [models]
 models:
-  fiscal_sentry:
+  fraud_scout:
     +materialized: table

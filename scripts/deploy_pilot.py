@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import subprocess
-from fiscal_sentry.operations.host_paths import validate_host_roots,_FIELDS
+from fraud_scout.operations.host_paths import validate_host_roots,_FIELDS
 
 
 def main():
@@ -16,7 +16,7 @@ def main():
     except (ValueError,OSError):parser.error('Host roots must exist and be disjoint, including symlink aliases')
     env=os.environ.copy()
     env.update({_FIELDS[key]:value for key,value in roots.items()})
-    env['FISCAL_HOST_ROOTS_JSON']=json.dumps(roots,sort_keys=True)
+    env['FRAUD_SCOUT_HOST_ROOTS_JSON']=json.dumps(roots,sort_keys=True)
     return subprocess.call(['docker','compose','-f','deploy/compose.yaml',args.command,*args.arguments],env=env)
 
 if __name__=='__main__':raise SystemExit(main())
