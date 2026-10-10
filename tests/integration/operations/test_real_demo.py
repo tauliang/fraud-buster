@@ -112,3 +112,18 @@ def test_real_report_is_visible_in_app_without_host_paths(db,tmp_path):
     assert response.json()['real_data']['signals']>=1
     assert str(tmp_path) not in response.text and 'file:' not in response.text
     assert client.get('/health/ready').json()['fictional'] is False
+
+
+def test_origin_coordinates_cross_publisher_row_groups(tmp_path):
+    from fraud_scout.operations.real_demo import _screen,profile,verified_sources
+    from fraud_scout.detection.registry import resolve_rule
+    cfg,_=source(tmp_path);path=cfg['raw_root']/'counts.parquet'
+    table=pq.read_table(path);pq.write_table(table,path,row_group_size=12)
+    manifest=json.loads(cfg['real_manifest'].read_text());item=manifest['datasets'][0]
+    item.update(size=path.stat().st_size,checksum='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest())
+    cfg['real_manifest'].write_text(json.dumps(manifest))
+    _,origins,_=_screen(cfg,profile(cfg),verified_sources(cfg)[0],cfg['build_root'],resolve_rule('R001',{'implementation_commit':'a'*40}))
+    assert len(origins)==18 and {origin['row_group'] for origin in origins}=={0,1}
+    for index,origin in enumerate(origins):
+        assert origin['projection_physical_ordinal']==index
+        assert (origin['row_group'],origin['row_in_group'])==divmod(origin['physical_ordinal'],12)
