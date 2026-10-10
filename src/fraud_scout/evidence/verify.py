@@ -60,6 +60,7 @@ def recompute(manifest: dict[str,object]) -> dict[str,object]:
             if len(rows)!=len(expected) or any(set(row)!=set(want) or any(not same_value(row[k],want[k]) for k in want) for row,want in zip(rows,expected)):
                 raise IntegrityFailure('Frozen source exhibit differs from complete physical rows')
         required=[s['artifact'] for s in data['sources']]+[data['count_input']['facts']]
+        required.extend(s['projection_origin'] for s in data['sources'] if s.get('projection_origin'))
         required.extend({k:o[k] for k in ('contract_version','root','uri','sha256','bytes','state')} for o in data['feature_manifest']['outputs'])
         if any(a not in manifest['retention_dependencies'] for a in required):
             raise IntegrityFailure('Bundle omits required input retention dependencies')

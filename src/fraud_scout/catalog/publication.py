@@ -170,6 +170,7 @@ def publish_snapshot(connection,manifest: dict[str,object],channel: str | None,
         signal_count=len(evaluation['candidates']),evaluation_id=evaluation['evaluation_id'],bundle_ids=sorted(b['bundle_id'] for b in data['bundles']))
     catalog_hash=canonical_id('snapshot_record',catalog_summary)
     snapshot_dependencies=[s['artifact'] for s in context['sources']]+[context['count_input']['facts']]
+    snapshot_dependencies.extend(s['projection_origin'] for s in context['sources'] if s.get('projection_origin'))
     snapshot_dependencies.extend(_closed_artifact(o) for o in context['feature_manifest']['outputs'])
     objects=[(data['analysis_artifact'],'duckdb'),(data['manifest_artifact'],'publication_json'),
         (evaluation_artifact,'evaluation_json')]+[(a,'analysis_input') for a in snapshot_dependencies]

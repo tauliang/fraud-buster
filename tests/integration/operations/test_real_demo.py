@@ -46,6 +46,14 @@ def test_real_demo_replays_original_cells_and_is_idempotent(db,tmp_path):
     for projected,origin in zip(projection,receipt['report']['origin_rows']):
         assert all((projected[k]!=projected[k] and rows[origin['physical_ordinal']][k]!=rows[origin['physical_ordinal']][k]) or projected[k]==rows[origin['physical_ordinal']][k] for k in projected)
     assert receipt['report']['monetary_claims_allowed'] is False
+    from fraud_scout.api.catalog import load_json
+    from fraud_scout.evidence.verify import recompute
+    bundle=db.execute('SELECT payload FROM evidence_bundle LIMIT 1').fetchone()[0]
+    source_file=next(item for item in bundle['files'] if item['path']=='inputs/source-manifests.json')
+    reference=load_json(source_file['artifact'])[0]
+    assert reference['projection_origin']['sha256']==receipt['origin_manifest']['sha256']
+    assert reference['projection_origin'] in bundle['retention_dependencies']
+    assert recompute(bundle)['rows']>0
 
 
 def test_changed_parent_fails_before_publication(db,tmp_path):

@@ -87,6 +87,7 @@ def package_evidence(candidate: dict[str,object],context: dict[str,object]) -> d
     if not root.is_absolute() or not root.is_dir() or root.is_symlink() or not build.is_absolute() or not build.is_dir() or build.is_symlink():
         raise ValueError('Evidence roots must be existing absolute nonsymlink directories')
     dependencies=[s['artifact'] for s in data['sources']]+[data['count_input']['facts']]
+    dependencies.extend(s['projection_origin'] for s in data['sources'] if s.get('projection_origin'))
     dependencies.extend({k:o[k] for k in ('contract_version','root','uri','sha256','bytes','state')} for o in data['feature_manifest']['outputs'])
     dependencies=sorted({(a['sha256'],a['uri']):a for a in dependencies}.values(),key=lambda a:(a['sha256'],a['uri']))
     with tempfile.TemporaryDirectory(prefix='.evidence-',dir=build) as folder:
@@ -132,6 +133,8 @@ def verify_original_inputs(data,run,typed):
         if adapter['key']!='hcpcs' or adapter['program']!='Medicaid' or revision!=canonical_id('dataset_revision',
             {'dataset_id':adapter['dataset_id'],'artifact_hash':artifact['sha256']}) or not verify_artifact(artifact):
             raise IntegrityFailure('Original source identity or bytes cannot be verified')
+        if source.get('projection_origin'):
+            verify_projection_origin(source,run)
         mappings=adapter['required_columns']
         if len({c['logical'] for c in mappings.values()})!=len(mappings):
             raise IntegrityFailure('Original source mappings are ambiguous')
@@ -199,3 +202,27 @@ def verify_feature_reconciliation(data,typed):
         assigned.add(grain)
     if assigned!=set(expected):
         raise IntegrityFailure('Monthly lineage omits qualified feature grains')
+
+
+def verify_projection_origin(source,run):
+    """Verify the frozen extraction attestation and every publisher locator.
+
+    Parent bytes were verified by extraction; reproduction needs the retained
+    projection and attestation, rather than requiring a multi-GB parent copy.
+    """
+    origin=source['projection_origin']
+    if not verify_artifact(origin) or origin['sha256'] not in run.config_hashes:
+        raise IntegrityFailure('Projection origin is unavailable or unpinned')
+    report=json.loads(artifact_path(origin).read_bytes())
+    rows=report['origin_rows']
+    if report['projection_sha256']!=source['artifact']['sha256'] or len(rows)!=pq.read_metadata(artifact_path(source['artifact'])).num_rows:
+        raise IntegrityFailure('Projection origin population differs from source')
+    parent=next(item for item in report['sources'] if item['key']==source['adapter']['key'])
+    revision=canonical_id('dataset_revision',{'dataset_id':source['adapter']['dataset_id'],'artifact_hash':parent['sha256']})
+    observed=set()
+    for ordinal,locator in enumerate(rows):
+        if locator['projection_physical_ordinal']!=ordinal or any(type(locator[key]) is not int or locator[key]<0 for key in ('row_group','row_in_group','physical_ordinal')):
+            raise IntegrityFailure('Projection origin coordinates are invalid')
+        if locator['physical_ordinal']>=parent['rows'] or locator['physical_ordinal'] in observed or locator['publisher_source_row_id']!=canonical_id('source_row',{'revision_id':revision,'row_group':locator['row_group'],'row_in_group':locator['row_in_group']}):
+            raise IntegrityFailure('Publisher source identity differs from projection origin')
+        observed.add(locator['physical_ordinal'])

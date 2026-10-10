@@ -1,6 +1,6 @@
 """Strict local evidence inputs and self-hash-free completion payloads."""
 from typing import Annotated, Literal
-from pydantic import Field, StrictInt, field_validator
+from pydantic import Field, StrictInt, field_validator, model_serializer
 
 from fraud_scout.curation.common import NormalizationPolicy
 from fraud_scout.detection.contracts import Candidate, Hash, Scope, StrictContract
@@ -15,6 +15,15 @@ class SourceEvidence(StrictContract):
     artifact: ArtifactManifest
     adapter: Adapter
     normalization_policy: NormalizationPolicy
+    projection_origin: ArtifactManifest | None = None
+
+    @model_serializer(mode='wrap')
+    def serialize(self, handler):
+        result = handler(self)
+        # Preserve the frozen source contract for existing, unprojected bundles.
+        if result.get('projection_origin') is None:
+            result.pop('projection_origin', None)
+        return result
 
 
 class EvidenceContext(StrictContract):

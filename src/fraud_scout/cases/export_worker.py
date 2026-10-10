@@ -33,7 +33,11 @@ def run_export(connection,job_id,artifact_root:Path, *, budget_bytes=MAX_EXPORT_
             sources=[];hashes=[]
             for bundle in bundles:
                 source_file=next(file for file in bundle['files'] if file['path']=='inputs/source-manifests.json')
-                sources.extend({'bundle_id':bundle['bundle_id'],**item} for item in load_json(source_file['artifact']))
+                for item in load_json(source_file['artifact']):
+                    reference={'bundle_id':bundle['bundle_id'],**item}
+                    if item.get('projection_origin'):
+                        reference['publisher_provenance']=load_json(item['projection_origin'])
+                    sources.append(reference)
                 hashes.extend({'bundle_id':bundle['bundle_id'],'path':file['path'],'sha256':file['artifact']['sha256'],
                     'bytes':file['artifact']['bytes']} for file in bundle['files'])
             package=public(basis|{'basis_hash':row['basis_hash'],'bundle_manifests':bundles,

@@ -128,7 +128,7 @@ def _screen(settings,policy,source,work,rule):
     origins=[]
     for row in retained:
         ordinal=row['file_row_number'];group=bisect_right(offsets,ordinal)-1;within=ordinal-offsets[group]
-        origins.append({'physical_ordinal':ordinal,'row_group':group,'row_in_group':within,
+        origins.append({'projection_physical_ordinal':len(origins),'physical_ordinal':ordinal,'row_group':group,'row_in_group':within,
                         'publisher_source_row_id':canonical_id('source_row',{'revision_id':canonical_id('dataset_revision',
                          {'dataset_id':'medicaid-provider-spending','artifact_hash':source['sha256']}),'row_group':group,'row_in_group':within})})
     parquet.close()
@@ -166,7 +166,7 @@ def _publish(db,settings,raw,origin,source,rule):
     evaluation=evaluate_rule_snapshot(features,batch)
     if evaluation['outcome']!='completed_with_signals':raise ValueError('Real cohort did not produce verified count leads')
     context={'feature_manifest':features,'batch_context':batch,'count_input':data,
-             'sources':[{'revision_id':revision,'artifact':raw,'adapter':adapter,'normalization_policy':normal}],
+             'sources':[{'revision_id':revision,'artifact':raw,'adapter':adapter,'normalization_policy':normal,'projection_origin':origin}],
              'artifact_root':str(root),'build_root':str(settings['build_root']),'preview_limit':1000}
     bundles=[package_evidence(candidate,context) for candidate in evaluation['candidates']]
     with tempfile.TemporaryDirectory(dir=settings['build_root']) as folder:

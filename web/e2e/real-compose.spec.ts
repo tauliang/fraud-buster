@@ -18,7 +18,7 @@ test('real HHS evidence, query, independent review and verified export',async({p
  expect(config.real_data.cohort_rows).toBeGreaterThan(0);expect(config.real_data.signals).toBeGreaterThan(0);
  expect(config.starting_points.proposal_id).toBeNull();
  await login(page,'analyst');await expect(page.getByRole('heading',{name:'Real HHS data demonstration'})).toBeVisible();
- await expect(page.getByText(/original source cells/)).toBeVisible();
+ await expect(page.getByText(/^[0-9]+ original source cells;/)).toBeVisible();
  await page.getByRole('button',{name:/^Inspect .* through 2024-11$/}).first().click();
  await page.getByRole('button',{name:'Show source preview'}).click();
  await expect(page.getByRole('table',{name:'Original publisher fields and physical locators'})).toBeVisible();
@@ -40,6 +40,12 @@ test('real HHS evidence, query, independent review and verified export',async({p
  const event=page.waitForEvent('download');await page.getByRole('button',{name:'Download verified export'}).click();
  const download=await event;const exported=JSON.parse(await readFile((await download.path())!,'utf8'));
  expect(exported.case.state).toBe('ready_for_external_review');
+ const provenance=exported.source_references[0].publisher_provenance;
+ expect(provenance.projection_sha256).toBe(exported.source_references[0].artifact.sha256);
+ expect(provenance.sources.find((source:{key:string})=>source.key==='hcpcs').sha256).toBe('f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94');
+ expect(provenance.origin_rows).toHaveLength(config.real_data.cohort_rows);
+ expect(provenance.origin_rows[0].projection_physical_ordinal).toBe(0);
+ expect(provenance.origin_rows[0].publisher_source_row_id).toMatch(/^[a-f0-9]{64}$/);
  expect(exported.case.signals[0].snapshot_id).toBe(config.starting_points.snapshot_id);
  expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
 });

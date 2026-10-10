@@ -31,7 +31,7 @@ The checked-in `config/demo/real-hhs.json` declares the screening method and bud
 
 The profile chooses up to four lexicographically first pairs that trigger the unchanged R001 rule and four evaluable, unflagged controls. It was selected after exploratory screening of the downloaded file, including historical windows. The December window in the initial smaller pool had no leads. This is an intentionally signal-enriched demonstration, not a random sample, population-wide assessment or estimate of fraud prevalence. The report records the actual screened and retained populations.
 
-R001 requires six observed baseline months followed by three observed months with at least 100 released lines each and counts strictly above four times the baseline median. Missing months remain unknown. The retained Parquet projection preserves every original column and value for the chosen pairs and period. Its immutable origin manifest maps each projection row to the full publisher artifact hash, original row group, within-group row and physical ordinal. Evidence replay checks the complete projection using the existing publication gate. Source integrity is checked again after extraction.
+R001 requires six observed baseline months followed by three observed months with at least 100 released lines each and counts strictly above four times the baseline median. Missing months remain unknown. The retained Parquet projection preserves every original column and value for the chosen pairs and period. Its immutable origin manifest maps each projection row to the full publisher artifact hash, original row group, within-group row and physical ordinal. Evidence replay checks the complete projection using the existing publication gate. The origin artifact is pinned in the run configuration and retained with the snapshot and each bundle. Verified case exports include its publisher hashes and coordinate map as `source_references[].publisher_provenance`. Source integrity is checked again after extraction.
 
 The public `/v1/demo/config` response exposes source titles, releases, hashes and measured cohort counts without host paths. The complete origin map and report live in the project's artifact volume. Each publication records the checked-out code commit and dependency lock hash. Readiness checks immutable artifacts and source file metadata; a bootstrap restart rehashes the full sources.
 
@@ -57,3 +57,29 @@ docker compose -f compose.yaml -f deploy/compose.raw.yaml -f deploy/compose.real
 ```
 
 Do not remove the project's volumes if investigation notes or evidence need to be preserved. The default fictional project is unaffected by operations on this separate project.
+
+## Native acceptance test when Docker is unavailable
+
+The opt-in acceptance harness uses the production API and query/export worker with an isolated PostgreSQL schema and the real files. It installs no synthetic endpoints or observations. This tests app behavior, not container deployment. It requires the project's Python environment, PostgreSQL binaries (`initdb`, `pg_ctl`) and web dependencies.
+
+In one terminal, from the repository root:
+
+```sh
+export PATH="$PWD/.venv/bin:/path/to/postgresql/bin:$PATH"
+export HHS_DATA_ROOT=/absolute/path/to/HHS-Open-Data/raw
+DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false python -m pytest tests/integration/browser/serve_real.py -q -s
+```
+
+In a second terminal:
+
+```sh
+FRAUD_SCOUT_API_PROXY=http://127.0.0.1:8182 npm --prefix web run dev -- --port 8181 --strictPort
+```
+
+Then run the browser acceptance test from `web`:
+
+```sh
+npx playwright test --config playwright.real.config.ts
+```
+
+The harness uses temporary case/evidence storage. Stop it with Ctrl-C when finished; its isolated schema and PostgreSQL instance are removed. Use the Compose profile for a persistent local demo.
