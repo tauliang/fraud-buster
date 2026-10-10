@@ -1,0 +1,45 @@
+import {test,expect,type Page} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+async function login(page:Page,persona:'analyst'|'reviewer'){
+ await page.goto('/');await page.getByRole('button',{name:'Explore HHS data as '+persona,exact:true}).click();
+ await expect(page.getByText('Signed in as demo-'+persona,{exact:true})).toBeVisible();
+}
+async function decision(page:Page,name:string){
+ await page.getByLabel('Decision rationale').fill('Public count lead reviewed with alternative explanations; fraud is not established.');
+ await page.getByRole('button',{name,exact:true}).click();
+}
+async function openCase(page:Page,id:string){
+ await page.getByRole('button',{name:'Cases',exact:true}).click();await page.getByLabel('Case ID').fill(id);
+ await page.getByRole('button',{name:'Open case',exact:true}).click();await expect(page.getByTestId('case-id')).toHaveText('Case ID: '+id);
+}
+test('real HHS evidence, query, independent review and verified export',async({page,request})=>{
+ const config=await(await request.get('/v1/demo/config')).json();
+ expect(config.fictional).toBe(false);expect(config.real_data.sources).toHaveLength(4);
+ expect(config.real_data.cohort_rows).toBeGreaterThan(0);expect(config.real_data.signals).toBeGreaterThan(0);
+ expect(config.starting_points.proposal_id).toBeNull();
+ await login(page,'analyst');await expect(page.getByRole('heading',{name:'Real HHS data demonstration'})).toBeVisible();
+ await expect(page.getByText(/original source cells/)).toBeVisible();
+ await page.getByRole('button',{name:/^Inspect .* through 2024-11$/}).first().click();
+ await page.getByRole('button',{name:'Show source preview'}).click();
+ await expect(page.getByRole('table',{name:'Original publisher fields and physical locators'})).toBeVisible();
+ await page.getByRole('button',{name:'View contributing rows'}).click();
+ await expect(async()=>{await page.getByRole('button',{name:'Refresh query'}).click();await expect(page.getByText(/Complete bounded query result/)).toBeVisible();}).toPass({timeout:30000});
+ await page.getByRole('button',{name:'Create case with this signal'}).click();
+ const id=(await page.getByTestId('case-id').innerText()).replace('Case ID: ','');
+ await page.getByLabel('Review note').fill('Three consecutive released count increases.');
+ await page.getByLabel('Interpretation').fill('Service expansion, coding changes and reporting changes need investigation.');
+ await page.getByLabel('Evidence request').fill('Obtain original supporting records and validate service history.');
+ await decision(page,'Save review note');await decision(page,'Triage case');await decision(page,'Start review');
+ await page.getByLabel('Readiness conclusion').fill('Ready for independent review of this lead, without a fraud conclusion.');
+ await decision(page,'Request second review');await expect(page.getByText(/Awaiting a distinct reviewer/)).toBeVisible();
+ await page.getByRole('button',{name:'Sign out'}).click();await login(page,'reviewer');await openCase(page,id);
+ await decision(page,'Approve readiness');await expect(page.getByText(/Readiness approved/)).toBeVisible();
+ await page.getByRole('button',{name:'Sign out'}).click();await login(page,'analyst');await openCase(page,id);
+ await page.getByRole('button',{name:'Request pinned export'}).click();
+ await expect(async()=>{await page.getByRole('button',{name:'Refresh export'}).click();await expect(page.getByRole('button',{name:'Download verified export'})).toBeVisible();}).toPass({timeout:30000});
+ const event=page.waitForEvent('download');await page.getByRole('button',{name:'Download verified export'}).click();
+ const download=await event;const exported=JSON.parse(await readFile((await download.path())!,'utf8'));
+ expect(exported.case.state).toBe('ready_for_external_review');
+ expect(exported.case.signals[0].snapshot_id).toBe(config.starting_points.snapshot_id);
+ expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
+});

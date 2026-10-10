@@ -1,5 +1,6 @@
 """Explicit local container profile; shared OIDC and loopback-local rules stay intact."""
 import os
+import re
 from pathlib import Path
 import psycopg
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
@@ -25,16 +26,19 @@ def verify_external_raw(settings):
 
 def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
     if env.get('FRAUD_SCOUT_LOCAL_DEMO')!='true':raise ValueError('Local startup requires explicit FRAUD_SCOUT_LOCAL_DEMO=true')
-    for flag in ('FRAUD_SCOUT_EXTERNAL_RAW','FRAUD_SCOUT_SEED_DEMO'):
-        if env.get(flag,'false' if flag=='FRAUD_SCOUT_EXTERNAL_RAW' else 'true') not in ('true','false'):
+    for flag in ('FRAUD_SCOUT_EXTERNAL_RAW','FRAUD_SCOUT_SEED_DEMO','FRAUD_SCOUT_REAL_DEMO'):
+        if env.get(flag,'true' if flag=='FRAUD_SCOUT_SEED_DEMO' else 'false') not in ('true','false'):
             raise ValueError(f'{flag} must be true or false')
     external=env.get('FRAUD_SCOUT_EXTERNAL_RAW')=='true';seed=env.get('FRAUD_SCOUT_SEED_DEMO','true')=='true'
     if external and seed:raise ValueError('External raw data requires disabling fictional seeding')
+    real=env.get('FRAUD_SCOUT_REAL_DEMO')=='true'
+    if real and (not external or seed or not re.fullmatch('[a-f0-9]{40}',env.get('FRAUD_SCOUT_BUILD_COMMIT',''))):
+        raise ValueError('Real demo requires external sources, no fictional seeding and a pinned build commit')
     root=Path(env.get('FRAUD_SCOUT_SECRET_ROOT','/srv/fraud_scout/secrets'))/'identity'
     # Unit/operator settings can name a populated secret directory directly.
     if not root.exists():root=root.parent
     values=dict(env)
-    values.update({'FRAUD_SCOUT_LOCAL_DEMO':'false','FRAUD_SCOUT_AUTH_MODE':'oidc',
+    values.update({'FRAUD_SCOUT_LOCAL_DEMO':'false','FRAUD_SCOUT_REAL_DEMO':'false','FRAUD_SCOUT_AUTH_MODE':'oidc',
         'FRAUD_SCOUT_OIDC_ISSUER':'https://local.fraud-scout.invalid','FRAUD_SCOUT_OIDC_AUDIENCE':'fraud-scout-local',
         'FRAUD_SCOUT_OIDC_JWKS_URL':'https://local.fraud-scout.invalid/keys',
         'FRAUD_SCOUT_CURSOR_SECRET_FILE':str(root/'cursor_secret')})
@@ -42,6 +46,10 @@ def load_local_settings(env:dict[str,str])->tuple[dict[str,object],bytes]:
     settings,secret=load_settings(values)
     settings.update(local_demo=True,seed_demo=seed,external_raw=external,signing_key=root/'signing_key',
                     require_worker=True,migrations_root=Path(env.get('FRAUD_SCOUT_MIGRATIONS_ROOT','/app/migrations')))
+    settings.update(real_demo=real,build_commit=env.get('FRAUD_SCOUT_BUILD_COMMIT'))
+    if real:
+        from fraud_scout.operations.real_demo import profile
+        settings['demo_cohort']='hhs-demo-'+profile(settings)['end_month']
     verify_external_raw(settings)
     return settings,secret
 
@@ -68,7 +76,7 @@ def make_local_app(settings,secret,services,private_key=None):
                     verify_migrations(connection,settings)
                 verify_local_receipt(connection,settings)
                 if settings.get('require_worker') and not worker_available(connection):raise ValueError('Local worker is unavailable')
-            return {'state':'ready','fictional':True}
+            return {'state':'ready','fictional':not settings.get('real_demo',False)}
         except (psycopg.Error,OSError,ValueError,IntegrityFailure):
             return JSONResponse({'state':'unavailable','dependency':'local_bootstrap'},status_code=503)
     register_demo_auth(app,settings,private_key,services)

@@ -11,7 +11,7 @@ from fraud_scout.api.catalog import CatalogReads
 
 
 def load_settings(env):
-    if env.get("FRAUD_SCOUT_LOCAL_DEMO", "false") != "false":
+    if env.get("FRAUD_SCOUT_LOCAL_DEMO", "false") != "false" or env.get("FRAUD_SCOUT_REAL_DEMO", "false") != "false":
         raise ValueError("Shared startup refuses local demo configuration")
     if env.get('FRAUD_SCOUT_HOST_ROOTS_JSON'):
         from fraud_scout.operations.host_paths import check_attestation

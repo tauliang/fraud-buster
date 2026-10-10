@@ -1,6 +1,6 @@
 import {defineConfig} from '@playwright/test';
 export default defineConfig({
- testDir:'./e2e',testIgnore:'local-compose.spec.ts',workers:1,timeout:60000,expect:{timeout:10000},
+ testDir:'./e2e',testIgnore:['local-compose.spec.ts','real-compose.spec.ts'],workers:1,timeout:60000,expect:{timeout:10000},
  use:{baseURL:'http://127.0.0.1:5173',browserName:'chromium',acceptDownloads:true,trace:'retain-on-failure'},
  globalTeardown:'./e2e/teardown.ts',
  webServer:[

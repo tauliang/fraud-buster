@@ -59,3 +59,14 @@ def test_external_root_must_be_readable_at_startup(tmp_path):
     finally:raw.chmod(0o700)
     settings,_=load_local_settings(values)
     assert settings['external_raw'] and not settings['seed_demo']
+
+
+def test_real_demo_is_explicit_and_pins_code_and_cohort(tmp_path):
+    from fraud_scout.operations.local import load_local_settings
+    values=env(tmp_path)|{'FRAUD_SCOUT_REAL_DEMO':'true','FRAUD_SCOUT_LOCAL_DEMO':'true'}
+    with pytest.raises(ValueError):load_local_settings(values)
+    values|={'FRAUD_SCOUT_EXTERNAL_RAW':'true','FRAUD_SCOUT_SEED_DEMO':'false'}
+    with pytest.raises(ValueError):load_local_settings(values)
+    settings,_=load_local_settings(values|{'FRAUD_SCOUT_BUILD_COMMIT':'a'*40})
+    assert settings['real_demo'] is True and settings['demo_cohort']=='hhs-demo-2024-11'
+    with pytest.raises(ValueError):load_settings(values|{'FRAUD_SCOUT_LOCAL_DEMO':'false'})

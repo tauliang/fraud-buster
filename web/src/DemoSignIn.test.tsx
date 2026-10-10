@@ -23,3 +23,13 @@ it('shows bounded fictional starting points for a signed-in demo',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(envelope({enabled:true,starting_points:{proposal_id:'a'.repeat(64),snapshot_id:'b'.repeat(64)}}))));
  render(<DemoScenario/>);expect(await screen.findByText('Proposal ID: '+'a'.repeat(64))).toBeVisible();
 });
+
+it('labels real HHS sign-in and does not show fabricated graph suggestions',async()=>{
+ const {DemoScenario}=await import('./DemoSignIn');
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json(envelope({enabled:true,fictional:false,personas:['analyst','reviewer'],starting_points:{snapshot_id:'a'.repeat(64),proposal_id:null},real_data:{cohort_rows:72,signals:4,screening:{pairs_screened:1024,lead_pairs:4,control_pairs:4,period_start:'2024-04',period_end:'2024-12'},sources:[{title:'Medicaid provider spending',rows:238015729,release:'2026-02-09'}]}}))));
+ render(<><DemoSignIn onToken={vi.fn()}/><DemoScenario/></>);
+ expect(await screen.findByRole('button',{name:'Explore HHS data as analyst'})).toBeVisible();
+ expect(await screen.findByText(/72 original source cells/)).toBeVisible();
+ expect(screen.queryByText(/Product graph:/)).toBeNull();
+ expect(screen.queryByText(/Fictional local evaluation/)).toBeNull();
+});

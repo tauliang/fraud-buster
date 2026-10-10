@@ -7,6 +7,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY requirements/models.lock ./requirements/models.lock
 COPY src ./src
 COPY config ./config
+COPY docs/evidence/hhs-source-manifest.json ./config/demo/hhs-sources.json
 COPY models ./models
 COPY migrations ./migrations
 COPY dbt_project.yml ./

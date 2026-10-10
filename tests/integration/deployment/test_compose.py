@@ -40,3 +40,14 @@ def test_port_and_external_readonly_overrides_require_explicit_root(tmp_path):
         assert mount['type']=='bind' and mount['read_only'] is True
         assert service['environment']['FRAUD_SCOUT_SEED_DEMO']=='false'
     with pytest.raises(subprocess.CalledProcessError):config('compose.yaml','deploy/compose.raw.yaml',HHS_DATA_ROOT='')
+
+
+def test_real_demo_explicit_overlay_preserves_readonly_mounts_and_pins_code(tmp_path):
+    value=config('compose.yaml','deploy/compose.raw.yaml','deploy/compose.real-demo.yaml',HHS_DATA_ROOT=str(tmp_path),FRAUD_SCOUT_BUILD_COMMIT='a'*40)
+    for name in ('bootstrap','api','query-worker'):
+        service=value['services'][name]
+        assert service['environment']['FRAUD_SCOUT_REAL_DEMO']=='true'
+        assert service['environment']['FRAUD_SCOUT_BUILD_COMMIT']=='a'*40
+        assert service['environment']['FRAUD_SCOUT_SEED_DEMO']=='false'
+        assert next(vol for vol in service['volumes'] if vol['target']=='/srv/fraud_scout/raw')['read_only'] is True
+    with pytest.raises(subprocess.CalledProcessError):config('compose.yaml','deploy/compose.raw.yaml','deploy/compose.real-demo.yaml',HHS_DATA_ROOT=str(tmp_path),FRAUD_SCOUT_BUILD_COMMIT='')

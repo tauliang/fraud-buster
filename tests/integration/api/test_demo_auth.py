@@ -106,3 +106,14 @@ def test_unseeded_readiness_checks_external_directory_and_recovers(db,tmp_path,s
     assert client.get('/health/ready').status_code==200
     assert source.read_bytes()==b'unchanged'
     assert db.execute('SELECT count(*) FROM snapshot').fetchone()[0]==0
+
+
+def test_real_personas_have_only_the_real_count_cohort(api_env,signing_key):
+    from fraud_scout.operations.local import make_local_app
+    settings=api_env['settings']|{'local_demo':True,'real_demo':True,'seed_demo':False,'demo_cohort':'hhs-demo-2024-12'}
+    client=TestClient(make_local_app(settings,b'x'*32,api_env['services'],private_key=signing_key),base_url='http://127.0.0.1')
+    config=client.get('/v1/demo/config').json()
+    assert config['fictional'] is False
+    token=client.post('/v1/demo/session',json={'persona':'analyst'}).json()['access_token']
+    claims=jwt.decode(token,signing_key.public_key(),algorithms=['RS256'],audience=settings['oidc_audience'])
+    assert claims['data_scopes']==[{'dataset':'hcpcs','program':'Medicaid','provider_role':role,'cohort':'hhs-demo-2024-12'} for role in ('billing','servicing')]

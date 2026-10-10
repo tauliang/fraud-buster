@@ -70,3 +70,7 @@ checksums, code and documentation belong in the repository.
 The repository is [`tauliang/fraud-scout`](https://github.com/tauliang/fraud-scout). The Python distribution and command are `fraud-scout`, imports use `fraud_scout`, and application configuration uses the `FRAUD_SCOUT_` prefix. `HHS_DATA_ROOT` continues to select raw data outside the checkout. Update existing environment files and operator scripts to these names.
 
 The default local Compose project is `fraud-scout-local`; it creates its own named volumes. Existing deployments retain their previous volumes and credentials. Follow the [backup and restore runbook](docs/runbooks/deployment.md#backup-and-isolated-restore) before moving an existing catalog or immutable evidence store into the renamed deployment; changing a project name does not migrate data.
+
+### Demo with downloaded HHS public data
+
+For a real-data analyst demo, set `HHS_DATA_ROOT` to the external directory containing the four original HHS Parquet downloads and run `./scripts/run-real-demo.sh` from a clean checkout. It opens a separate local app on port 8181, verifies the complete files and publishes a bounded cohort of original HCPCS cells with count-based leads and unflagged controls. Raw files stay outside Git and are mounted read-only. See the [real-data demo runbook](docs/runbooks/real-data-demo.md) for source provenance, selection limits, startup and a ten-minute walkthrough.

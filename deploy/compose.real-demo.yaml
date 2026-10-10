@@ -1,0 +1,12 @@
+# Combine with compose.yaml and deploy/compose.raw.yaml. Never enable on shared hosts.
+services:
+  bootstrap:
+    environment: &real
+      FRAUD_SCOUT_REAL_DEMO: 'true'
+      FRAUD_SCOUT_BUILD_COMMIT: ${FRAUD_SCOUT_BUILD_COMMIT:?Set the checked-out Git commit}
+      FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT: 512MiB
+      FRAUD_SCOUT_SPILL_LIMIT: 2GiB
+  api:
+    environment: *real
+  query-worker:
+    environment: *real

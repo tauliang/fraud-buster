@@ -165,6 +165,9 @@ def _link(db,settings,work,scope):
 
 
 def _hash(settings):
+    if settings.get('real_demo'):
+        from fraud_scout.operations.real_demo import config_hash
+        return config_hash(settings)
     seed=settings.get('seed_demo',True)
     if settings.get('external_raw') and seed:raise ValueError('External raw data cannot be fictionally seeded')
     path=Path(settings.get('scenario_file','config/demo/scenarios.json'))
@@ -177,10 +180,17 @@ def verify_local_receipt(connection,settings):
     if row[0]!=_hash(settings):raise ValueError('Local seed version changed; upgrade requires explicit operator review')
     for artifact in row[1]['artifacts']:
         if not verify_artifact(artifact):raise IntegrityFailure('Local seed evidence is missing or corrupt')
+    if settings.get('real_demo'):
+        from fraud_scout.operations.real_demo import verify_source_state
+        if row[1]['state']!='real_data':raise ValueError('Real demo receipt is missing')
+        verify_source_state(settings,row[1])
     return row[1]
 
 
 def seed_local_demo(connection,settings:dict[str,object])->dict[str,object]:
+    if settings.get('real_demo'):
+        from fraud_scout.operations.real_demo import seed_real_demo
+        return seed_real_demo(connection,settings)
     digest=_hash(settings)
     with connection.transaction():
         connection.execute('SELECT pg_advisory_xact_lock(%s)',(1900190020,))
