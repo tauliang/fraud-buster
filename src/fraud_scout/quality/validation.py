@@ -35,3 +35,16 @@ def validate_ledger(value):
     if len(seen)!=value['input_rows']:
         raise ValueError('Source row sets are incomplete')
     return deepcopy(value)
+
+
+def validate_partition_ledger(manifest):
+    """Validate the separate out-of-core population contract; not an in-memory ledger."""
+    from fraud_scout.investigations.contracts import validate_manifest
+    from fraud_scout.investigations.io import artifacts
+    from fraud_scout.storage.artifacts import verify_artifact
+    value=validate_manifest(manifest)
+    if value['stage']!='qualified' or value['state']!='complete':
+        raise ValueError('Complete qualified partition manifest required')
+    if any(not verify_artifact(a) for a in artifacts(value)):
+        raise ValueError('Qualified partition integrity failed')
+    return value['coverage']
