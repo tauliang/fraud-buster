@@ -1,5 +1,7 @@
 # Fraud Scout implementation iterations
 
+For the proposed real-data investigation, ML and cluster work under issue #77, see the [Tryharder implementation plans](tryharder/README.md).
+
 Plan baseline: October 2, 2026. **19 iterations**. The original 18 contain 36 task-sized deliverables; iteration 19 adds six local Docker deployment tasks. The roadmap records task interfaces, failing-first assertions, verification commands and exit gates. The ledger links implemented iterations to their actual evidence; it is not a time estimate.
 
 Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). Plans describe the required checks; implementation reports record which checks actually ran.
