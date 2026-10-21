@@ -1,6 +1,6 @@
 # Tryharder: population pipelines, fraud ML and cluster investigation
 
-Status: proposed implementation plan, October 20, 2026. No pipeline execution or fraud discovery is claimed. Branch: `feat/tryharder`. Outcome ticket: [#77](https://github.com/tauliang/fraud-scout/issues/77).
+Status: core software iterations 1–12 implemented and under final verification, October 20, 2026. Full-population qualification and feature construction have run; independently corroborated fraud discovery remains unmet. Branch: `feat/tryharder`. Outcome ticket: [#77](https://github.com/tauliang/fraud-scout/issues/77).
 
 Read the [design](../../design/TRYHARDER_INVESTIGATION.md) first. It defines cluster credibility, source/manifest contracts, model settings, limits and review requirements. This plan adds ML and relationship-cluster delivery to #77's individual-lead goal. The extra cluster objective is not already an accepted historical finding.
 
@@ -54,4 +54,4 @@ The investigation target is at least one credible cluster with three distinct NP
 
 Initial models are scikit-learn Isolation Forest, optional LOF novelty scoring, HDBSCAN descriptive groups and NetworkX Louvain communities. Keep the current sklearn 1.7.2 lock and add a separately tested NetworkX 3.6 pin to the optional model lock. Do not start with a neural network, GNN, supervised fraud probability or a new graph database. Iteration 13 introduces a supervised supported-concern ranker only after sufficient independent labels exist; it is not a fraud-probability classifier.
 
-Implementation has not started. Review the design and these plans before choosing execution; the recommended first execution unit is iterations 1–4, producing the first complete deterministic investigation report before ML promotion is attempted.
+Per-iteration changes and checks are recorded under `docs/implementation/TRYHARDER_01.md` through `TRYHARDER_12.md`. See [the real-data investigation record](../../investigations/tryharder/README.md) for measured population coverage, deterministic screening results and unmet evidence requirements. Conditional iteration 13 remains deferred until qualified labels exist.

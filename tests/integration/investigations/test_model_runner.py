@@ -41,7 +41,8 @@ def test_all_eligible_rows_are_scored_not_only_training_sample(investigation_env
     result=run(e)
     assert result['coverage']['scored_observations']==400
     assert sum(pq.read_metadata(artifact_path(a)).num_rows for a in result['payload']['score_partitions'])==400
-    selection=[load_json(a) for a in result['payload']['selection']]
+    from fraud_scout.investigations.selections import selection_cohorts
+    selection=list(selection_cohorts(result))
     assert sum(len(s['seeds']) for s in selection)==100
     assert sum(s['unselected_observations'] for s in selection)==300
     assert all(r['selection_reason']=='model_only' for s in selection for r in s['seeds'])
@@ -75,3 +76,21 @@ def test_all_missing_optional_training_feature_retains_missingness(investigation
     f=make_manifest('features',e['protocol'],f['payload']|dict(feature_partitions=[store(path,e['settings']['artifact_root'])]))
     result=fit_score_population(f,e['protocol'],e['settings'])
     assert result['state']=='complete' and result['coverage']['scored_observations']==400
+
+
+def test_entity_and_prepandemic_sensitivity_use_separate_train_only_models(investigation_env):
+    from fraud_scout.investigations.model_runner import fit_score_population
+    e=investigation_env;f=synthetic_features(e,providers=200)
+    rows=pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist()
+    rows=[r|dict(service_month='2019-01',observation_id=r['observation_id'].replace('2020','2019')) if r['service_month']=='2020-01' else r for r in rows]
+    path=Path(e['settings']['build_root'])/'sensitivity.parquet';pq.write_table(pa.Table.from_pylist(rows),path)
+    f=make_manifest('features',e['protocol'],f['payload']|dict(feature_partitions=[store(path,e['settings']['artifact_root'])]))
+    result=fit_score_population(f,e['protocol'],e['settings']);metadata=load_json(result['payload']['model_artifacts'][0])['models'][0]
+    assert metadata['sensitivity']['prepandemic']['status']=='evaluated'
+    assert metadata['sensitivity']['billing_entity_holdout']['status']=='evaluated_billing_npi_groups'
+    assert metadata['sensitivity']['billing_entity_holdout']['related_organization_groups']=='unqualified'
+    scored=[r for a in result['payload']['score_partitions'] for r in pq.read_table(artifact_path(a)).to_pylist()]
+    assert len(scored)==800
+    assert all(r['prepandemic_score'] is None and r['entity_holdout_score'] is None for r in scored if r['training_member'])
+    assert any(r['entity_holdout_score'] is not None for r in scored if not r['training_member'])
+    assert metadata['sensitivity']['prepandemic']['scored_observations']==600

@@ -8,12 +8,12 @@ from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.references import interval_context
 
 
-def authenticated_reviews(reviews,community_id,as_of):
+def authenticated_reviews(reviews,community_id,as_of,selection_hash=None):
     key=os.environ.get('FRAUD_SCOUT_REVIEW_PUBLIC_KEY')
     if not key or not reviews or set(reviews)!={'token'}:return []
     try:
         payload=jwt.decode(reviews['token'],key,algorithms=['EdDSA'],issuer='fraud-scout-review-events',audience='investigation-assessment',options={'require':['exp','iat','community_id','reviews']})
-        if payload['community_id']!=community_id:return []
+        if payload['community_id']!=community_id or selection_hash is not None and payload.get('selection_hash')!=selection_hash:return []
         return [r for r in payload['reviews'] if r.get('reviewer_id') and r.get('event_id') and r.get('case_id') and r.get('event_hash')
                 and r.get('reviewed_at','9999')<=as_of and r.get('disposition') in ('supported_concern','unresolved','benign','data_defect')
                 and r.get('mechanism') and r.get('benign_checks') and r.get('source_observation_ids')

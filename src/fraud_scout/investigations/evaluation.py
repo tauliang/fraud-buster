@@ -1,5 +1,6 @@
 """Frozen workload evaluation; unreviewed observations never become negatives."""
 from collections import defaultdict
+from fraud_scout.contracts.identity import canonical_id
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from fraud_scout.investigations.assessment import authenticated_reviews
@@ -12,8 +13,10 @@ def promotion_gate(cases,records,budget=20):
     heldout={r.get('identity_group',r['npi']) for r in cases if r.get('split')=='test' and r.get('eligible') and r.get('observable')}
     if development&heldout:reasons.append('benchmark_entity_leakage')
     if len(heldout-development)<5:reasons.append('insufficient_heldout_benchmark')
+    latest={}
+    for row in sorted(records,key=lambda r:(r.get('reviewed_at',''),r.get('sequence',0))):latest[(row['channel'],row.get('stratum','top'),row.get('identity_group',row['member_npi']),row['reviewer_id'])]=row
     groups=defaultdict(list)
-    for row in records:groups[(row['channel'],row.get('stratum','top'),row.get('identity_group',row['member_npi']))].append(row)
+    for row in latest.values():groups[(row['channel'],row.get('stratum','top'),row.get('identity_group',row['member_npi']))].append(row)
     strata={};supported=defaultdict(set);complete=defaultdict(int);incremental=set();disagreements=0
     for (channel,stratum,identity),rows in groups.items():
         people={r['reviewer_id'] for r in rows};dispositions={r['disposition'] for r in rows}
@@ -37,14 +40,16 @@ def promotion_gate(cases,records,budget=20):
                 interpretation='selected_review_yield_not_population_accuracy',comparable_budget=budget)
 
 
-def frozen_review_selection(db,cfg):
+def frozen_review_selection(db,cfg,features):
     # Rank workload at provider grain, not repeated monthly windows.
-    db.execute('''CREATE TEMP TABLE workload AS SELECT * EXCLUDE(n) FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY anomaly_score DESC,observation_id) AS n FROM scored) WHERE n=1''')
+    db.execute('''CREATE TEMP TABLE workload AS SELECT w.* EXCLUDE(n),r.billing_npi IS NOT NULL AS deterministic_concern FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY anomaly_score DESC,observation_id) AS n FROM scored) w LEFT JOIN(SELECT DISTINCT billing_npi FROM deterministic) r USING(billing_npi) WHERE n=1''')
     top=db.execute('SELECT * FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 20').to_arrow_table().to_pylist()
     borderline=db.execute('SELECT * FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 10 OFFSET 20').to_arrow_table().to_pylist()
-    controls=db.execute(f"SELECT * FROM workload WHERE observation_id NOT IN(SELECT observation_id FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 30) ORDER BY sha256({literal(str(cfg['seed']))}||observation_id),observation_id LIMIT 10").to_arrow_table().to_pylist()
+    db.execute(f"CREATE VIEW unflagged_controls AS SELECT * FROM workload WHERE observation_id NOT IN(SELECT observation_id FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 30) AND billing_npi NOT IN(SELECT billing_npi FROM deterministic)")
+    controls=db.execute(f"SELECT * FROM unflagged_controls ORDER BY sha256({literal(str(cfg['seed']))}||observation_id),observation_id LIMIT 10").to_arrow_table().to_pylist()
     total=db.execute('SELECT count(*) FROM workload').fetchone()[0]
-    return dict(top=top,borderline=borderline,controls=controls,provider_population=total,control_inclusion_probability=min(1.,10/max(1,total-30)),
+    control_population=db.execute('SELECT count(*) FROM unflagged_controls').fetchone()[0]
+    return dict(top=top,borderline=borderline,controls=controls,provider_population=total,control_population=control_population,control_inclusion_probability=min(1.,10/max(1,control_population)),
                 control_interpretation='unflagged_evaluable_not_certified_clean',budgets=dict(top=20,borderline=10,controls=10,clusters=10))
 
 
@@ -54,19 +59,42 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings,Path(folder)) as db:
             db.execute(f'CREATE VIEW features AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
+            rule_source=parquet_sql(features['payload']['rule_candidates'])
+            if db.execute(f'SELECT count(*) FROM {rule_source}').fetchone()[0]:db.execute(f'CREATE VIEW deterministic AS SELECT * FROM {rule_source} WHERE service_month>{literal(cfg["validation_end"])} AND service_month<={literal(cfg["test_end"])}')
+            else:db.execute('CREATE VIEW deterministic AS SELECT * FROM features WHERE false')
             for case in cases:
-                case['observable']=bool(db.execute('SELECT count(*) FROM features WHERE billing_npi=? AND service_month BETWEEN ? AND ?',
-                                                  [case.get('npi'),str(case.get('conduct_start',''))[:7],str(case.get('conduct_end',''))[:7]]).fetchone()[0])
+                case['observable']=bool(db.execute('SELECT count(*) FROM features WHERE billing_npi=? AND service_month BETWEEN ? AND ? AND service_month>? AND service_month<=?',
+                                                  [case.get('npi'),str(case.get('conduct_start',''))[:7],str(case.get('conduct_end',''))[:7],cfg['validation_end'],cfg['test_end']]).fetchone()[0])
             if scores['payload']['score_partitions']:
                 db.execute(f'CREATE VIEW scored AS SELECT * FROM {parquet_sql(scores["payload"]["score_partitions"])} WHERE service_month>{literal(cfg["validation_end"])} AND service_month<={literal(cfg["test_end"])}')
-                selection=frozen_review_selection(db,cfg)
+                selection=frozen_review_selection(db,cfg,features)
             else:selection=dict(top=[],borderline=[],controls=[],provider_population=0,control_inclusion_probability=None,budgets=dict(top=20,borderline=10,controls=10,clusters=10))
-    records=authenticated_reviews(reviews,'campaign',cfg['as_of'])
+            baseline=db.execute('''SELECT * EXCLUDE(n) FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY minimum_ratio DESC NULLS LAST,observation_id) AS n
+                FROM deterministic WHERE service_month>? AND service_month<=?) WHERE n=1 ORDER BY minimum_ratio DESC NULLS LAST,observation_id LIMIT 20''',[cfg['validation_end'],cfg['test_end']]).to_arrow_table().to_pylist() if db.execute('SELECT count(*) FROM deterministic').fetchone()[0] else []
+            selection['baseline_top']=baseline
+    selection_hash=canonical_id('frozen_review_workload',selection)
+    # Isolated/unseeded controls can lack a dossier. Surface this gap explicitly;
+    # never count unavailable selected evidence as a clean or completed review.
+    selected_scopes={(r['billing_npi'],r['family'],r['service_month']) for key in ('top','baseline_top','borderline','controls') for r in selection[key]}
+    available=set()
+    for artifact in assessments['payload']['clusters']:
+        cluster=load_json(artifact);cohort=cluster['scope']
+        available.update((member,cohort['family'],cohort['service_month']) for member in cluster['members'] if (member,cohort['family'],cohort['service_month']) in selected_scopes)
+    unavailable=[];available_count=0
+    for stratum in ('top','baseline_top','borderline','controls'):
+        for row in selection[stratum]:
+            if (row['billing_npi'],row['family'],row['service_month']) in available:available_count+=1
+            else:unavailable.append(dict(stratum=stratum,billing_npi=row['billing_npi'],family=row['family'],service_month=row['service_month'],reason='no_pinned_community_in_selected_scope'))
+    records=authenticated_reviews(reviews,'campaign',cfg['as_of'],selection_hash=selection_hash)
     # Decisions outside the frozen selection cannot change the evaluation gate.
-    selected={r['billing_npi'] for key in ('top','borderline','controls') for r in selection[key]}
+    selected={r['billing_npi'] for key in ('top','baseline_top','borderline','controls') for r in selection[key]}
     records=[r for r in records if r['member_npi'] in selected]
     result=promotion_gate(cases,records)
-    result.update(retrospective_case_reconstruction=True,historical_detection_simulation='not_established',unseen_entity_evaluation='not_established',
+    result['review_availability']=dict(available_count=available_count,unavailable_count=len(unavailable),unavailable=unavailable)
+    if unavailable:
+        result['status']='shadow';result['reasons'].append('selected_workload_evidence_unavailable')
+    sensitivities=[m.get('sensitivity',{}) for a in scores['payload']['model_artifacts'] for m in load_json(a)['models']]
+    result.update(sensitivity=dict(billing_npi_holdout_cohorts=sum(s.get('billing_entity_holdout',{}).get('scored_observations',0)>0 for s in sensitivities),prepandemic_cohorts=sum(s.get('prepandemic',{}).get('scored_observations',0)>0 for s in sensitivities),related_organization_groups='unqualified',fraud_accuracy='not_established'),benchmark_observability=cases,selection_hash=selection_hash,retrospective_case_reconstruction=True,historical_detection_simulation='not_established',unseen_entity_evaluation='not_established',
                   preliminary_2024='separate_sensitivity_not_in_primary_yield',prepandemic_sensitivity='not_established',selection=selection)
     # Missing entity-heldout/sensitivity evidence prevents broad promotion even with selected review yield.
     if result['status']=='pilot':result['status']='shadow';result['reasons'].append('entity_holdout_and_prepandemic_sensitivity_not_established')

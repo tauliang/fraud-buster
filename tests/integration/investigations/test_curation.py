@@ -1,6 +1,7 @@
 from copy import deepcopy
 from pathlib import Path
 import pyarrow.parquet as pq
+import pytest
 from fraud_scout.storage.mounts import artifact_path
 
 
@@ -72,3 +73,39 @@ def test_reference_change_can_reuse_unchanged_curated_sources(investigation_env)
     assert reused['state']=='complete' and reused['config_hash']==new['config_hash']
     assert reused['payload']==result['payload']
     assert result['manifest_id'] in reused['input_ids']
+
+
+def test_verified_feature_ancestry_can_be_reused_only_for_identical_producers(investigation_env):
+    import subprocess
+    from fraud_scout.investigations.protocol import adopt_features,freeze_protocol,adopt_population
+    from fraud_scout.investigations.curation import qualify_population
+    from fraud_scout.investigations.references import qualify_references
+    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_scout.investigations.io import load_json
+    e=investigation_env;head=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip();p=e['prepare'](transform_commit=head)
+    q=qualify_population(p,e['settings']);r=qualify_references(p,e['settings']);f=build_investigation_features(q,r,p,e['settings'])
+    cfg=p['payload']['config']|dict(transform_commit='b'*40);new=freeze_protocol(cfg,e['settings'])
+    current=dict(current_qualified=adopt_population(q,p,new,e['settings']),current_references=qualify_references(new,e['settings']))
+    result=adopt_features(f,q,r,p,new,e['settings'],**current)
+    assert result['payload']==f['payload'] and result['config_hash']==new['config_hash']
+    assert any(load_json(a).get('features',{}).get('manifest_id')==f['manifest_id'] for a in result['artifacts'] if a['sha256']==result['artifacts'][-1]['sha256'])
+    with pytest.raises(ValueError):adopt_features(f,q,r,p,freeze_protocol(cfg|dict(seed=78),e['settings']),e['settings'],**current)
+
+    forged=__import__('fraud_scout.investigations.contracts',fromlist=['make_manifest']).make_manifest('features',p,f['payload'],f['coverage'],artifacts=f['artifacts'])
+    with pytest.raises(ValueError,match='Original feature predecessors'):
+        adopt_features(forged,q,r,p,new,e['settings'],**current)
+
+
+def test_feature_adoption_rejects_changed_payload_policy_or_producer(investigation_chain,monkeypatch):
+    from fraud_scout.investigations.protocol import adopt_features,freeze_protocol
+    from fraud_scout.investigations.contracts import make_manifest
+    e,stages,_,_=investigation_chain;p=e['protocol'];q,r,f=stages[:3];s=e['settings']
+    current=dict(current_qualified=q,current_references=r)
+    changed=make_manifest('qualified',p,q['payload']|dict(row_sets=[]),q['coverage'],artifacts=q['artifacts'])
+    with pytest.raises(ValueError,match='predecessors differ'):adopt_features(f,q,r,p,p,s,**(current|dict(current_qualified=changed)))
+    new=freeze_protocol(p['payload']['config']|dict(seed=78),s)
+    newq=make_manifest('qualified',new,q['payload'],q['coverage'],artifacts=q['artifacts'])
+    newr=make_manifest('references',new,r['payload'],r['coverage'],artifacts=r['artifacts'])
+    with pytest.raises(ValueError,match='policies changed'):adopt_features(f,q,r,p,new,s,current_qualified=newq,current_references=newr)
+    monkeypatch.setattr('subprocess.check_output',lambda *a,**k:b'changed implementation')
+    with pytest.raises(ValueError,match='producer changed'):adopt_features(f,q,r,p,p,s,**current)

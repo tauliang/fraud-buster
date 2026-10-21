@@ -32,6 +32,10 @@ def investigation_env(tmp_path,monkeypatch):
 
 @pytest.fixture
 def investigation_chain(investigation_env):
+    return build_investigation_chain(investigation_env)
+
+
+def build_investigation_chain(investigation_env):
     from fraud_scout.investigations.curation import qualify_population
     from fraud_scout.investigations.references import qualify_references
     from fraud_scout.investigations.features import build_investigation_features

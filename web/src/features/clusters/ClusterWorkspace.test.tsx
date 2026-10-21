@@ -1,4 +1,4 @@
-import {render,screen} from '@testing-library/react';
+import {render,screen,act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {it,expect,vi} from 'vitest';
 import {ClusterWorkspace} from './ClusterWorkspace';
@@ -31,4 +31,11 @@ it('preserves pinned scope, retries detail, and separates density from observed 
 });
 it('paginates authorized cluster releases',async()=>{
  const s=fixture();s.more=true;render(<ClusterWorkspace/>);await userEvent.click(await screen.findByRole('button',{name:'Next cluster page'}));await userEvent.click(await screen.findByRole('button',{name:'First cluster page'}));expect(screen.getByLabelText('Family and service month')).toBeVisible();
+});
+
+it('discards a late creation response after leaving the authenticated workspace',async()=>{
+ fixture();const original=globalThis.fetch,created=vi.fn();let release!:(value:Response)=>void;
+ vi.stubGlobal('fetch',vi.fn((url:string,init:RequestInit)=>url==='/v1/cluster-cases'?new Promise<Response>(resolve=>{release=resolve;}):original(url,init)));
+ const view=render(<ClusterWorkspace pinnedSnapshot={id} canCreate onCaseCreated={created}/>);await userEvent.click(await screen.findByRole('button',{name:'Create cluster case'}));
+ const response=await original('/v1/cluster-cases',{method:'POST'});view.unmount();await act(async()=>release(response));expect(created).not.toHaveBeenCalled();
 });

@@ -8,6 +8,7 @@ from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,engine,parquet_sql,literal
 from fraud_scout.investigations.model_runner import load_trusted_model,matrix
+from fraud_scout.investigations.selections import selection_cohorts
 
 
 def similarity_rows(rows,values,scope,cfg):
@@ -34,8 +35,8 @@ def cluster_similarity(scores,features,protocol,settings):
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings,Path(folder)) as db:
             db.execute(f'CREATE VIEW features AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
-            for artifact in scores['payload']['selection']:
-                selection=load_json(artifact);scope={k:selection[k] for k in ('family','service_month')}
+            for selection in selection_cohorts(scores):
+                scope={k:selection[k] for k in ('family','service_month')}
                 if len(selection['seeds'])>cfg['max_similarity_rows']:
                     return make_manifest('similarity',protocol,None,state='blocked',reasons=['blocked_similarity_budget'])
                 if selection['family'] not in by_family:reasons.append('similarity_training_transform_unavailable');continue

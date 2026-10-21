@@ -86,3 +86,14 @@ def test_immutable_review_inputs_reassess_without_refitting_unchanged_population
     assert a['assessments']['manifest_id']!=b['assessments']['manifest_id']
     assert load_json(second['payload']['findings'][0])['identification_goal_achieved'] is False
     assert run_investigation(cfg,e['settings'],second['manifest_id'],reviews=reviews)['manifest_id']==second['manifest_id']
+
+
+def test_complete_manifest_with_wrong_predecessors_is_not_reused(investigation_env):
+    from fraud_scout.investigations.contracts import make_manifest
+    from fraud_scout.investigations.campaign import checkpoint
+    e=investigation_env;p=e['protocol'];run(e)
+    root=Path(e['settings']['build_root']);(root/f"campaign-{p['manifest_id']}.json").unlink()
+    path=root/f"features-{p['manifest_id']}.json";old=json.loads(path.read_bytes())
+    forged=make_manifest('features',p,old['payload'],old['coverage'],inputs=[],artifacts=old['artifacts'])
+    checkpoint(path,forged)
+    assert run(e)['state']=='failed'

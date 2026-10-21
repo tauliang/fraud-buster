@@ -68,3 +68,21 @@ def test_exclusion_screen_preserves_roles_and_month_boundaries(investigation_env
     assert {r['service_month'] for r in contexts}=={'2018-01','2018-02','2018-03'}
     assert all(r['context_role']=='servicing' and r['context_npi']=='1999999984' for r in contexts)
     assert all(r['reference_fact_ids'] and r['interpretation']=='activity_context_not_confirmed_payment_or_fraud' for r in contexts)
+
+
+def test_overlapping_family_mappings_fail_without_multiplying_population(investigation_env):
+    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_scout.investigations.io import store_json
+    from fraud_scout.investigations.contracts import make_manifest
+    e=investigation_env;p=e['protocol'];q=qualify_population(p,e['settings']);r=qualify_references(p,e['settings'])
+    mapping=dict(code='A0001',family='overlap',start='2010-01',end='2030-01',known_at='2010-01-01')
+    artifact=store_json([mapping,mapping|dict(family='other')],e['settings'])
+    r=make_manifest('references',p,r['payload']|dict(family_mapping=[artifact]))
+    result=build_investigation_features(q,r,p,e['settings'])
+    assert result['state']=='failed' and result['payload'] is None
+
+
+def test_no_selected_source_cells_cannot_produce_complete_features(investigation_env):
+    e=investigation_env
+    result=build(e,[r|dict(BILLING_PROVIDER_NPI_NUM=None) for r in e['rows']])
+    assert result['state']=='failed' and result['payload'] is None

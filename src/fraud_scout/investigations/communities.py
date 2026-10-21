@@ -9,6 +9,7 @@ from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.io import config,require_inputs,parquet_sql,engine,literal,load_json,store_json
 from fraud_scout.investigations.graph_stability import partition,sensitivities
 from fraud_scout.detection.growth import month_index
+from fraud_scout.investigations.selections import selection_cohorts
 
 
 def discover_communities(features,scores,references,protocol,settings):
@@ -18,7 +19,7 @@ def discover_communities(features,scores,references,protocol,settings):
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings,Path(folder)) as db:
             db.execute(f'CREATE VIEW all_edges AS SELECT * FROM {parquet_sql(features["payload"]["edge_partitions"])}')
-            selections=sorted((load_json(a) for a in scores['payload']['selection']),key=lambda s:(s['family'],s['service_month']))
+            selections=selection_cohorts(scores)
             for selection in selections:
                 family=selection['family'];month=selection['service_month'];scope=dict(family=family,service_month=month)
                 seeds=sorted({r['billing_npi'] for r in selection['seeds']})

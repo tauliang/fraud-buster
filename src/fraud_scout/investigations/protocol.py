@@ -33,3 +33,32 @@ def adopt_population(population,original_protocol,new_protocol,settings):
     return make_manifest('qualified',new_protocol,population['payload'],population['coverage'],
                          inputs=[new_protocol['manifest_id'],population['manifest_id']],
                          artifacts=population['artifacts']+[provenance])
+
+
+def adopt_features(features,qualified,references,original_protocol,new_protocol,settings,*,current_qualified,current_references):
+    """Reuse exact feature producers/inputs after unrelated implementation changes.
+
+    Observation IDs retain their original population identity, resolved by the
+    immutable ancestry record. This never re-labels a changed reference/source.
+    """
+    import subprocess
+    from pathlib import Path
+    from fraud_scout.investigations.io import config,require_inputs,store_json
+    from fraud_scout.investigations.curation import _verified
+    require_inputs(original_protocol,features,qualified,references)
+    require_inputs(new_protocol,current_qualified,current_references)
+    if not {qualified['manifest_id'],references['manifest_id']}<=set(features['input_ids']):
+        raise ValueError('Original feature predecessors differ')
+    if current_qualified['payload']!=qualified['payload'] or current_references['payload']!=references['payload']:
+        raise ValueError('Qualified feature predecessors differ')
+    old,new=config(original_protocol),config(new_protocol)
+    if {k:v for k,v in old.items() if k!='transform_commit'}!={k:v for k,v in new.items() if k!='transform_commit'}:
+        raise ValueError('Feature inputs or policies changed; rebuild required')
+    for name in ('contracts.py','io.py','curation.py','partitions.py','features.py','edges.py','hypotheses.py','references.py','benchmarks.py'):
+        path='src/fraud_scout/investigations/'+name
+        if subprocess.check_output(['git','show',old['transform_commit']+':'+path],stderr=subprocess.DEVNULL)!=Path(path).read_bytes():
+            raise ValueError('Feature producer changed; rebuild required')
+    _verified(new,settings)
+    ancestry=store_json(dict(original_protocol=original_protocol,features=features,qualified=qualified,references=references),settings)
+    return make_manifest('features',new_protocol,features['payload'],features['coverage'],
+        inputs=[new_protocol['manifest_id'],features['manifest_id'],current_qualified['manifest_id'],current_references['manifest_id']],artifacts=features['artifacts']+[ancestry],reasons=features['reasons'])

@@ -28,3 +28,8 @@ A review-enabled execution envelope may also contain `reviews`, with `communitie
 Execution verifies actual runtime source files and adapter/model/application locks against `transform_commit` before reading checkpoints. An old checked-in template commit or edited implementation fails verification; prepare a fresh external envelope from a clean committed implementation. The package currently requires its Git checkout for this verification.
 
 Publication performs full source reconciliation. Authorized interactive reads check the immutable dossier identity and descriptor metadata, plus hashes for small scoped evidence files; they do not rescan the entire source population. The API reports this verification boundary. Run full dossier verification explicitly for a source-integrity audit. A bounded interactive read is not a new full-population audit.
+
+
+### Review-workload availability
+
+Evaluation metrics include `review_availability` with explicit unavailable provider/family/month selections. A selected isolated or unseeded provider may lack a community dossier; this is an unavailable review, not evidence of benign activity. `selected_workload_evidence_unavailable` keeps promotion in shadow mode. Signed campaign reviews are derived from authorized case events and bound to the frozen selection hash. Every disposition, including benign and unresolved, must reference source rows from the selected month. Historical rows remain available as context but cannot complete the selected-month review by themselves.

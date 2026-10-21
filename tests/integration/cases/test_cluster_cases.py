@@ -55,7 +55,7 @@ def test_member_review_uses_authenticated_events_and_attestation(db,investigatio
     import duckdb
     snapshot,actor=cluster_setup(db,investigation_chain);c=create_cluster_case(db,actor,'assess',dict(cluster_snapshot_id=snapshot,title='Review'))
     c=cmd(db,c,actor,'triage');c=cmd(db,c,actor,'start_review');bundle=c['cluster_refs'][0]['bundle']
-    with duckdb.connect() as reader:row_id=reader.execute(f"SELECT source_row_id FROM {parquet_sql([bundle['row_map']])} WHERE billing_npi='1234567893' LIMIT 1").fetchone()[0]
+    with duckdb.connect() as reader:row_id=reader.execute(f"SELECT source_row_id FROM {parquet_sql([bundle['row_map']])} WHERE billing_npi='1234567893' AND service_month=? LIMIT 1",[bundle['assessment']['scope']['service_month']]).fetchone()[0]
     params=dict(snapshot_id=snapshot,member_npi='1234567893',mechanism='Needs independent evidence',benign_checks=['Checked role and period'],source_observation_ids=[row_id],fact_ids=[],disposition='unresolved',review_seconds=10)
     c=cmd(db,c,actor,'record_cluster_assessment',**params)
     reviewer=actor|dict(sub='reviewer',roles=['reviewer'])
@@ -83,3 +83,40 @@ def test_readiness_and_export_reject_same_size_changed_cluster_evidence(db,inves
         job=request_export(db,c['case_id'],actor,c['version'])
         assert run_export(db,job['job_id'],Path(investigation_chain[0]['settings']['artifact_root']))['state']=='failed'
     finally:path.write_bytes(original);path.chmod(0o444)
+
+
+def test_campaign_review_attestation_is_bound_to_frozen_workload(db,investigation_env,monkeypatch):
+    from investigation_fixture import build_investigation_chain
+    from fraud_scout.cases.cluster_cases import attest_campaign_reviews
+    from fraud_scout.investigations.assessment import authenticated_reviews
+    from fraud_scout.investigations.io import parquet_sql,load_json
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    import duckdb
+    e=investigation_env;e['protocol']=e['prepare']([r|dict(CLAIM_FROM_MONTH=r['CLAIM_FROM_MONTH'].replace('2018','2022')) for r in e['rows']])
+    chain=build_investigation_chain(e);snapshot,actor=cluster_setup(db,chain)
+    c=create_cluster_case(db,actor,'frozen-evaluation',dict(cluster_snapshot_id=snapshot,title='Workload'));c=cmd(db,c,actor,'triage');c=cmd(db,c,actor,'start_review')
+    bundle=c['cluster_refs'][0]['bundle']
+    with duckdb.connect() as reader:row_id=reader.execute(f"SELECT source_row_id FROM {parquet_sql([bundle['row_map']])} WHERE billing_npi='1234567893' AND service_month=? LIMIT 1",[bundle['assessment']['scope']['service_month']]).fetchone()[0]
+    c=cmd(db,c,actor,'record_cluster_assessment',snapshot_id=snapshot,member_npi='1234567893',mechanism='Unresolved activity',benign_checks=['Role checked'],source_observation_ids=[row_id],fact_ids=[],disposition='unresolved',review_seconds=5)
+    reviewer=actor|dict(sub='reviewer',roles=['reviewer']);key=Ed25519PrivateKey.generate()
+    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
+    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
+    evaluation=chain[3];metrics=load_json(evaluation['payload']['metrics'][0]);token=attest_campaign_reviews(db,reviewer,evaluation)
+    records=authenticated_reviews(token,'campaign','2026-10-20',selection_hash=metrics['selection_hash'])
+    assert len(records)==1 and records[0]['channel']=='baseline' and records[0]['disposition']=='unresolved'
+    assert authenticated_reviews(token,'campaign','2026-10-20',selection_hash='wrong')==[]
+    with pytest.raises(Forbidden):attest_campaign_reviews(db,actor,evaluation)
+
+
+def test_benign_review_must_cover_selected_month(db,investigation_chain):
+    from fraud_scout.investigations.io import parquet_sql
+    import duckdb
+    snapshot,actor=cluster_setup(db,investigation_chain)
+    c=create_cluster_case(db,actor,'old-evidence',dict(cluster_snapshot_id=snapshot,title='Scoped review'))
+    c=cmd(db,c,actor,'triage');c=cmd(db,c,actor,'start_review')
+    bundle=c['cluster_refs'][0]['bundle']
+    with duckdb.connect() as reader:
+        row_id=reader.execute(f"SELECT source_row_id FROM {parquet_sql([bundle['row_map']])} WHERE billing_npi='1234567893' AND service_month<>? LIMIT 1",[bundle['assessment']['scope']['service_month']]).fetchone()[0]
+    with pytest.raises(ValueError,match='Source observation'):
+        cmd(db,c,actor,'record_cluster_assessment',snapshot_id=snapshot,member_npi='1234567893',mechanism='No concern identified',benign_checks=['Checked period'],source_observation_ids=[row_id],fact_ids=[],disposition='benign',review_seconds=5)

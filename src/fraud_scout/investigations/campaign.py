@@ -17,6 +17,17 @@ from fraud_scout.investigations.evaluation import evaluate_campaign
 from fraud_scout.investigations.evidence import package_clusters
 
 
+PARENTS=dict(qualified=[],references=[],features=['qualified','references'],scores=['features'],similarity=['scores','features'],
+    communities=['features','scores','references'],assessments=['communities','similarity','features','references'],
+    evaluation=['features','scores','assessments','references'],packages=['assessments','evaluation','qualified','references','features','scores','similarity','communities'])
+
+
+def require_predecessors(value,by,protocol):
+    name=value['stage'];expected={by[k]['manifest_id'] for k in PARENTS[name]}
+    if name in ('qualified','references'):expected={protocol['manifest_id']}
+    if not expected<=set(value['input_ids']):raise ValueError('Checkpoint predecessor identity differs')
+
+
 def checkpoint(path,value):
     temporary=path.with_suffix('.tmp');temporary.write_bytes(canonical_json(value));temporary.replace(path)
 
@@ -52,6 +63,8 @@ def run_investigation(config,settings,resume_run_id=None,reviews=None):
         if prior_path.exists():
             prior=validate_manifest(json.loads(prior_path.read_bytes()));require_inputs(protocol,prior)
             retained=[load_json(a) for a in prior['payload']['stage_manifests']];require_inputs(protocol,*retained)
+            parents={}
+            for value in retained:require_predecessors(value,parents,protocol);parents[value['stage']]=value
             return prior
         checkpoint(root/f'protocol-{protocol_id}.json',protocol);stages=[];by={}
         def execute(name,fn):
@@ -62,6 +75,7 @@ def run_investigation(config,settings,resume_run_id=None,reviews=None):
             else:
                 value=fn()
                 if value['state']=='complete':checkpoint(path,value)
+            if value['state']=='complete':require_predecessors(value,by,protocol)
             stages.append(value);by[name]=value
             return value
         specifications=[('qualified',lambda:qualify_population(protocol,settings)),('references',lambda:qualify_references(protocol,settings)),

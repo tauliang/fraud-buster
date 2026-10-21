@@ -20,7 +20,11 @@ The official OIG current exclusion snapshot was downloaded and pinned: 10,802,97
 
 ## Qualification limits and findings
 
-The first monolithic full-population feature attempt failed at the 2 GiB DuckDB memory limit in approximately 30 seconds. It produced a failed manifest and no publishable finding. The replacement partitions feature work by service family while preserving complete provider histories; final real execution results must be recorded separately from synthetic test success.
+The first monolithic full-population feature attempt failed at the 2 GiB DuckDB memory limit in approximately 30 seconds. It produced a failed manifest and no publishable finding. The replacement partitions feature work by service-family hash while preserving complete provider histories. Its full-population run completed in 705.92 seconds with 5,014,454,272 peak RSS bytes, pinned to code commit `69ec667aa86e16a1ea9e7f0abf6cd060eb029f5d` and feature manifest `6c2858b917b12225b883788850a79ccb2b0df464a87991c4cedb0607f0cf1393`.
+
+It produced 129,684,323 billing-provider/code/month observations: 64,789,565 had enough history for scoring and 64,894,758 did not. The persistent-growth screen found 73,466 qualifying windows across 16,324 billing NPIs in 2018–2023, plus 7,378 preliminary-2024 windows across 2,714 billing NPIs. Providers can appear in both periods. These are count-based screening results, not fraud determinations or distinct cases. They do not establish illegality, a payment loss, or independent corroboration. The screen requires a six-month baseline and three months of sustained growth; its exact integer threshold is defined in `hypotheses.py`.
+
+The completed features are retained outside Git. Downstream corrections use verified ancestry adoption only when original predecessor identities, source bytes, reference payloads, policies and feature-producer code match. Models, evaluation and reviews have their own descendant manifests.
 
 No credible multi-provider fraud cluster or independently corroborated new fraud case has been established. The identification goal remains unmet. No provider accusation, model promotion, population precision/recall or financial recovery claim follows from these counts.
 
