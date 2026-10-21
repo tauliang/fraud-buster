@@ -4,6 +4,9 @@ Status: proposed implementation plan, October 20, 2026. No pipeline execution or
 
 Read the [design](../../design/TRYHARDER_INVESTIGATION.md) first. It defines cluster credibility, source/manifest contracts, model settings, limits and review requirements. This plan adds ML and relationship-cluster delivery to #77's individual-lead goal. The extra cluster objective is not already an accepted historical finding.
 
+
+GitHub tracking: [epic and native story dependency map](GITHUB_ISSUES.md).
+
 ## Delivery sequence
 
 | Iteration | Deliverable | Depends on | Acceptance evidence |
