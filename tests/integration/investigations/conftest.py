@@ -26,3 +26,20 @@ def investigation_env(tmp_path):
             references=[dict(kind='family',filename=family.name,sha256=hashlib.sha256(family.read_bytes()).hexdigest(),known_at='2010-01-01')])|patch
         return freeze_protocol(cfg,settings)
     return {'settings':settings,'rows':rows,'prepare':prepare,'protocol':prepare()}
+
+
+@pytest.fixture
+def investigation_chain(investigation_env):
+    from fraud_scout.investigations.curation import qualify_population
+    from fraud_scout.investigations.references import qualify_references
+    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_scout.investigations.similarity import cluster_similarity
+    from fraud_scout.investigations.communities import discover_communities
+    from fraud_scout.investigations.assessment import assess_clusters
+    from fraud_scout.investigations.evaluation import evaluate_campaign
+    e=investigation_env;p=e['protocol'];s=e['settings']
+    q=qualify_population(p,s);r=qualify_references(p,s);f=build_investigation_features(q,r,p,s);scores=fit_score_population(f,p,s)
+    similarity=cluster_similarity(scores,f,p,s);c=discover_communities(f,scores,r,p,s)
+    a=assess_clusters(c,similarity,f,r,None,p,s);v=evaluate_campaign(f,scores,a,r,None,p,s)
+    return e,[q,r,f,scores,similarity,c],a,v
