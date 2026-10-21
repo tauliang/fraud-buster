@@ -58,3 +58,17 @@ def test_large_bucket_subdivides_without_splitting_duplicate_grains(investigatio
         assert table.num_rows<=4
         for row in table.to_pylist():
             assert row['source_row_id']==canonical_id('source_row',{k:row[v] for k,v in [('revision_id','source_revision_id'),('row_group','row_group'),('row_in_group','row_in_group')]})
+
+
+def test_reference_change_can_reuse_unchanged_curated_sources(investigation_env):
+    import subprocess
+    from fraud_scout.investigations.curation import qualify_population
+    from fraud_scout.investigations.protocol import freeze_protocol,adopt_population
+    e=investigation_env
+    old=e['prepare'](transform_commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip())
+    result=qualify_population(old,e['settings'])
+    new=freeze_protocol(old['payload']['config']|{'as_of':'2026-10-21'},e['settings'])
+    reused=adopt_population(result,old,new,e['settings'])
+    assert reused['state']=='complete' and reused['config_hash']==new['config_hash']
+    assert reused['payload']==result['payload']
+    assert result['manifest_id'] in reused['input_ids']

@@ -1,0 +1,26 @@
+"""Separate documented outcomes from allegations and unverifiable identity matches."""
+from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.curation.common import npi
+from fraud_scout.investigations.io import load_json
+from fraud_scout.storage.artifacts import verify_artifact
+from fraud_scout.storage.mounts import artifact_path
+
+
+def qualify_cases(records,known_at,seed):
+    result=[]
+    for record in records:
+        reasons=[];identity=record.get('npi');document=record.get('document')
+        if npi(identity)[1]!='structurally_valid' or record.get('identity_basis')!='exact_npi':reasons.append('identity_unverified')
+        if record.get('disposition') not in ('convicted','guilty_plea'):reasons.append('not_established_fraud_outcome')
+        if not document or not verify_artifact(document) or document.get('bytes',0)>16*1024**2:
+            reasons.append('primary_document_unavailable')
+        elif identity not in artifact_path(document).read_text(errors='replace'):reasons.append('npi_not_in_document')
+        if not record.get('conduct_start') or not record.get('conduct_end'):reasons.append('conduct_interval_unverified')
+        key=canonical_id('case_benchmark',{'id':record.get('id'),'npi':identity,'seed':seed})
+        result.append(record|{'case_key':key,'known_at':known_at,'eligible':not reasons,'reasons':reasons,'split':'unresolved'})
+    # Whole NPI groups stay together; the held-out selection is frozen before model work.
+    eligible=sorted({r['npi'] for r in result if r['eligible']},key=lambda n:canonical_id('benchmark_split',{'npi':n,'seed':seed}))
+    test=set(eligible[:max(5,len(eligible)//3)])
+    for row in result:
+        if row['eligible']:row['split']='test' if row['npi'] in test else 'development'
+    return result
