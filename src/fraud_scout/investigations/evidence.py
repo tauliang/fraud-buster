@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import duckdb
+import pyarrow.parquet as pq
 from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,store,artifacts,parquet_sql,literal,engine,copy_table,digest
 from fraud_scout.investigations.contracts import make_manifest
@@ -26,6 +27,8 @@ def scoped_features(bundle,source):
 def verify_cluster_bundle(bundle):
     try:
         if bundle['bundle_id']!=canonical_id('cluster_bundle',{k:v for k,v in bundle.items() if k!='bundle_id'}):return False
+        required=[dict(dataset='hcpcs',program='Medicaid',provider_role=role,cohort='tryharder') for role in ('billing','servicing')]
+        if bundle['required_scopes']!=required:return False
         if any(not verify_artifact(a) for a in artifacts(bundle)):return False
         lineage=load_json(bundle['lineage']);p=lineage['protocol'];require_inputs(p,*lineage['inputs'])
         by_stage={m['stage']:m for m in lineage['inputs']}
@@ -41,7 +44,7 @@ def verify_cluster_bundle(bundle):
             mismatch=' OR '.join(f'r.{c} IS DISTINCT FROM m.{c}' for c in columns)
             if db.execute(f'''SELECT count(*) FROM {rowmap} m LEFT JOIN read_parquet({literal(path)},file_row_number=true) r ON m.physical_ordinal=r.file_row_number
                 WHERE r.file_row_number IS NULL OR {mismatch}''').fetchone()[0]:return False
-            groups=__import__('pyarrow.parquet',fromlist=['ParquetFile']).ParquetFile(path).metadata;offsets=[];offset=0
+            groups=pq.ParquetFile(path).metadata;offsets=[];offset=0
             for i in range(groups.num_row_groups):offsets.append((i,offset,groups.row_group(i).num_rows));offset+=groups.row_group(i).num_rows
             import pyarrow as pa
             db.register('publisher_offsets',pa.table(dict(row_group=[r[0] for r in offsets],start=[r[1] for r in offsets],size=[r[2] for r in offsets])))
@@ -81,11 +84,31 @@ def package_clusters(assessments,evaluation,inputs,protocol,settings):
                             scope=dict(dataset='hcpcs',program='Medicaid',provider_role='billing',cohort='tryharder'),
                             required_scopes=[dict(dataset='hcpcs',program='Medicaid',provider_role=role,cohort='tryharder') for role in ('billing','servicing')])
                 rows=work/f'rows-{index}.parquet';features=work/f'features-{index}.parquet'
-                copy_table(db,scoped_rows(bundle,parquet_sql(stages['qualified']['payload']['typed_partitions'])),rows)
+                copy_table(db,scoped_rows(bundle,parquet_sql(stages['qualified']['payload']['typed_partitions']))+' ORDER BY physical_ordinal',rows)
                 copy_table(db,scoped_features(bundle,parquet_sql(stages['features']['payload']['feature_partitions'])),features)
-                bundle.update(row_map=store(rows,settings['artifact_root']),features=store(features,settings['artifact_root']))
+                bundle.update(row_map=store(rows,settings['artifact_root']),features=store(features,settings['artifact_root']),
+                    similarity=[load_json(a) for a in stages['similarity']['payload']['memberships'] if load_json(a)['scope']==assessment['scope']])
                 bundle['bundle_id']=canonical_id('cluster_bundle',bundle)
                 if not verify_cluster_bundle(bundle):raise ValueError('Cluster source reconciliation failed')
                 bundles.append(store_json(bundle,settings))
     return make_manifest('packages',protocol,dict(bundles=bundles,retention_dependencies=[lineage]),inputs=[assessments['manifest_id'],evaluation['manifest_id']]+[m['manifest_id'] for m in inputs],
                          artifacts=dependencies+bundles)
+
+
+def verify_pinned_cluster(bundle):
+    """Bounded request checks after trusted catalog publication's full reconciliation.
+
+    Full-population dependency hashing/reconstruction belongs to publication and
+    scheduled audit, not an interactive read. Large scoped evidence gets descriptor
+    metadata checks; small scoped files additionally get content hashes.
+    """
+    import stat
+    try:
+        if bundle['bundle_id']!=canonical_id('cluster_bundle',{k:v for k,v in bundle.items() if k!='bundle_id'}):return False
+        for artifact in [bundle['row_map'],bundle['features']]+bundle['sources']:
+            path=artifact_path(artifact);metadata=path.lstat()
+            if path.resolve()!=path or not stat.S_ISREG(metadata.st_mode) or metadata.st_size!=artifact['bytes']:return False
+        for artifact in (bundle['row_map'],bundle['features']):
+            if artifact['bytes']<=8*1024**2 and not verify_artifact(artifact):return False
+        return True
+    except (ValueError,OSError,KeyError,TypeError):return False

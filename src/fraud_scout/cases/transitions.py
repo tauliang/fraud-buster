@@ -20,15 +20,27 @@ class RequestReadiness(Strict):
     conclusion: str=Field(min_length=1,max_length=10000)
 class Approve(Strict):
     basis_hash: str=Field(pattern=r'^[0-9a-f]{64}$')
+class ClusterReview(Strict):
+    snapshot_id:str=Field(pattern=r'^[0-9a-f]{64}$')
+    member_npi:str=Field(pattern=r'^[12][0-9]{9}$')
+    mechanism:str=Field(min_length=1,max_length=2000)
+    benign_checks:list[str]=Field(min_length=1,max_length=20)
+    source_observation_ids:list[str]=Field(min_length=1,max_length=100)
+    fact_ids:list[str]=Field(max_length=100)
+    disposition:Literal['supported_concern','unresolved','benign','data_defect']
+    central_mechanism:bool=False
+    independent_corroboration:bool=False
+    review_seconds:int=Field(ge=0,le=86400)
+
 class Command(Strict):
     command_id: str=Field(min_length=1,max_length=128)
-    type: Literal['add_note','assign','attach_signal','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
+    type: Literal['record_cluster_assessment','add_note','assign','attach_signal','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
     expected_version: int=Field(ge=1)
     reason: str=Field(min_length=1,max_length=10000)
     evidence_refs: list[str]=Field(default_factory=list,max_length=100)
     parameters: dict=Field(default_factory=dict)
 
-MODELS={'add_note':Note,'assign':Assign,'attach_signal':Attach,'close':Close,
+MODELS={'record_cluster_assessment':ClusterReview,'add_note':Note,'assign':Assign,'attach_signal':Attach,'close':Close,
         'request_external_readiness':RequestReadiness,'approve_readiness':Approve}
 
 
@@ -43,7 +55,7 @@ def normalize(body):
 
 
 def target(state,kind):
-    transitions={'triage':{'open':'triaged'},'start_review':{'triaged':'in_review'},
+    transitions={'record_cluster_assessment':{'in_review':'in_review'},'triage':{'open':'triaged'},'start_review':{'triaged':'in_review'},
         'close':{'open':'closed','in_review':'closed','ready_for_external_review':'closed'},
         'request_external_readiness':{'in_review':'in_review'},
         'approve_readiness':{'in_review':'ready_for_external_review'},

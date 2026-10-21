@@ -30,14 +30,17 @@ def run_export(connection,job_id,artifact_root:Path, *, budget_bytes=MAX_EXPORT_
             bundles=[item['bundle'] for item in basis['case']['signals']]
             # Pinning an inaccessible package never turns into a clean result.
             if any(not verify_bundle(bundle) for bundle in bundles): raise IntegrityFailure('Pinned evidence is unavailable')
-            sources=[];hashes=[]
+            from fraud_scout.cases.cluster_cases import verify_cluster_refs
+            if not verify_cluster_refs(basis['case']):raise IntegrityFailure('Pinned cluster evidence is unavailable')
+            clusters=[item['bundle'] for item in basis['case'].get('cluster_refs',[])]
+            sources=[dict(bundle_id=c['bundle_id'],source=s) for c in clusters for s in c['sources']];hashes=[]
             for bundle in bundles:
                 source_file=next(file for file in bundle['files'] if file['path']=='inputs/source-manifests.json')
                 sources.extend({'bundle_id':bundle['bundle_id'],**item} for item in load_json(source_file['artifact']))
                 hashes.extend({'bundle_id':bundle['bundle_id'],'path':file['path'],'sha256':file['artifact']['sha256'],
                     'bytes':file['artifact']['bytes']} for file in bundle['files'])
             package=public(basis|{'basis_hash':row['basis_hash'],'bundle_manifests':bundles,
-                'source_references':sources,'file_hashes':hashes})
+                'source_references':sources,'file_hashes':hashes,**({'cluster_dossiers':clusters} if clusters else {})})
             with TemporaryDirectory(prefix='fraud_scout-export-') as folder:
                 staged=Path(folder)/'case.json'
                 digest=write_json(staged,package,budget)

@@ -48,7 +48,7 @@ def test_credible_cluster_requires_two_qualifying_members_and_distinct_review(mo
     from cryptography.hazmat.primitives import serialization
     key=Ed25519PrivateKey.generate()
     monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
-    facts=[dict(npi=n,authoritative=True,match_basis='exact_npi',kind='exclusion',start='2020-01-01',end=None,known_at='2020-01-01',program='Medicaid',roles=['billing','servicing'],fact_id=n,waiver=False) for n in ('a','b')]
+    facts=[dict(npi=n,authoritative=True,match_basis='exact_npi',kind='exclusion',start='2020-01-01',end=None,known_at='2020-01-01',program='Medicaid',roles=['billing','servicing'],fact_id=n,waiver=False,history_coverage='qualified_historical_intervals') for n in ('a','b')]
     rows=[dict(reviewer_id=who,event_id=who+n,case_id='case',event_hash='a'*64,reviewed_at='2026-01-01',member_npi=n,
                mechanism='documented excluded activity',benign_checks=['waiver checked','role checked'],source_observation_ids=['row'],fact_ids=[n],disposition='supported_concern',central_mechanism=True) for n in ('a','b') for who in ('first','second')]
     def sign(records,community='group'):
@@ -59,3 +59,28 @@ def test_credible_cluster_requires_two_qualifying_members_and_distinct_review(mo
     same=[r|{'reviewer_id':'one'} for r in rows]
     assert assess_group(group(),graph(),stable(),facts,sign(same),'2026-10-20')['status']=='provisional'
     assert assess_group(group(),graph(),stable(),facts,sign([r|{'benign_checks':[]} for r in rows]),'2026-10-20')['status']=='provisional'
+    withdrawals=[r|dict(disposition='benign',fact_ids=[],sequence=2) for r in rows if r['reviewer_id']=='second']
+    assert assess_group(group(),graph(),stable(),facts,sign(rows+withdrawals),'2026-10-20')['status']=='provisional'
+
+
+def test_case_program_role_family_and_partial_month_cannot_corroborate(monkeypatch):
+    import fraud_scout.investigations.assessment as module
+    rows=[dict(member_npi=n,reviewer_id=who,fact_ids=[n],central_mechanism=True,disposition='supported_concern') for n in ('a','b') for who in ('one','two')]
+    monkeypatch.setattr(module,'authenticated_reviews',lambda *a:rows)
+    facts=[dict(npi=n,case_key=n,eligible=True,known_at='2022-01-01',conduct_start='2022-03-31',conduct_end='2022-03-31',program='Medicare',roles=['prescribing'],families=['A']) for n in ('a','b')]
+    assert module.assess_group(group(),graph(),stable(),facts,{},'2026-10-20')['status']=='provisional'
+    valid=[f|dict(program='Medicaid',roles=['billing','servicing'],conduct_start='2022-03-01',conduct_end='2022-03-31') for f in facts]
+    assert module.assess_group(group(),graph(),stable(),valid,{},'2026-10-20')['status']=='credible_cluster'
+    assert module.assess_group(group(),graph(),stable(),[f|dict(families=['other']) for f in valid],{},'2026-10-20')['status']=='provisional'
+    rows.extend([r|dict(disposition='benign',sequence=2) for r in rows if r['reviewer_id']=='two'])
+    assert module.assess_group(group(),graph(),stable(),valid,{},'2026-10-20')['status']=='provisional'
+
+
+def test_current_exclusion_snapshot_is_context_not_historical_corroboration(monkeypatch):
+    import fraud_scout.investigations.assessment as module
+    records=[dict(member_npi=n,reviewer_id=who,fact_ids=[n],central_mechanism=True,disposition='supported_concern') for n in ('a','b') for who in ('one','two')]
+    monkeypatch.setattr(module,'authenticated_reviews',lambda *args:records)
+    facts=[dict(npi=n,authoritative=True,match_basis='exact_npi',kind='exclusion',start='2020-01-01',end=None,known_at='2026-01-01',program='Medicaid',roles=['billing','servicing'],fact_id=n,waiver=False,history_coverage='current_active_snapshot') for n in ('a','b')]
+    result=module.assess_group(group(),graph(),stable(),facts,{},'2026-10-20')
+    assert result['affected_members']==['a','b'] and result['corroborated_members']==[]
+    assert result['status']=='provisional'

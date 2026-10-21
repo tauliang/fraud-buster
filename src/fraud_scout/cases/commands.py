@@ -9,10 +9,13 @@ from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.cases.service import get_case, review_role, pin_signal, insert_signal, event
 from fraud_scout.cases.transitions import normalize, target
 from fraud_scout.evidence.verify import verify_bundle
+from fraud_scout.cases.cluster_cases import verify_cluster_refs
 
 
 def basis(case, conclusion, evidence_refs):
-    return canonical_id('case_readiness',{'signals':case['signals'],'material_assertions':case['notes'],'requested_conclusion':conclusion,'evidence_refs':sorted(evidence_refs)})
+    payload={'signals':case['signals'],'material_assertions':case['notes'],'requested_conclusion':conclusion,'evidence_refs':sorted(evidence_refs)}
+    if case.get('cluster_refs'):payload.update(cluster_refs=case['cluster_refs'],cluster_assessments=case.get('cluster_assessments',[]))
+    return canonical_id('case_readiness',payload)
 
 
 def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[str,object])->dict[str,object]:
@@ -26,15 +29,19 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             if prior['actor']!=person.sub: raise Forbidden('Command belongs to another identity')
             if prior['body_hash']!=canonical_id('case_command',body): raise IdempotencyConflict('Command ID was already used')
             return prior['result']
-        if kind!='approve_readiness' and case['assignee']!=person.sub: raise Forbidden('Only the assigned reviewer can edit this case')
+        if kind not in {'approve_readiness','record_cluster_assessment'} and case['assignee']!=person.sub: raise Forbidden('Only the assigned reviewer can edit this case')
         if kind=='approve_readiness' and 'reviewer' not in person.roles: raise Forbidden('Reviewer role is required')
         if case['version']!=body['expected_version']: raise StaleVersion('Case version has changed')
         state=target(case['state'],kind)
-        allowed={s['bundle_id'] for s in case['signals']}
+        allowed={s['bundle_id'] for s in case['signals']}|{s['bundle_id'] for s in case.get('cluster_refs',[])}
         if not set(body['evidence_refs'])<=allowed: raise ValueError('Evidence is not attached to this case')
-        if kind in {'request_external_readiness','approve_readiness'} and any(not verify_bundle(item['bundle']) for item in case['signals']):
+        if kind in {'request_external_readiness','approve_readiness'} and (any(not verify_bundle(item['bundle']) for item in case['signals']) or not verify_cluster_refs(case)):
             raise IntegrityFailure('Readiness evidence is unavailable')
-        if kind=='add_note':
+        if kind=='record_cluster_assessment':
+            if person.sub!=case['assignee'] and 'reviewer' not in person.roles:raise Forbidden('Independent reviewer role is required')
+            from fraud_scout.cases.cluster_cases import record_member_review
+            record_member_review(case,person,params)
+        elif kind=='add_note':
             correction=params['corrects_sequence']
             if correction is not None and correction>case['last_event_sequence']: raise ValueError('Correction event is unavailable')
             case['notes'].append({'note':params['note'],'corrects_sequence':correction,'actor':person.sub,'sequence':case['version']+1})
@@ -59,7 +66,7 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             if readiness['submitter']==person.sub: raise Forbidden('Submitter cannot approve their own readiness request')
             if params['basis_hash']!=case['approval_basis_hash'] or basis(case,readiness['conclusion'],readiness['evidence_refs'])!=params['basis_hash']:
                 raise IdempotencyConflict('Readiness evidence basis has changed')
-        if kind in {'add_note','attach_signal','return_to_review','reopen','close'}:
+        if kind in {'record_cluster_assessment','add_note','attach_signal','return_to_review','reopen','close'}:
             case['readiness']=None;case['approval_basis_hash']=None
             cursor.execute('UPDATE review_approval SET valid=false WHERE case_id=%s AND valid',(case_id,))
             if case['state']=='ready_for_external_review' and kind in {'add_note','attach_signal'}: state='in_review'
