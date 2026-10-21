@@ -14,7 +14,7 @@ def authenticated_reviews(reviews,community_id,as_of):
         payload=jwt.decode(reviews['token'],key,algorithms=['EdDSA'],issuer='fraud-scout-review-events',audience='investigation-assessment',options={'require':['exp','iat','community_id','reviews']})
         if payload['community_id']!=community_id:return []
         return [r for r in payload['reviews'] if r.get('reviewer_id') and r.get('event_id') and r.get('case_id') and r.get('event_hash')
-                and r.get('reviewed_at','9999')<=as_of and r.get('disposition')=='supported_concern'
+                and r.get('reviewed_at','9999')<=as_of and r.get('disposition') in ('supported_concern','unresolved','benign','data_defect')
                 and r.get('mechanism') and r.get('benign_checks') and r.get('source_observation_ids') and r.get('fact_ids')]
     except (jwt.PyJWTError,ValueError,TypeError,KeyError):return []
 
@@ -26,7 +26,7 @@ def assess_group(group,graph,stability,facts,reviews,as_of):
     if len(members)<3:reasons.append('fewer_than_three_distinct_npis')
     if not members or not nx.is_connected(network):reasons.append('relevant_observed_connectivity_missing')
     if not stability.get('stable') or stability.get('persistent_months',0)<3:reasons.append('three_month_stability_missing')
-    records=authenticated_reviews(reviews,group['community_id'],as_of)
+    records=[r for r in authenticated_reviews(reviews,group['community_id'],as_of) if r['disposition']=='supported_concern']
     if len({r['reviewer_id'] for r in records})<2:reasons.append('authenticated_independent_review_missing')
     for member in members:
         roles={role for e in graph['directed_edges'] for n,role in ((e['source_npi'],e.get('source_role','billing')),(e['target_npi'],e.get('target_role','servicing'))) if n==member}
