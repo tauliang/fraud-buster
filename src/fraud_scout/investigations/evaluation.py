@@ -70,6 +70,7 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
                   preliminary_2024='separate_sensitivity_not_in_primary_yield',prepandemic_sensitivity='not_established',selection=selection)
     # Missing entity-heldout/sensitivity evidence prevents broad promotion even with selected review yield.
     if result['status']=='pilot':result['status']='shadow';result['reasons'].append('entity_holdout_and_prepandemic_sensitivity_not_established')
+    review_artifacts=[store_json(reviews,settings)] if reviews else []
     metrics=store_json(result,settings);promotion=store_json({k:result[k] for k in ('status','reasons','heldout_eligible_cases','additional_model_only_concerns')},settings)
-    return make_manifest('evaluation',protocol,dict(metrics=[metrics],promotion=[promotion]),inputs=[m['manifest_id'] for m in (features,scores,assessments,references)],
-                         artifacts=[metrics,promotion],reasons=result['reasons'])
+    return make_manifest('evaluation',protocol,dict(metrics=[metrics],promotion=[promotion]),inputs=[m['manifest_id'] for m in (features,scores,assessments,references)]+[a['sha256'] for a in review_artifacts],
+                         artifacts=[metrics,promotion]+review_artifacts,reasons=result['reasons'])

@@ -1,0 +1,29 @@
+# Real-data investigation record
+
+The investigation uses the downloaded HHS public Medicaid HCPCS aggregate, with the other pinned HHS source files verified for identity, schema, row count and bytes. Models use count/coverage features. Monetary amounts are excluded because the available HCPCS amount field is not qualified for this analysis. An original cell's beneficiary count is not summed into a unique-patient denominator.
+
+## Verified population
+
+| Measure | Actual result |
+| --- | ---: |
+| HCPCS input rows | 238,015,729 |
+| Selected rows | 229,765,307 |
+| Unusable billing identity | 7,875,538 |
+| Unsupported code | 374,884 |
+| Complete partitions | 256 / 256 |
+| Qualification elapsed seconds | 837.58 |
+| Qualification peak RSS bytes | 4,584,046,592 |
+
+HCPCS source SHA-256: `f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94`. All source rows reconcile to selected rows plus disjoint primary exclusions. Original publisher row groups and row positions remain in the external typed partitions. The measured qualification code commit was `411fb3b6d70943759cb4d0158f9a92eb9a5bbfb6`.
+
+The official OIG current exclusion snapshot was downloaded and pinned: 10,802,977 bytes, SHA-256 `7483d47bc48734f7955095d51d13dd1111b11cc8a60f54ebe894806e6c293c03`. It contained 84,093 records, of which 75,170 lacked a usable structural NPI for exact matching. This snapshot is current-context evidence with incomplete reinstatement/waiver/history coverage; it does not prove a historical payment violation. [Official OIG source](https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv).
+
+## Qualification limits and findings
+
+The first monolithic full-population feature attempt failed at the 2 GiB DuckDB memory limit in approximately 30 seconds. It produced a failed manifest and no publishable finding. The replacement partitions feature work by service family while preserving complete provider histories; final real execution results must be recorded separately from synthetic test success.
+
+No credible multi-provider fraud cluster or independently corroborated new fraud case has been established. The identification goal remains unmet. No provider accusation, model promotion, population precision/recall or financial recovery claim follows from these counts.
+
+The remaining evidence needs are a qualified clinical service-family mapping; historical exclusion/reinstatement/waiver coverage; documented exact-NPI case identities and conduct intervals, including at least five observable held-out cases; and two distinct authenticated reviewers checking member-level evidence and plausible benign explanations. Missing evidence must remain unknown. The software can autonomously process and rank observations, but cannot fabricate those facts or reviewers.
+
+The binding method is [the investigation design](../../design/TRYHARDER_INVESTIGATION.md), and operational instructions are in [the runbook](../../runbooks/tryharder-investigation.md). Per-story verification and limitations are recorded under `docs/implementation/TRYHARDER_01.md` through `TRYHARDER_12.md`. All original data, curated populations, fitted models and dossiers remain in configured external storage.

@@ -64,3 +64,14 @@ def test_training_support_shortfall_is_explicit(investigation_env):
     assert 'insufficient_training_support' in result['reasons']
     assert result['coverage']['scored_observations']==0
     assert result['coverage']['not_evaluable_observations']==396
+
+
+def test_all_missing_optional_training_feature_retains_missingness(investigation_env):
+    from fraud_scout.investigations.model_runner import fit_score_population
+    e=investigation_env;f=synthetic_features(e)
+    rows=pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist()
+    rows=[r|{'year_ratio':None} for r in rows]
+    path=Path(e['settings']['build_root'])/'missing.parquet';pq.write_table(pa.Table.from_pylist(rows),path)
+    f=make_manifest('features',e['protocol'],f['payload']|dict(feature_partitions=[store(path,e['settings']['artifact_root'])]))
+    result=fit_score_population(f,e['protocol'],e['settings'])
+    assert result['state']=='complete' and result['coverage']['scored_observations']==400

@@ -1,5 +1,6 @@
 """Separate documented outcomes from allegations and unverifiable identity matches."""
 from fraud_scout.contracts.identity import canonical_id
+from datetime import date
 from fraud_scout.curation.common import npi
 from fraud_scout.investigations.io import load_json
 from fraud_scout.storage.artifacts import verify_artifact
@@ -15,7 +16,12 @@ def qualify_cases(records,known_at,seed):
         if not document or not verify_artifact(document) or document.get('bytes',0)>16*1024**2:
             reasons.append('primary_document_unavailable')
         elif identity not in artifact_path(document).read_text(errors='replace'):reasons.append('npi_not_in_document')
-        if not record.get('conduct_start') or not record.get('conduct_end'):reasons.append('conduct_interval_unverified')
+        try:
+            start=date.fromisoformat(record.get('conduct_start',''));end=date.fromisoformat(record.get('conduct_end',''))
+            if start>end:raise ValueError('Conduct interval reversed')
+        except (ValueError,TypeError):reasons.append('conduct_interval_unverified')
+        if record.get('program')!='Medicaid' or not set(record.get('roles',[]))&{'billing','servicing'}:reasons.append('program_or_role_unqualified')
+        if not record.get('hcpcs_codes') and not record.get('families'):reasons.append('service_scope_unqualified')
         key=canonical_id('case_benchmark',{'id':record.get('id'),'npi':identity,'seed':seed})
         result.append(record|{'case_key':key,'known_at':known_at,'eligible':not reasons,'reasons':reasons,'split':'unresolved'})
     # Whole NPI groups stay together; the held-out selection is frozen before model work.

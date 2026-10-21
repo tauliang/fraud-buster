@@ -7,7 +7,9 @@ from fraud_scout.investigations.protocol import freeze_protocol
 
 
 @pytest.fixture
-def investigation_env(tmp_path):
+def investigation_env(tmp_path,monkeypatch):
+    # Synthetic contracts use placeholder commit/lock IDs; production execution has no bypass.
+    monkeypatch.setattr("fraud_scout.investigations.campaign.verify_execution",lambda config:None)
     settings={k:str(tmp_path/k) for k in ('raw_root','build_root','artifact_root','reference_root')}
     for v in settings.values():Path(v).mkdir()
     rows=[]

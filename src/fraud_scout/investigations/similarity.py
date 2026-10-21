@@ -27,7 +27,10 @@ def similarity_rows(rows,values,scope,cfg):
 
 def cluster_similarity(scores,features,protocol,settings):
     cfg=config(protocol);require_inputs(protocol,scores,features)
-    models=load_json(scores['payload']['model_artifacts'][0])['models'];by_family={m['family']:m for m in models};outputs=[];reasons=[]
+    by_family={}
+    for artifact in scores['payload']['model_artifacts']:
+        for m in load_json(artifact)['models']:by_family[m['family']]={k:m[k] for k in ('family','artifact','features','model_lock_hash')}
+    outputs=[];reasons=[]
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings,Path(folder)) as db:
             db.execute(f'CREATE VIEW features AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
