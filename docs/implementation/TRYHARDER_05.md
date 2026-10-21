@@ -1,0 +1,9 @@
+# Iteration 5: Qualified anomaly ranking
+
+Added deterministic provider/year sampling with inclusion probabilities, training-only median imputation and robust scaling, and locked scikit-learn 1.7.2 Isolation Forest (256 trees, max_samples=256, seed 77, two jobs). Models require at least 100 distinct training providers and at most 20,000 training observations. All evaluable observations in supported families are scored in bounded Arrow batches. Unsupported cohorts remain explicitly not evaluable. Deterministic concerns remain eligible for seed selection even without model support. Per-family/month seed selection reserves half the budget for deterministic concerns, then model-only ranks, with stable backfill.
+
+Model metadata retains training observation IDs, probabilities, feature order, preprocessing hash, exact optional lock hash and package versions. Deserialization checks the trusted artifact root, integrity, schema and runtime lock first. Existing fixture model activation remains unchanged and blocked for live use. NetworkX 3.6 is pinned without changing sklearn.
+
+Behavioral RED: the initial stub returned blocked instead of a complete qualified score population. GREEN: 53 tests including existing model regressions; 97.25% combined new-module coverage (model runner 97%, sampling 100%). Tests verify future extremes do not affect training transforms, all 400 eligible observations are scored through seven-row batches, budgets account for unselected observations, corrupt/untrusted artifacts are rejected, and 99-provider cohorts are not scored.
+
+This is shadow ranking, not model promotion. Unseen-entity evaluation and pre-pandemic sensitivity are not established by these software tests. Optional LOF is not enabled. Full real-population results, reviewed incremental yield, and benchmark sufficiency remain pending; no fraud-probability or detection-performance claim is made.

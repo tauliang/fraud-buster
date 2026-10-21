@@ -1,0 +1,108 @@
+"""Source-qualified train-only anomaly ranking; scores are never fraud probabilities."""
+import pickle
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import RobustScaler
+from sklearn.ensemble import IsolationForest
+from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.storage.artifacts import verify_artifact
+from fraud_scout.storage.mounts import artifact_path
+from fraud_scout.models.experiments import _model_lock
+from fraud_scout.investigations.io import config,require_inputs,engine,parquet_sql,literal,store,store_json,load_json
+from fraud_scout.investigations.contracts import make_manifest
+from fraud_scout.investigations.sampling import training_query
+from fraud_scout.investigations.hypotheses import FEATURES
+
+
+def matrix(rows):
+    return np.array([[r.get(k) if r.get(k) is not None else np.nan for k in FEATURES] for r in rows],dtype=np.float64)
+
+
+def load_trusted_model(model,settings):
+    artifact=model['artifact'];root=Path(settings['artifact_root']).resolve()
+    if model['features']!=FEATURES or Path(artifact['root']).resolve()!=root or not verify_artifact(artifact) or artifact['bytes']>64*1024**2:
+        raise ValueError('Untrusted model artifact or schema')
+    lock_hash,_=_model_lock()
+    if model['model_lock_hash']!=lock_hash:raise ValueError('Model runtime differs')
+    # Only internal immutable manifests under the configured trusted root reach this loader.
+    return pickle.loads(artifact_path(artifact).read_bytes())
+
+
+def select_seeds(db,cfg,features):
+    db.execute(f'CREATE VIEW rules AS SELECT DISTINCT observation_id FROM {parquet_sql(features["payload"]["rule_candidates"])}')
+    db.execute("""CREATE VIEW seed_pool AS SELECT f.observation_id,f.billing_npi,f.hcpcs,f.family,f.service_month,f.period_status,
+        s.anomaly_score,s.training_member,r.observation_id IS NOT NULL AS deterministic FROM feature_source f
+        LEFT JOIN scores s USING(observation_id) LEFT JOIN rules r USING(observation_id)
+        WHERE s.observation_id IS NOT NULL OR r.observation_id IS NOT NULL""")
+    groups=db.execute('SELECT DISTINCT family,service_month FROM seed_pool ORDER BY 1,2').fetchall();result=[]
+    for family,month in groups:
+        budget=cfg['seed_budget']
+        scope=f"family={literal(family)} AND service_month={literal(month)}"
+        db.execute(f"CREATE OR REPLACE TEMP TABLE ranked_scope AS SELECT s.* FROM seed_pool s WHERE {scope}")
+        count=db.execute('SELECT count(*) FROM ranked_scope').fetchone()[0]
+        chosen=db.execute(f"SELECT * FROM ranked_scope WHERE deterministic ORDER BY anomaly_score DESC,observation_id LIMIT {budget//2}").to_arrow_table().to_pylist()
+        chosen.extend(db.execute(f"SELECT * FROM ranked_scope WHERE NOT deterministic ORDER BY anomaly_score DESC,observation_id LIMIT {budget-len(chosen)}").to_arrow_table().to_pylist())
+        ids={r['observation_id'] for r in chosen}
+        if len(chosen)<budget:
+            excluded=','.join(literal(x) for x in sorted(ids)) or "''"
+            chosen.extend(db.execute(f"SELECT * FROM ranked_scope WHERE observation_id NOT IN ({excluded}) ORDER BY anomaly_score DESC,observation_id LIMIT {budget-len(chosen)}").to_arrow_table().to_pylist())
+        seeds=[r|{'selection_reason':'deterministic_concern' if r['deterministic'] else 'model_only'} for r in chosen]
+        result.append(dict(family=family,service_month=month,seeds=seeds,eligible_observations=count,unselected_observations=count-len(seeds),
+                           selection_policy='stable_rank_half_deterministic_then_model_only_with_backfill',evaluation='temporal_continuation_unseen_entity_not_established'))
+    return result
+
+
+def fit_score_population(features,protocol,settings):
+    cfg=config(protocol);require_inputs(protocol,features)
+    lock_hash,packages=_model_lock()
+    if len(FEATURES)>cfg['feature_limit']:raise ValueError('Feature budget exceeded')
+    models=[];outputs=[];reasons=[];not_evaluable=0;scored=0
+    with TemporaryDirectory(dir=settings['build_root']) as folder:
+        work=Path(folder)
+        with engine(settings,work) as db:
+            db.execute(f'CREATE VIEW feature_source AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
+            families=[r[0] for r in db.execute('SELECT DISTINCT family FROM feature_source ORDER BY 1').fetchall()]
+            not_evaluable=db.execute("SELECT count(*) FROM feature_source WHERE eligibility!='evaluable'").fetchone()[0]
+            for index,family in enumerate(families):
+                training=db.execute(training_query(family,cfg)).to_arrow_table().to_pylist()
+                if len({r['billing_npi'] for r in training})<cfg['min_training_providers']:
+                    reasons.append('insufficient_training_support')
+                    not_evaluable+=db.execute("SELECT count(*) FROM feature_source WHERE family=? AND eligibility='evaluable'",[family]).fetchone()[0];continue
+                imputer=SimpleImputer(strategy='median',keep_empty_features=True,add_indicator=True)
+                train=imputer.fit_transform(matrix(training));scaler=RobustScaler();train=scaler.fit_transform(train)
+                if train.shape[1]>24:raise ValueError('Transformed feature budget exceeded')
+                model=IsolationForest(n_estimators=256,max_samples=256,contamination='auto',random_state=cfg['seed'],n_jobs=2).fit(train)
+                path=work/f'model-{index}.pickle';path.write_bytes(pickle.dumps((imputer,scaler,model),protocol=5));artifact=store(path,settings['artifact_root'])
+                metadata=dict(family=family,artifact=artifact,features=FEATURES,training_rows=len(training),training_ids=[r['observation_id'] for r in training],
+                    sampling=[dict(observation_id=r['observation_id'],inclusion_probability=r['inclusion_probability']) for r in training],
+                    transform_hash=canonical_id('training_transform',dict(medians=imputer.statistics_.tolist(),center=scaler.center_.tolist(),scale=scaler.scale_.tolist())),
+                    model_lock_hash=lock_hash,packages=packages,training_end=cfg['training_end'],evaluation='temporal_continuation',unseen_entity_status='not_evaluated')
+                models.append(metadata)
+                reader=db.execute(f"SELECT * FROM feature_source WHERE family={literal(family)} AND eligibility='evaluable' ORDER BY observation_id").to_arrow_reader(cfg['score_batch_rows'])
+                out=work/f'scores-{index}.parquet';writer=None
+                try:
+                    for batch in reader:
+                        rows=batch.to_pylist();values=scaler.transform(imputer.transform(matrix(rows)));scores=-model.score_samples(values)
+                        records=[{k:r[k] for k in ('observation_id','billing_npi','hcpcs','family','service_month','period_status')}|
+                                 dict(anomaly_score=float(score),training_member=r['service_month']<=cfg['training_end']) for r,score in zip(rows,scores)]
+                        table=pa.Table.from_pylist(records)
+                        if writer is None:writer=pq.ParquetWriter(out,table.schema,compression='zstd')
+                        writer.write_table(table);scored+=len(records)
+                finally:
+                    if writer:writer.close()
+                outputs.append(store(out,settings['artifact_root']))
+            if outputs:
+                db.execute(f'CREATE VIEW scores AS SELECT * FROM {parquet_sql(outputs)}');selection=select_seeds(db,cfg,features)
+            else:
+                db.execute("CREATE VIEW scores AS SELECT observation_id,NULL::DOUBLE AS anomaly_score,NULL::BOOLEAN AS training_member FROM feature_source WHERE false")
+                selection=select_seeds(db,cfg,features)
+    model_index=store_json(dict(models=models,feature_manifest_id=features['manifest_id'],model_lock_hash=lock_hash),settings)
+    selected=sum(r['anomaly_score'] is not None for x in selection for r in x['seeds'])
+    payload=dict(model_artifacts=[model_index],score_partitions=outputs,selection=[store_json(x,settings) for x in selection])
+    return make_manifest('scores',protocol,payload,dict(eligible_observations=scored,scored_observations=scored,not_evaluable_observations=not_evaluable,
+                         unselected_observations=scored-selected,scope='complete_qualified_feature_population_by_family'),inputs=[features['manifest_id']],
+                         reasons=sorted(set(reasons+['shadow_model_not_promoted'])),artifacts=[model_index]+[m['artifact'] for m in models]+outputs+payload['selection'])
