@@ -126,3 +126,57 @@ def test_sensitivity_partitions_each_graph_once_per_parameter_pair(investigation
         assert all(row['previous_jaccard'] == [1.0] * month_index for row in rows)
         assert [row['stable'] for row in rows] == [False] + [month_index == 2] * 50
         assert [row['hub_removed_largest_component'] for row in rows] == [1] + [0] * 50
+
+
+def test_community_reads_all_and_only_matching_edges_with_the_full_union_schema(investigation_env, monkeypatch):
+    from fraud_scout.investigations import communities
+    from fraud_scout.investigations.io import config, engine, parquet_sql
+    from fraud_scout.investigations.selections import selection_cohorts
+    from fraud_scout.storage.mounts import artifact_path
+
+    e = investigation_env
+    f, s, r = graph_inputs(e)
+    settings, protocol = e['settings'], e['protocol']
+    rows = pq.read_table(artifact_path(f['payload']['edge_partitions'][0])).to_pylist()
+    extras = [rows[0] | dict(family='unrelated', released_lines=0.5, provenance_only='unselected')]
+    artifacts = []
+    for index, values in enumerate([rows[::2], rows[1::2], extras]):
+        path = Path(settings['build_root']) / f'scoped-edges-{index}.parquet'
+        pq.write_table(pa.Table.from_pylist(values), path)
+        artifacts.append(store(path, settings['artifact_root']))
+    features = make_manifest('features', protocol, f['payload'] | {'edge_partitions':artifacts})
+    graph = communities.observed_graph
+    with engine(settings, Path(settings['build_root'])) as db:
+        expected = [graph(db, parquet_sql(artifacts), features['manifest_id'], cohort, config(protocol))[0]
+                    for cohort in selection_cohorts(s)]
+
+    planned = []
+    def trace(db, source, *args, **kwargs):
+        planned.append(source)
+        return graph(db, source, *args, **kwargs)
+    monkeypatch.setattr(communities, 'observed_graph', trace)
+
+    result = discover_communities(features, s, r, protocol, settings)
+    actual = [load_json(a) for a in result['payload']['graphs']]
+    assert actual == expected
+    assert all(edge['provenance_only'] is None for g in actual for edge in g['directed_edges'])
+    assert all(artifacts[0]['sha256'] in source and artifacts[1]['sha256'] in source
+               and artifacts[2]['sha256'] not in source for source in planned)
+
+
+@pytest.mark.parametrize('no_edge_partitions', (False, True))
+def test_family_with_no_edge_rows_retains_its_declared_isolate(investigation_env, no_edge_partitions):
+    e = investigation_env
+    f, s, r = graph_inputs(e)
+    settings, protocol = e['settings'], e['protocol']
+    if no_edge_partitions:
+        f = make_manifest('features', protocol, f['payload'] | {'edge_partitions':[]})
+    selection = store_json(dict(family='no-edges',service_month='2022-01',seeds=[dict(billing_npi='verified-seed')]), settings)
+    s = make_manifest('scores', protocol, s['payload'] | {'selection':[selection]})
+    result = discover_communities(f, s, r, protocol, settings)
+
+    [graph] = [load_json(a) for a in result['payload']['graphs']]
+    assert graph['seeds'] == graph['nodes'] == ['verified-seed']
+    assert graph['directed_edges'] == graph['analytical_edges'] == []
+    assert graph['boundary'] == {'verified-seed': {'external_neighbors':0, 'global_neighbors':0}}
+    assert graph['analytical_strengths'] == {'verified-seed':0}

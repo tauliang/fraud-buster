@@ -8,10 +8,19 @@ import networkx as nx
 
 from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.detection.growth import month_index
+from fraud_scout.investigations.cohort_io import family_sources
 from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.graph_stability import partition, sensitivity_results
-from fraud_scout.investigations.io import config, engine, literal, parquet_sql, require_inputs, store_json
+from fraud_scout.investigations.io import config, engine, literal, require_inputs, store_json
 from fraud_scout.investigations.selections import selection_cohorts
+
+
+_EMPTY_EDGES = """(SELECT NULL::VARCHAR AS source_npi, NULL::VARCHAR AS target_npi,
+    NULL::VARCHAR AS source_role, NULL::VARCHAR AS target_role, NULL::VARCHAR AS hcpcs,
+    NULL::VARCHAR AS family, NULL::VARCHAR AS service_month, NULL::BIGINT AS released_lines,
+    NULL::BIGINT AS original_cells, NULL::VARCHAR AS edge_type, NULL::BIGINT AS source_global_degree,
+    NULL::BIGINT AS target_global_degree, NULL::HUGEINT AS source_global_strength,
+    NULL::HUGEINT AS target_global_strength WHERE FALSE)"""
 
 
 def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False):
@@ -85,10 +94,11 @@ def discover_communities(features, scores, references, protocol, settings):
     if version('networkx') != '3.6':
         raise ValueError('Graph runtime does not match lock')
     graphs, memberships, stability, history = [], [], [], {}
-    source = parquet_sql(features['payload']['edge_partitions'])
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings, Path(folder)) as db:
+            sources = family_sources(db, features['payload']['edge_partitions'])
             for selection in selection_cohorts(scores):
+                source = sources.get(selection['family'], _EMPTY_EDGES)
                 descriptor, over_budget = observed_graph(db, source, features['manifest_id'], selection, cfg)
                 if over_budget is not None:
                     coverage = dict(scope='requested_complete_one_hop_neighborhood', metrics=over_budget)

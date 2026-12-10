@@ -5,8 +5,9 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from sklearn.cluster import HDBSCAN
 from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.investigations.cohort_io import family_sources
 from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,engine,parquet_sql,literal
+from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,engine,literal
 from fraud_scout.investigations.model_runner import load_trusted_model,matrix
 from fraud_scout.investigations.selections import selection_cohorts
 
@@ -36,13 +37,22 @@ def cluster_similarity(scores,features,protocol,settings):
     outputs = []
     reasons = set()
     parameters = dict(min_cluster_size=5, min_samples=5, method='eom')
+    partitions = features['payload']['feature_partitions']
+    if not partitions:
+        raise ValueError('Parquet population is empty')
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings,Path(folder)) as db:
-            db.execute(f'CREATE VIEW features AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
+            sources = family_sources(db, partitions)
+            current_family = None
+            imputer = scaler = None
             for selection in selection_cohorts(scores):
                 scope = {key: selection[key] for key in ('family', 'service_month')}
+                family = scope['family']
+                if family != current_family:
+                    current_family = family
+                    imputer = scaler = None
                 seeds = selection['seeds']
-                model = by_family.get(scope['family'])
+                model = by_family.get(family)
                 if len(seeds) > cfg['max_similarity_rows']:
                     return make_manifest('similarity', protocol, None, state='blocked', reasons=['blocked_similarity_budget'])
                 if seeds and model is None:
@@ -51,6 +61,11 @@ def cluster_similarity(scores,features,protocol,settings):
 
                 memberships = []
                 if seeds:
+                    if imputer is None:
+                        source = sources.get(family)
+                        if source is None:
+                            raise ValueError('Similarity cohort coverage differs')
+                        db.execute(f'CREATE OR REPLACE TEMP VIEW features AS SELECT * FROM {source}')
                     expected_ids = sorted({row['observation_id'] for row in seeds})
                     ids = ','.join(literal(observation_id) for observation_id in expected_ids)
                     rows = db.execute(f'''SELECT * FROM features WHERE family=? AND service_month=?
@@ -58,7 +73,8 @@ def cluster_similarity(scores,features,protocol,settings):
                         [scope['family'], scope['service_month']]).to_arrow_table().to_pylist()
                     if len(expected_ids) != len(seeds) or [row['observation_id'] for row in rows] != expected_ids:
                         raise ValueError('Similarity cohort coverage differs')
-                    imputer, scaler, _ = load_trusted_model(model, settings)
+                    if imputer is None:
+                        imputer, scaler = load_trusted_model(model, settings)[:2]
                     values = scaler.transform(imputer.transform(matrix(rows)))
                     memberships = similarity_rows(rows, values, scope, cfg)
 
