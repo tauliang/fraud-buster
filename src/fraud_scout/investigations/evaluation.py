@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from fraud_scout.investigations.assessment import authenticated_reviews
 from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,engine,parquet_sql,literal
 from fraud_scout.investigations.contracts import make_manifest
+from fraud_scout.investigations.entity_groups import RELATED_BASIS
 
 
 def promotion_gate(cases,records,budget=20):
@@ -73,6 +74,28 @@ def case_observable(db,case,cfg):
         [case.get('npi'),cfg['validation_end'],cfg['test_end'],case.get('conduct_start'),case.get('conduct_end')]).fetchone()[0])
 
 
+def _sensitivity_summary(scores, cases, cfg):
+    sensitivities = [m.get('sensitivity', {}) for a in scores['payload']['model_artifacts'] for m in load_json(a)['models']]
+    holdouts = [s.get('billing_entity_holdout', {}) for s in sensitivities]
+    documented = sum(r.get('status') == 'evaluated_documented_groups_with_npi_fallback' for r in holdouts)
+    summary = dict(billing_npi_holdout_cohorts=sum(r.get('scored_observations', 0) > 0 for r in holdouts) - documented,
+                   prepandemic_cohorts=sum(s.get('prepandemic', {}).get('scored_observations', 0) > 0 for s in sensitivities),
+                   related_organization_groups='unqualified', fraud_accuracy='not_established')
+    if any(spec['kind'] == 'organization' for spec in cfg['references']):
+        grouped = sum(r.get('organization_group_coverage', {}).get('grouped_observations', 0) for r in holdouts)
+        total = scores['coverage']['scored_observations']
+        eligible = {r['npi'] for r in cases if r['eligible']}
+        grouped_cases = {r['npi'] for r in cases if r['eligible'] and r.get('identity_group_basis') == RELATED_BASIS}
+        summary.update(
+            related_organization_groups='partially_qualified' if grouped or grouped_cases else 'unqualified',
+            documented_group_policy_cohorts=documented,
+            organization_group_coverage=dict(grouped_observations=grouped, ungrouped_observations=total-grouped),
+            benchmark_group_coverage=dict(grouped_eligible_npis=len(grouped_cases),
+                                          ungrouped_eligible_npis=len(eligible-grouped_cases)),
+        )
+    return summary
+
+
 def evaluate_campaign(features,scores,assessments,references,reviews,protocol,settings):
     cfg=config(protocol);require_inputs(protocol,features,scores,assessments,references)
     cases=[r for a in references['payload']['case_benchmark'] for r in load_json(a)]
@@ -113,8 +136,7 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
     result['review_availability']=dict(available_count=available_count,unavailable_count=len(unavailable),unavailable=unavailable)
     if unavailable:
         result['status']='shadow';result['reasons'].append('selected_workload_evidence_unavailable')
-    sensitivities=[m.get('sensitivity',{}) for a in scores['payload']['model_artifacts'] for m in load_json(a)['models']]
-    result.update(sensitivity=dict(billing_npi_holdout_cohorts=sum(s.get('billing_entity_holdout',{}).get('scored_observations',0)>0 for s in sensitivities),prepandemic_cohorts=sum(s.get('prepandemic',{}).get('scored_observations',0)>0 for s in sensitivities),related_organization_groups='unqualified',fraud_accuracy='not_established'),benchmark_observability=cases,selection_hash=selection_hash,retrospective_case_reconstruction=True,historical_detection_simulation='not_established',unseen_entity_evaluation='not_established',
+    result.update(sensitivity=_sensitivity_summary(scores,cases,cfg),benchmark_observability=cases,selection_hash=selection_hash,retrospective_case_reconstruction=True,historical_detection_simulation='not_established',unseen_entity_evaluation='not_established',
                   preliminary_2024='separate_sensitivity_not_in_primary_yield',prepandemic_sensitivity='not_established',selection=selection)
     # Missing entity-heldout/sensitivity evidence prevents broad promotion even with selected review yield.
     if result['status']=='pilot':result['status']='shadow';result['reasons'].append('entity_holdout_and_prepandemic_sensitivity_not_established')

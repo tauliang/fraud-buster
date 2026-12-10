@@ -370,3 +370,80 @@ def test_resume_accepts_real_training_provider_shortfall_after_capped_sampling(i
     assert fresh['state'] == 'complete'
     assert fresh['coverage']['metrics']['unsupported_observations'] == 500
     assert fit_score_population(features, e['protocol'], e['settings']) == fresh
+
+
+def test_documented_related_npis_share_holdout_fit_and_future_scores(investigation_env, monkeypatch):
+    from fraud_scout.curation.common import npi
+    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_scout.investigations.curation import qualify_population
+    from fraud_scout.investigations.evaluation import evaluate_campaign
+    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_scout.investigations.model_runner import fit_score_population, heldout_entity
+    from fraud_scout.investigations.protocol import freeze_protocol
+    from fraud_scout.investigations.references import qualify_references
+    from test_references import install_synthetic_curator, organization_record, organization_spec
+
+    e = investigation_env
+    install_synthetic_curator(e, monkeypatch)
+    settings = e['settings']
+    cfg = e['protocol']['payload']['config']
+    candidates = [str(i) for i in range(1000000000, 1000000200) if npi(str(i))[1] == 'structurally_valid']
+    pair = [next(n for n in candidates if heldout_entity(n, cfg['seed']) == expected) for expected in (False, True)]
+    organization = organization_spec(e, [organization_record(e, *pair)])
+    e['protocol'] = protocol = freeze_protocol(cfg | {'references': [*cfg['references'], organization]}, settings)
+    refs = qualify_references(protocol, settings)
+    qualified = qualify_population(protocol, settings)
+    lineage_features = build_investigation_features(qualified, refs, protocol, settings)
+    synthetic = synthetic_features(e, providers=200)
+    source = pq.read_table(artifact_path(synthetic['payload']['feature_partitions'][0]))
+    replace = dict(zip(('provider-0', 'provider-1'), pair, strict=True))
+    rows = [row | {'billing_npi': replace.get(row['billing_npi'], row['billing_npi'])} for row in source.to_pylist()]
+    fixture = Path(settings['build_root']) / 'related-provider-features.parquet'
+    pq.write_table(pa.Table.from_pylist(rows, schema=source.schema), fixture)
+    payload = synthetic['payload'] | {'feature_partitions': [store(fixture, settings['artifact_root'])]}
+    feature = make_manifest('features', protocol, payload, inputs=lineage_features['input_ids'],
+                            artifacts=[lineage_features['artifacts'][0], *[a for items in payload.values() for a in items]])
+
+    scores = fit_score_population(feature, protocol, settings)
+    descriptor = load_json(scores['payload']['model_artifacts'][0])['models'][0]
+    sensitivity = descriptor['sensitivity']['billing_entity_holdout']
+    score_table = pq.read_table(artifact_path(scores['payload']['score_partitions'][0]))
+    score_rows = score_table.to_pylist()
+    fit_ids = set(sensitivity['training_ids'])
+    included = {row['billing_npi'] for row in score_rows if row['billing_npi'] in pair and row['observation_id'] in fit_ids}
+    heldout = {row['billing_npi'] for row in score_rows if row['billing_npi'] in pair and row['entity_holdout_score'] is not None}
+    assert (included, heldout) in [(set(pair), set()), (set(), set(pair))]
+    assert sensitivity['related_organization_groups'] == 'partially_qualified'
+    assert sensitivity['organization_group_coverage'] == {'grouped_observations': 8, 'ungrouped_observations': 792}
+    group_artifact = refs['payload']['identity_facts'][-1]
+    assert sensitivity['organization_group_artifact'] == group_artifact['sha256']
+    assert sensitivity['organization_curator_key_fingerprint'] == load_json(group_artifact)['curator_key_fingerprint']
+    assert fit_score_population(feature, protocol, settings) == scores
+    with monkeypatch.context() as altered:
+        altered.delenv('FRAUD_SCOUT_REFERENCE_CURATOR_PUBLIC_KEY')
+        with pytest.raises(ValueError, match='group artifact differs from verified sources'):
+            fit_score_population(feature, protocol, settings)
+    assessments = make_manifest('assessments', protocol, dict(clusters=[], member_assessments=[]))
+    evaluation = evaluate_campaign(feature, scores, assessments, refs, None, protocol, settings)
+    metrics = load_json(evaluation['payload']['metrics'][0])
+    assert metrics['sensitivity']['related_organization_groups'] == 'partially_qualified'
+    assert metrics['sensitivity']['organization_group_coverage'] == sensitivity['organization_group_coverage']
+    assert metrics['sensitivity']['documented_group_policy_cohorts'] == 1
+
+    # Swap one verified member's score eligibility with another future row.
+    # Counts and frozen training/selection metadata still match the real checkpoint.
+    related = next(row for row in score_rows if row['billing_npi'] in pair and not row['training_member'])
+    unrelated = next(row for row in score_rows if row['billing_npi'] not in pair and not row['training_member']
+                     and (row['entity_holdout_score'] is None) != (related['entity_holdout_score'] is None))
+    related['entity_holdout_score'], unrelated['entity_holdout_score'] = unrelated['entity_holdout_score'], related['entity_holdout_score']
+    changed = Path(settings['build_root']) / 'wrong-group-eligibility.parquet'
+    pq.write_table(pa.Table.from_pylist(score_rows, schema=score_table.schema), changed)
+    key = _checkpoint_key(e, feature, 'family')
+    checkpoint = load_unit(key, settings)
+    checkpoint['artifacts']['score_partitions'] = [store(changed, settings['artifact_root'])]
+    reuse = Path(settings['build_root']) / 'group-checkpoint-reuse'
+    reuse.mkdir()
+    reuse_settings = settings | {'build_root': str(reuse)}
+    commit_unit(key, checkpoint, reuse_settings)
+    with pytest.raises(ValueError, match='Scoring checkpoint.*holdout'):
+        fit_score_population(feature, protocol, reuse_settings)

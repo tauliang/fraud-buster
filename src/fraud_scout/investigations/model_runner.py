@@ -30,6 +30,7 @@ from fraud_scout.investigations.checkpoints import commit_unit, execution_policy
 from fraud_scout.investigations.sampling import training_query
 from fraud_scout.investigations.selections import persist_cohorts
 from fraud_scout.investigations.hypotheses import FEATURES
+from fraud_scout.investigations.entity_groups import feature_grouping
 
 
 def matrix(rows):
@@ -39,6 +40,24 @@ def matrix(rows):
 @lru_cache(maxsize=131_072)
 def heldout_entity(npi,seed):
     return int(canonical_id('billing_entity_holdout',dict(npi=npi,seed=seed))[:8],16)%5==0
+
+
+@dataclass(frozen=True)
+class HoldoutGrouping:
+    artifact_id: str | None
+    members: dict[str, str]
+    curator_key_fingerprint: str | None
+
+    def is_heldout(self, npi, seed):
+        return heldout_entity(self.members.get(npi, npi), seed)
+
+    def metadata(self, grouped, total):
+        if self.artifact_id is None:
+            return {}
+        return dict(organization_group_artifact=self.artifact_id,
+                    organization_curator_key_fingerprint=self.curator_key_fingerprint,
+                    related_organization_groups='partially_qualified' if grouped else 'unqualified',
+                    organization_group_coverage=dict(grouped_observations=grouped, ungrouped_observations=total-grouped))
 
 
 def fitted_model(rows,cfg):
@@ -53,9 +72,10 @@ def training_transform_hash(imputer,scaler):
     return canonical_id('training_transform',dict(medians=[float(x) if math.isfinite(x) else None for x in imputer.statistics_],center=scaler.center_.tolist(),scale=scaler.scale_.tolist()))
 
 
-def sensitivity_samples(training, cfg):
+def sensitivity_samples(training, cfg, grouping):
+    heldout = grouping.is_heldout if grouping.members else heldout_entity
     return (
-        ('billing_entity_holdout', [r for r in training if not heldout_entity(r['billing_npi'], cfg['seed'])]),
+        ('billing_entity_holdout', [r for r in training if not heldout(r['billing_npi'], cfg['seed'])]),
         ('prepandemic', [r for r in training if r['service_month'] < '2020-01']),
     )
 
@@ -64,9 +84,9 @@ def training_provider_count(rows):
     return len({r['billing_npi'] for r in rows if r['billing_npi'] is not None})
 
 
-def fit_sensitivity(training,cfg,work,index,settings,lock_hash):
+def fit_sensitivity(training,cfg,work,index,settings,lock_hash,grouping):
     variants={};metadata={};files=[]
-    for name,rows in sensitivity_samples(training, cfg):
+    for name,rows in sensitivity_samples(training, cfg, grouping):
         if training_provider_count(rows)<cfg['min_training_providers']:
             metadata[name]=dict(status='not_evaluable_training_support',training_rows=len(rows),scored_observations=0);continue
         fitted=fitted_model(rows,cfg);imputer,scaler,_=fitted
@@ -204,7 +224,7 @@ def select_seeds(db, cfg, features, *, family=None, scored_family=None):
                    evaluation='temporal_continuation_unseen_entity_not_established')
 
 
-def score_family(db, family, training, cfg, work, settings, feature_id, lock_hash, packages):
+def score_family(db, family, training, cfg, work, settings, feature_id, lock_hash, packages, grouping):
     imputer, scaler, model = fitted_model(training, cfg)
     transformed_training = scaler.transform(imputer.transform(matrix(training)))
     reference = np.sort(-model.score_samples(transformed_training))
@@ -223,10 +243,12 @@ def score_family(db, family, training, cfg, work, settings, feature_id, lock_has
         evaluation='temporal_continuation',
         unseen_entity_status='billing_npi_sensitivity_separate_related_groups_unqualified',
     )
-    variants, sensitivity, variant_files = fit_sensitivity(training, cfg, work, 0, settings, lock_hash)
+    variants, sensitivity, variant_files = fit_sensitivity(training, cfg, work, 0, settings, lock_hash, grouping)
     metadata['sensitivity'] = sensitivity
+    heldout = grouping.is_heldout if grouping.members else heldout_entity
     out = work / 'scores.parquet'
     scored = 0
+    grouped = 0
     previous_id = None
     with db.execute("""
         SELECT * FROM feature_source WHERE eligibility='evaluable' ORDER BY observation_id
@@ -234,6 +256,8 @@ def score_family(db, family, training, cfg, work, settings, feature_id, lock_has
         with pq.ParquetWriter(out, SCORE_SCHEMA, compression='zstd') as writer:
             for batch in reader:
                 rows = batch.to_pylist()
+                if grouping.members:
+                    grouped += sum(row['billing_npi'] in grouping.members for row in rows)
                 for row in rows:
                     identity = row['observation_id']
                     if identity is None or (previous_id is not None and identity <= previous_id):
@@ -254,7 +278,7 @@ def score_family(db, family, training, cfg, work, settings, feature_id, lock_has
                     indices = [
                         i for i, row in enumerate(rows)
                         if row['service_month'] > cfg['training_end']
-                        and (name != 'billing_entity_holdout' or heldout_entity(row['billing_npi'], cfg['seed']))
+                        and (name != 'billing_entity_holdout' or heldout(row['billing_npi'], cfg['seed']))
                     ]
                     if not indices:
                         continue
@@ -269,6 +293,12 @@ def score_family(db, family, training, cfg, work, settings, feature_id, lock_has
     for value in sensitivity.values():
         if value['scored_observations'] == 0 and value['status'].startswith('evaluated'):
             value['status'] = 'not_evaluable_future_support'
+    holdout = sensitivity['billing_entity_holdout']
+    if grouped:
+        metadata['unseen_entity_status'] = 'sensitivity_with_documented_group_coverage'
+        if holdout['status'] == 'evaluated_billing_npi_groups':
+            holdout['status'] = 'evaluated_documented_groups_with_npi_fallback'
+    holdout.update(grouping.metadata(grouped, scored))
 
     scores = store(out, settings['artifact_root'])
     out.unlink()
@@ -289,11 +319,12 @@ def _family_cohorts(db, family, scores, rule_parts, cfg):
                         scored_family=bool(scores))
 
 
-def _fit_family(db, family, unit, rule_parts, training, supported, cfg, work, settings, feature_id, lock_hash, packages):
+def _fit_family(db, family, unit, rule_parts, training, supported, cfg, work, settings, feature_id, lock_hash, packages,
+                grouping):
     metadata, models, scores, scored = [], [], [], 0
     if supported:
         metadata, models, scores, scored = score_family(db, family, training, cfg, work, settings,
-                                                       feature_id, lock_hash, packages)
+                                                       feature_id, lock_hash, packages, grouping)
         if scored != unit.eligible:
             raise ValueError('Scored rows do not match family eligibility')
     selection, selected = persist_cohorts(_family_cohorts(db, family, scores, rule_parts, cfg), settings)
@@ -331,7 +362,7 @@ def _validate_family_result(result, unit, supported):
         raise ValueError('Scoring checkpoint family result is incomplete')
 
 
-def _validate_score_scope(db, artifact, expected_rows):
+def _validate_score_scope(db, artifact, expected_rows, cfg, grouping, holdout_supported):
     if pq.read_schema(artifact_path(artifact)) != SCORE_SCHEMA:
         raise ValueError('Scoring checkpoint score schema differs')
     columns = ','.join(OBSERVATION_COLUMNS)
@@ -352,10 +383,20 @@ def _validate_score_scope(db, artifact, expected_rows):
     for left, right in ((feature_keys, score_keys), (score_keys, feature_keys)):
         if db.execute(f'SELECT 1 FROM {left} ANTI JOIN {right} ON {match} LIMIT 1').fetchone():
             raise ValueError('Scoring checkpoint score identities differ from eligible feature rows')
-    return {'billing_entity_holdout': holdout, 'prepandemic': prepandemic}
+    grouped = 0
+    if grouping.members:
+        grouped, wrong = db.execute(f"""
+            SELECT count(*), count(*) FILTER (WHERE (s.entity_holdout_score IS NOT NULL) <>
+                (a.heldout AND s.service_month > ? AND ?))
+            FROM {source} s JOIN related_holdout_assignments a USING (billing_npi)
+        """, [cfg['training_end'], holdout_supported]).fetchone()
+        if wrong:
+            raise ValueError('Scoring checkpoint documented holdout assignment differs')
+    return {'billing_entity_holdout': holdout, 'prepandemic': prepandemic}, grouped
 
 
-def _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts):
+def _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts,
+                                samples, grouping, grouped, total):
     descriptor = load_json(artifacts['model_artifacts'][0])
     if (not isinstance(descriptor, dict) or descriptor.get('feature_manifest_id') != feature_id
             or descriptor.get('model_lock_hash') != lock_hash or not isinstance(descriptor.get('models'), list)
@@ -382,17 +423,21 @@ def _validate_training_metadata(artifacts, family, training, cfg, feature_id, lo
     sensitivity = model.get('sensitivity')
     if not isinstance(sensitivity, dict) or sensitivity.keys() != sensitivity_counts.keys():
         raise ValueError('Scoring checkpoint sensitivity metadata is incomplete')
-    for name, rows in sensitivity_samples(training, cfg):
+    for name, rows in samples:
         variant = sensitivity[name]
         if (not isinstance(variant, dict) or variant.get('training_rows') != len(rows)
                 or variant.get('scored_observations') != sensitivity_counts[name]):
             raise ValueError('Scoring checkpoint sensitivity denominators differ')
+        if name == 'billing_entity_holdout' and any(variant.get(k) != v for k,v in grouping.metadata(grouped,total).items()):
+            raise ValueError('Scoring checkpoint documented holdout coverage differs')
         if training_provider_count(rows) < cfg['min_training_providers']:
             if (variant.get('status') != 'not_evaluable_training_support'
                     or sensitivity_counts[name] != 0 or 'artifact' in variant):
                 raise ValueError('Scoring checkpoint sensitivity sample is unsupported')
             continue
         status = 'evaluated_billing_npi_groups' if name == 'billing_entity_holdout' else 'evaluated'
+        if name == 'billing_entity_holdout' and grouped:
+            status = 'evaluated_documented_groups_with_npi_fallback'
         if sensitivity_counts[name] == 0:
             status = 'not_evaluable_future_support'
         if (variant.get('status') != status or variant.get('features') != FEATURES
@@ -404,12 +449,16 @@ def _validate_training_metadata(artifacts, family, training, cfg, feature_id, lo
         raise ValueError('Scoring checkpoint model artifacts differ from metadata')
 
 
-def _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash):
+def _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash, grouping):
     artifacts = result['artifacts']
     scores = artifacts['score_partitions']
     if scores:
-        sensitivity_counts = _validate_score_scope(db, scores[0], result['counts']['scored'])
-        _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts)
+        samples = sensitivity_samples(training, cfg, grouping)
+        supported = training_provider_count(samples[0][1]) >= cfg['min_training_providers']
+        total = result['counts']['scored']
+        sensitivity_counts, grouped = _validate_score_scope(db, scores[0], total, cfg, grouping, supported)
+        _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts,
+                                    samples, grouping, grouped, total)
 
     selected = 0
     cohorts = _family_cohorts(db, family, scores, rule_parts, cfg)
@@ -426,6 +475,7 @@ def _fit_score_population(features, protocol, settings, work, *, progress=None):
     require_inputs(protocol, features)
     if features['stage'] != 'features':
         raise ValueError('Scoring requires a qualified feature stage')
+    grouping = HoldoutGrouping(*feature_grouping(features, protocol, cfg, settings['artifact_root']))
     lock_hash, packages = _model_lock()
     if len(FEATURES) > cfg['feature_limit']:
         raise ValueError('Feature budget exceeded')
@@ -441,6 +491,10 @@ def _fit_score_population(features, protocol, settings, work, *, progress=None):
     inventory_summary = []
     outputs = dict(model_artifacts=[], models=[], score_partitions=[], selection=[])
     with engine(settings, work) as db, threadpool_limits(limits=1):
+        if grouping.members:
+            npis = sorted(grouping.members)
+            db.register('related_holdout_assignments', pa.table(dict(
+                billing_npi=npis, heldout=[grouping.is_heldout(npi, cfg['seed']) for npi in npis])))
         families = family_inventory(db, feature_partitions, cfg['training_end'])
         rules = rule_inventory(db, features['payload']['rule_candidates'])
         if progress is not None:
@@ -468,12 +522,12 @@ def _fit_score_population(features, protocol, settings, work, *, progress=None):
             supported = training_provider_count(training) >= cfg['min_training_providers']
             if result is None:
                 result = _fit_family(db, family, unit, rule_parts, training, supported, cfg, work, settings,
-                                     feature_id, lock_hash, packages)
+                                     feature_id, lock_hash, packages, grouping)
                 _validate_family_result(result, unit, supported)
                 commit_unit(unit_key, result, settings)
             else:
                 _validate_family_result(result, unit, supported)
-                _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash)
+                _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash, grouping)
                 if progress is not None:
                     progress['reused_families'] += 1
             if progress is not None:

@@ -9,6 +9,7 @@ from fraud_scout.ingestion.contracts import open_raw
 from fraud_scout.investigations.contracts import Settings,make_manifest
 from fraud_scout.investigations.io import config,store,store_json,digest,load_json
 from fraud_scout.investigations.benchmarks import qualify_cases,split_cases
+from fraud_scout.investigations.entity_groups import build_entity_groups,member_groups
 
 HOSTS={'oig.hhs.gov','www.oig.hhs.gov','download.cms.gov','npiregistry.cms.hhs.gov','www.cms.gov','cms.gov',
        'www.justice.gov','justice.gov','opendata.hhs.gov'}
@@ -41,13 +42,16 @@ def _csv_facts(path):
 def qualify_references(protocol,settings):
     cfg=config(protocol);s=Settings.model_validate(settings);root=Path(s.reference_root or s.raw_root)
     output=dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[])
-    reasons=[];retained=[];input_rows=0;unknown=0;case_rows=[]
+    reasons=[];retained=[];input_rows=0;unknown=0;case_rows=[];organization_sources=[]
     try:
         for spec in cfg['references']:
             with open_raw(root,spec['filename']) as (stream,path):
                 import hashlib
                 if hashlib.file_digest(stream,'sha256').hexdigest()!=spec['sha256']:raise ValueError('Reference integrity differs')
             source=store(path,s.artifact_root);retained.append(source)
+            if spec['kind']=='organization':
+                organization_sources.append((spec,source))
+                continue
             if spec['kind']=='exclusion' and path.suffix.lower()=='.csv':records=list(_csv_facts(path))
             else:
                 if path.stat().st_size>64*1024**2:raise ValueError('Reference JSON exceeds budget')
@@ -77,12 +81,27 @@ def qualify_references(protocol,settings):
                 field='interval_facts' if kind=='exclusion' else 'identity_facts'
                 output[field].append(store_json(rows,settings))
                 if kind=='exclusion':reasons.append('historical_exclusion_coverage_incomplete')
+        related = {}
+        organization_metrics = {}
+        if organization_sources:
+            groups = build_entity_groups(organization_sources,cfg,s.artifact_root)
+            related = member_groups(groups)
+            output['identity_facts'].append(store_json(groups,settings))
+            documents = {row['document']['sha256']:row['document'] for row in groups['evidence']}
+            retained.extend(documents[k] for k in sorted(documents))
+            input_rows += groups['input_records']
+            unknown += groups['rejected_records']
+            organization_metrics = dict(documented_organization_groups=len(groups['groups']),
+                                        documented_organization_npis=len(related),
+                                        unresolved_organization_components=groups['conflicted_components'])
+            if not related:reasons.append('related_organization_groups_unqualified')
         if case_rows:
-            case_rows=split_cases(case_rows,cfg['seed'])
+            case_rows=split_cases(case_rows,cfg['seed'],related_groups=related)
             output['case_benchmark'].append(store_json(case_rows,settings))
-        if len({r['npi'] for r in case_rows if r['eligible'] and r['split']=='test'})<5:
+        if len({r['identity_group'] for r in case_rows if r['eligible'] and r['split']=='test'})<5:
             reasons.append('benchmark_insufficient_support')
         coverage={'input_rows':input_rows,'reference_unknown_rows':unknown,'scope':'available_pinned_public_references'}
+        if organization_metrics:coverage['metrics']=organization_metrics
         return make_manifest('references',protocol,output,coverage,inputs=[protocol['manifest_id']],reasons=sorted(set(reasons)),
                              artifacts=retained+[a for rows in output.values() for a in rows])
     except (ValueError,OSError,TypeError,KeyError):

@@ -2,6 +2,7 @@
 from fraud_scout.contracts.identity import canonical_id
 from datetime import date
 from fraud_scout.curation.common import npi
+from fraud_scout.investigations.entity_groups import NPI_BASIS, RELATED_BASIS
 from fraud_scout.investigations.io import load_json
 from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.storage.mounts import artifact_path
@@ -28,18 +29,16 @@ def qualify_cases(records,known_at,seed,*,assign_split=True,as_of=None):
     return split_cases(result,seed) if assign_split else result
 
 
-def split_cases(cases,seed):
-    """Freeze one NPI-grouped split over the complete reference roster.
-
-    Related-organization independence remains unqualified unless a separate
-    source-backed grouping is provided by a future qualified reference policy.
-    """
+def split_cases(cases,seed,*,related_groups=None):
+    """Freeze one split by documented group, falling back to distinct NPIs."""
+    related = related_groups or {}
     result=[dict(row) for row in cases]
-    eligible=sorted({r['npi'] for r in result if r['eligible']},key=lambda n:canonical_id('benchmark_split',{'npi':n,'seed':seed}))
+    eligible=sorted({related.get(r['npi'],r['npi']) for r in result if r['eligible']},
+                    key=lambda identity:canonical_id('benchmark_split',{'npi':identity,'seed':seed}))
     test=set(eligible[:max(5,len(eligible)//3)])
     for row in result:
         if row['eligible']:
-            row['split']='test' if row['npi'] in test else 'development'
-            row['identity_group']=row['npi']
-            row['identity_group_basis']='billing_npi_related_groups_unqualified'
+            row['identity_group']=related.get(row['npi'],row['npi'])
+            row['identity_group_basis']=RELATED_BASIS if row['npi'] in related else NPI_BASIS
+            row['split']='test' if row['identity_group'] in test else 'development'
     return result

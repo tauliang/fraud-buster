@@ -54,9 +54,14 @@ def adopt_features(features,qualified,references,original_protocol,new_protocol,
     old,new=config(original_protocol),config(new_protocol)
     if {k:v for k,v in old.items() if k!='transform_commit'}!={k:v for k,v in new.items() if k!='transform_commit'}:
         raise ValueError('Feature inputs or policies changed; rebuild required')
-    for name in ('contracts.py','io.py','curation.py','partitions.py','features.py','edges.py','hypotheses.py','references.py','benchmarks.py'):
+    for name in ('contracts.py','io.py','curation.py','partitions.py','features.py','edges.py','hypotheses.py',
+                 'references.py','benchmarks.py','entity_groups.py'):
         path='src/fraud_scout/investigations/'+name
-        if subprocess.check_output(['git','show',old['transform_commit']+':'+path],stderr=subprocess.DEVNULL)!=Path(path).read_bytes():
+        try:
+            previous = subprocess.check_output(['git','show',old['transform_commit']+':'+path],stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError('Feature producer changed; rebuild required') from exc
+        if previous != Path(path).read_bytes():
             raise ValueError('Feature producer changed; rebuild required')
     _verified(new,settings)
     ancestry=store_json(dict(original_protocol=original_protocol,features=features,qualified=qualified,references=references),settings)
