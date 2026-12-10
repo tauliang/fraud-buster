@@ -24,14 +24,15 @@ Complete the existing [shared deployment prerequisites](deployment.md): canonica
 Set `FRAUD_SCOUT_ANALYSIS_MANIFEST_HOST` to the existing reviewed JSON file and `FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256` to its verified digest. The additional bind mount is read-only and cannot create a missing host path. Since the existing deployment wrapper selects one fixed Compose file, validate the same physical roots before explicitly selecting the optional override:
 
 ```sh
-export FRAUD_SCOUT_HOST_ROOTS_JSON="$(.venv/bin/python - <<'PY'
+FRAUD_SCOUT_HOST_ROOTS_JSON="$(.venv/bin/python - <<'PY'
 import json, os
 from fraud_scout.operations.host_paths import validate_host_roots
 print(json.dumps(validate_host_roots(os.environ), sort_keys=True))
 PY
-)"
+)" &&
+export FRAUD_SCOUT_HOST_ROOTS_JSON &&
 docker compose -f deploy/compose.yaml -f deploy/compose.analysis.yaml \
-  --profile shared-analysis config --quiet
+  --profile shared-analysis config --quiet &&
 docker compose -f deploy/compose.yaml -f deploy/compose.analysis.yaml \
   --profile shared-analysis up --build -d
 ```
