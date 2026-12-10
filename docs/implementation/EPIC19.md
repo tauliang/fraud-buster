@@ -2,6 +2,8 @@
 
 Implemented on `feat/docker` for [issue #73](https://github.com/tauliang/fraud-scout/issues/73). Specification: [local Compose](../design/LOCAL_COMPOSE.md); [six-task plan](../plan/19_LOCAL_COMPOSE.md); [operator runbook](../runbooks/local-compose.md).
 
+**December 10 acceptance update:** the formerly blocked native Linux x86_64 gate has now executed successfully at `948d9d3` in [CI run 48583593224](https://github.com/tauliang/fraud-scout/actions/runs/48583593224). All five actual container lifecycle checks and both compiled-browser workflows passed; the separate backend/UI/build/API-browser job also passed. A fresh macOS arm64 Colima run passed the same container/browser checks. [Current operational evidence](1210_OPERATIONS.md) records exact versions, timings, artifacts and cleanup. The historical billing and Linux-pending statements below describe the original verification attempt and are superseded by this dated result. Real-source pilot and independent-review gates remain separate.
+
 ## Delivered behavior
 
 `docker compose up --build -d` starts a compiled React app at `http://localhost:8080`, backed by PostgreSQL, FastAPI and automatic query/export processing. No hidden environment file, manually created secrets, host Python/Node runtime, downloaded HHS data, certificate or external identity provider is needed.

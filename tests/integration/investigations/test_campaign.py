@@ -127,14 +127,14 @@ def fail_qualification(*_):
 
 
 def slow_communities(features, scores, references, protocol, settings):
-    (Path(os.environ['FISCAL_SENTRY_TEST_MARKER_ROOT']) / 'graph-started').touch()
+    (Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT']) / 'graph-started').touch()
     time.sleep(30)
     raise AssertionError('graph computation exceeded its allocation')
 
 
 def expire_during_finalization(stages, protocol, settings, **timing):
     result = original_finish(stages, protocol, settings, **timing)
-    (Path(os.environ['FISCAL_SENTRY_TEST_MARKER_ROOT']) / 'finalization-finished').touch()
+    (Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT']) / 'finalization-finished').touch()
     return result
 
 
@@ -154,7 +154,7 @@ def test_expired_resume_does_no_stage_work(investigation_env, monkeypatch):
 def test_graph_worker_is_stopped_at_the_remaining_campaign_deadline(investigation_env, monkeypatch):
     e = investigation_env
     e['settings']['timeout_seconds'] = 14
-    monkeypatch.setenv('FISCAL_SENTRY_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', e['settings']['build_root'])
     monkeypatch.setattr(campaign, 'discover_communities', slow_communities)
     started = time.monotonic()
     result = run(e)
@@ -186,7 +186,7 @@ def test_ready_final_result_cannot_publish_after_deadline(investigation_env, mon
     path.unlink()
     actual_clock = time.time_ns
     marker = path.parent / 'finalization-finished'
-    monkeypatch.setenv('FISCAL_SENTRY_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', e['settings']['build_root'])
     monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + (14_401 * 10**9 if marker.exists() else 0))
     monkeypatch.setattr(campaign, 'finish_campaign', expire_during_finalization)
     result = run(e)

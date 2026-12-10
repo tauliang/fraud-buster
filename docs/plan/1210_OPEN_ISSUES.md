@@ -17,29 +17,31 @@ Binding requirements: current GitHub issue acceptance bodies, docs/plan/EXECUTIO
 
 ## Issue inventory
 
-- [ ] #25: [Epic 09] Authorized APIs and durable asynchronous jobs
+- [x] #25: [Epic 09] Authorized APIs and durable asynchronous jobs
 - [ ] #43: [Epic 15] Deployment, restoration and evaluated pilot
-- [ ] #44: [Story 15.1] Deployable services and restore verification
+- [x] #44: [Story 15.1] Deployable services and restore verification
 - [ ] #45: [Story 15.2] Full-source benchmark and investigator evaluation
-- [ ] #46: [Epic 16] Conditional monetary cohorts
-- [ ] #47: [Story 16.1] Approval-bound monetary policies
-- [ ] #48: [Story 16.2] Comparable monetary feature and evidence
-- [ ] #49: [Epic 17] Conditional anomaly model experiments
-- [ ] #52: [Epic 18] Conditional enriched entity linkage
-- [ ] #73: [Epic 19] Dockerize the application so it can run locally with one docker-compse up
+- [x] #46: [Epic 16] Conditional monetary cohorts
+- [x] #47: [Story 16.1] Approval-bound monetary policies
+- [x] #48: [Story 16.2] Comparable monetary feature and evidence
+- [x] #49: [Epic 17] Conditional anomaly model experiments
+- [x] #52: [Epic 18] Conditional enriched entity linkage
+- [x] #73: [Epic 19] Dockerize the application so it can run locally with one docker-compse up
 - [ ] #77: [Epic] Identify corroborated potential-fraud cases and clusters in real HHS data
-- [ ] #78: [Story 77.01] Define investigation protocols and manifests
-- [ ] #79: [Story 77.02] Qualify the full HCPCS population out of core
-- [ ] #80: [Story 77.03] Qualify dated identities, exclusions and case references
-- [ ] #81: [Story 77.04] Build count hypotheses, features and provider-role edges
-- [ ] #82: [Story 77.05] Train and score qualified live anomaly models
-- [ ] #83: [Story 77.06] Build descriptive provider-similarity clusters
-- [ ] #84: [Story 77.07] Discover observed relationship communities and test stability
-- [ ] #85: [Story 77.08] Assess cluster concerns using independent corroboration
-- [ ] #86: [Story 77.09] Evaluate models against a frozen investigation benchmark
-- [ ] #87: [Story 77.10] Publish immutable cluster evidence and retain provenance
-- [ ] #88: [Story 77.11] Deliver the authorized cluster workspace and case workflow
+- [x] #78: [Story 77.01] Define investigation protocols and manifests
+- [x] #79: [Story 77.02] Qualify the full HCPCS population out of core
+- [x] #80: [Story 77.03] Qualify dated identities, exclusions and case references
+- [x] #81: [Story 77.04] Build count hypotheses, features and provider-role edges
+- [x] #82: [Story 77.05] Train and score qualified live anomaly models
+- [x] #83: [Story 77.06] Build descriptive provider-similarity clusters
+- [x] #84: [Story 77.07] Discover observed relationship communities and test stability
+- [x] #85: [Story 77.08] Assess cluster concerns using independent corroboration
+- [x] #86: [Story 77.09] Evaluate models against a frozen investigation benchmark
+- [x] #87: [Story 77.10] Publish immutable cluster evidence and retain provenance
+- [x] #88: [Story 77.11] Deliver the authorized cluster workspace and case workflow
 - [ ] #89: [Story 77.12] Run the real-data campaign and deliver investigated findings
+
+Software acceptance and closing references are recorded in [the December acceptance matrix](../implementation/1210_ACCEPTANCE.md). The four unchecked issues retain their actual pilot and investigative outcome gates. Checked conditional work accepts its tested deferred path; it does not enable live money, probabilistic linkage or model promotion.
 
 ## Execution rules
 
