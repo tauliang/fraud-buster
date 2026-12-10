@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import jwt
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fraud_scout.investigations import campaign
 from fraud_scout.investigations.campaign import finish_campaign as original_finish
@@ -13,6 +14,20 @@ from fraud_scout.investigations.io import load_json
 
 
 def run(e,**kw):return run_investigation(e['protocol']['payload']['config'],e['settings'],**kw)
+
+
+@pytest.mark.parametrize('reviews', [
+    {},
+    {'communities': ['not a scope map']},
+    {'communities': {'scope': {'unsigned': []}}},
+    {'communities': {'scope': {'token': 'invalid'}}},
+    {'evaluation': {'unsigned': []}},
+    {'evaluation': {'token': 'invalid'}},
+])
+def test_untrusted_reviews_cannot_authorize_a_fresh_execution_allocation(investigation_env, reviews):
+    e = investigation_env
+    # Rejection must occur before reading any purported completed base.
+    assert campaign._reviewed_base(Path(e['settings']['build_root']) / 'absent.json', e['protocol'], reviews) == {}
 
 
 def test_no_credible_cluster_is_honest_goal_unmet(investigation_env):
