@@ -64,7 +64,8 @@ def assess_clusters(communities,similarity,features,references,reviews,protocol,
     cfg=config(protocol);require_inputs(protocol,communities,similarity,features,references)
     graphs={load_json(a)['graph_id']:load_json(a) for a in communities['payload']['graphs']}
     stability={r['community_id']:r for a in communities['payload']['stability'] for r in load_json(a)['communities']}
-    facts=[r for key in ('interval_facts','case_benchmark') for a in references['payload'][key] for r in load_json(a)]
+    # Known-case outcomes belong to retrospective evaluation, never novel discovery.
+    facts=[r for a in references['payload']['interval_facts'] for r in load_json(a)]
     outputs=[];members=[]
     for artifact in communities['payload']['memberships']:
         item=load_json(artifact)

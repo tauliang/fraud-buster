@@ -41,16 +41,36 @@ def promotion_gate(cases,records,budget=20):
 
 
 def frozen_review_selection(db,cfg,features):
+    # Cross-family raw model scores have different reference distributions.
+    columns={r[0] for r in db.execute('DESCRIBE scored').fetchall()}
+    if 'anomaly_percentile' not in columns:
+        raise ValueError('Comparable train-relative anomaly ranks are required')
+    if db.execute('SELECT count(*) FROM scored WHERE anomaly_percentile IS NULL OR NOT isfinite(anomaly_percentile) OR anomaly_percentile<0 OR anomaly_percentile>1').fetchone()[0]:
+        raise ValueError('Invalid train-relative anomaly rank')
     # Rank workload at provider grain, not repeated monthly windows.
-    db.execute('''CREATE TEMP TABLE workload AS SELECT w.* EXCLUDE(n),r.billing_npi IS NOT NULL AS deterministic_concern FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY anomaly_score DESC,observation_id) AS n FROM scored) w LEFT JOIN(SELECT DISTINCT billing_npi FROM deterministic) r USING(billing_npi) WHERE n=1''')
-    top=db.execute('SELECT * FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 20').to_arrow_table().to_pylist()
-    borderline=db.execute('SELECT * FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 10 OFFSET 20').to_arrow_table().to_pylist()
-    db.execute(f"CREATE VIEW unflagged_controls AS SELECT * FROM workload WHERE observation_id NOT IN(SELECT observation_id FROM workload ORDER BY anomaly_score DESC,observation_id LIMIT 30) AND billing_npi NOT IN(SELECT billing_npi FROM deterministic)")
+    db.execute('''CREATE TEMP TABLE workload AS SELECT w.* EXCLUDE(n),r.billing_npi IS NOT NULL AS deterministic_concern FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY anomaly_percentile DESC,observation_id) AS n FROM scored) w LEFT JOIN(SELECT DISTINCT billing_npi FROM deterministic) r USING(billing_npi) WHERE n=1''')
+    top=db.execute('SELECT * FROM workload ORDER BY anomaly_percentile DESC,observation_id LIMIT 20').to_arrow_table().to_pylist()
+    borderline=db.execute('SELECT * FROM workload ORDER BY anomaly_percentile DESC,observation_id LIMIT 10 OFFSET 20').to_arrow_table().to_pylist()
+    db.execute(f"CREATE VIEW unflagged_controls AS SELECT * FROM workload WHERE observation_id NOT IN(SELECT observation_id FROM workload ORDER BY anomaly_percentile DESC,observation_id LIMIT 30) AND billing_npi NOT IN(SELECT billing_npi FROM deterministic)")
     controls=db.execute(f"SELECT * FROM unflagged_controls ORDER BY sha256({literal(str(cfg['seed']))}||observation_id),observation_id LIMIT 10").to_arrow_table().to_pylist()
     total=db.execute('SELECT count(*) FROM workload').fetchone()[0]
     control_population=db.execute('SELECT count(*) FROM unflagged_controls').fetchone()[0]
     return dict(top=top,borderline=borderline,controls=controls,provider_population=total,control_population=control_population,control_inclusion_probability=min(1.,10/max(1,control_population)),
                 control_interpretation='unflagged_evaluable_not_certified_clean',budgets=dict(top=20,borderline=10,controls=10,clusters=10))
+
+
+def case_observable(db,case,cfg):
+    """Observability for the primary billing model, distinct from case truth."""
+    if not case.get('eligible') or case.get('program')!='Medicaid' or 'billing' not in case.get('roles',[]) or case.get('known_at','9999')>cfg['as_of']:
+        return False
+    codes=','.join(literal(c) for c in case.get('hcpcs_codes',[])) or "''"
+    families=','.join(literal(c) for c in case.get('families',[])) or "''"
+    return bool(db.execute(f'''SELECT count(*) FROM features f JOIN scored s USING(observation_id,family,service_month)
+        WHERE f.billing_npi=? AND f.eligibility='evaluable' AND (f.hcpcs IN ({codes}) OR f.family IN ({families}))
+        AND f.service_month>? AND f.service_month<=?
+        AND try_strptime(f.service_month,'%Y-%m')::DATE>=try_cast(? AS DATE)
+        AND last_day(try_strptime(f.service_month,'%Y-%m'))<=try_cast(? AS DATE)''',
+        [case.get('npi'),cfg['validation_end'],cfg['test_end'],case.get('conduct_start'),case.get('conduct_end')]).fetchone()[0])
 
 
 def evaluate_campaign(features,scores,assessments,references,reviews,protocol,settings):
@@ -62,13 +82,13 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
             rule_source=parquet_sql(features['payload']['rule_candidates'])
             if db.execute(f'SELECT count(*) FROM {rule_source}').fetchone()[0]:db.execute(f'CREATE VIEW deterministic AS SELECT * FROM {rule_source} WHERE service_month>{literal(cfg["validation_end"])} AND service_month<={literal(cfg["test_end"])}')
             else:db.execute('CREATE VIEW deterministic AS SELECT * FROM features WHERE false')
-            for case in cases:
-                case['observable']=bool(db.execute('SELECT count(*) FROM features WHERE billing_npi=? AND service_month BETWEEN ? AND ? AND service_month>? AND service_month<=?',
-                                                  [case.get('npi'),str(case.get('conduct_start',''))[:7],str(case.get('conduct_end',''))[:7],cfg['validation_end'],cfg['test_end']]).fetchone()[0])
             if scores['payload']['score_partitions']:
                 db.execute(f'CREATE VIEW scored AS SELECT * FROM {parquet_sql(scores["payload"]["score_partitions"])} WHERE service_month>{literal(cfg["validation_end"])} AND service_month<={literal(cfg["test_end"])}')
                 selection=frozen_review_selection(db,cfg,features)
-            else:selection=dict(top=[],borderline=[],controls=[],provider_population=0,control_inclusion_probability=None,budgets=dict(top=20,borderline=10,controls=10,clusters=10))
+            else:
+                db.execute('CREATE VIEW scored AS SELECT * FROM features WHERE false')
+                selection=dict(top=[],borderline=[],controls=[],provider_population=0,control_inclusion_probability=None,budgets=dict(top=20,borderline=10,controls=10,clusters=10))
+            for case in cases:case['observable']=case_observable(db,case,cfg)
             baseline=db.execute('''SELECT * EXCLUDE(n) FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY minimum_ratio DESC NULLS LAST,observation_id) AS n
                 FROM deterministic WHERE service_month>? AND service_month<=?) WHERE n=1 ORDER BY minimum_ratio DESC NULLS LAST,observation_id LIMIT 20''',[cfg['validation_end'],cfg['test_end']]).to_arrow_table().to_pylist() if db.execute('SELECT count(*) FROM deterministic').fetchone()[0] else []
             selection['baseline_top']=baseline

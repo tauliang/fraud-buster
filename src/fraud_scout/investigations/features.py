@@ -37,14 +37,16 @@ def build_investigation_features(qualified,references,protocol,settings):
                 count=db.execute('SELECT count(*) FROM source_cells').fetchone()[0]
                 # A mapping overlap must not multiply the source cells.
                 baseline=db.execute(f"SELECT count(*) FROM {source} WHERE qualification_reason='selected' AND service_month BETWEEN ? AND ?",[cfg['start_month'],cfg['end_month']]).fetchone()[0]
-                if count!=baseline:raise ValueError('Overlapping family mappings multiply source rows')
+                if count!=baseline:
+                    raise ValueError('Overlapping family mappings multiply source rows')
                 # Partition by service family so complete provider histories and global family edges stay together.
                 parts=work/'family-parts'
                 db.execute(f"""COPY(SELECT billing_npi,servicing_npi,hcpcs,service_month,released_lines,beneficiaries,family,
                     cast('0x'||substr(sha256(family),1,2) AS INTEGER)%{cfg['buckets']} AS feature_bucket FROM source_cells)
                     TO {literal(parts)} (FORMAT PARQUET,PARTITION_BY(feature_bucket),COMPRESSION ZSTD)""")
                 buckets=sorted(parts.glob('feature_bucket=*'))
-                if not buckets:raise ValueError('No selected source cells')
+                if not buckets:
+                    raise ValueError('No selected source cells')
                 for index,bucket in enumerate(buckets):
                     db.execute(f"CREATE OR REPLACE VIEW source_cells AS SELECT * FROM read_parquet({literal(str(bucket/'*.parquet'))})")
                     db.execute(f'''CREATE OR REPLACE TEMP TABLE monthly AS SELECT billing_npi,hcpcs,family,service_month,

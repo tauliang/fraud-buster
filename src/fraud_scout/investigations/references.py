@@ -8,7 +8,7 @@ from fraud_scout.curation.common import npi
 from fraud_scout.ingestion.contracts import open_raw
 from fraud_scout.investigations.contracts import Settings,make_manifest
 from fraud_scout.investigations.io import config,store,store_json,digest,load_json
-from fraud_scout.investigations.benchmarks import qualify_cases
+from fraud_scout.investigations.benchmarks import qualify_cases,split_cases
 
 HOSTS={'oig.hhs.gov','www.oig.hhs.gov','download.cms.gov','npiregistry.cms.hhs.gov','www.cms.gov','cms.gov',
        'www.justice.gov','justice.gov','opendata.hhs.gov'}
@@ -41,7 +41,7 @@ def _csv_facts(path):
 def qualify_references(protocol,settings):
     cfg=config(protocol);s=Settings.model_validate(settings);root=Path(s.reference_root or s.raw_root)
     output=dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[])
-    reasons=[];retained=[];input_rows=0;unknown=0
+    reasons=[];retained=[];input_rows=0;unknown=0;case_rows=[]
     try:
         for spec in cfg['references']:
             with open_raw(root,spec['filename']) as (stream,path):
@@ -62,8 +62,7 @@ def qualify_references(protocol,settings):
                     rows.append(r|{'known_at':known_at,'source':source})
                 output['family_mapping'].append(store_json(rows,settings))
             elif kind=='case':
-                rows=qualify_cases(records,known_at,cfg['seed']);output['case_benchmark'].append(store_json(rows,settings))
-                if sum(r['eligible'] and r['split']=='test' for r in rows)<5:reasons.append('benchmark_insufficient_support')
+                case_rows.extend(qualify_cases(records,known_at,cfg['seed'],assign_split=False))
             else:
                 rows=[]
                 for r in records:
@@ -78,7 +77,11 @@ def qualify_references(protocol,settings):
                 field='interval_facts' if kind=='exclusion' else 'identity_facts'
                 output[field].append(store_json(rows,settings))
                 if kind=='exclusion':reasons.append('historical_exclusion_coverage_incomplete')
-        if not output['case_benchmark']:reasons.append('benchmark_insufficient_support')
+        if case_rows:
+            case_rows=split_cases(case_rows,cfg['seed'])
+            output['case_benchmark'].append(store_json(case_rows,settings))
+        if len({r['npi'] for r in case_rows if r['eligible'] and r['split']=='test'})<5:
+            reasons.append('benchmark_insufficient_support')
         coverage={'input_rows':input_rows,'reference_unknown_rows':unknown,'scope':'available_pinned_public_references'}
         return make_manifest('references',protocol,output,coverage,inputs=[protocol['manifest_id']],reasons=sorted(set(reasons)),
                              artifacts=retained+[a for rows in output.values() for a in rows])

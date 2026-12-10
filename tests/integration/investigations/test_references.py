@@ -72,3 +72,28 @@ def test_official_oig_csv_is_pinned_and_missing_identifiers_are_counted(investig
     assert facts[0]['authoritative'] and facts[0]['start']=='2017-01-01'
     assert refs['coverage']['reference_unknown_rows']==1
     assert 'historical_exclusion_coverage_incomplete' in refs['reasons']
+
+
+def test_case_split_is_global_across_reference_files(investigation_env):
+    from fraud_scout.investigations.references import qualify_references
+    from fraud_scout.investigations.io import store
+    from fraud_scout.curation.common import npi
+    from fraud_scout.contracts.identity import canonical_id
+    e=investigation_env;s=e['settings'];cfg=e['protocol']['payload']['config'].copy()
+    identities=[str(i) for i in range(1000000000,1000000200) if npi(str(i))[1]=='structurally_valid'][:12]
+    ordered=sorted(identities,key=lambda v:canonical_id('benchmark_split',dict(npi=v,seed=cfg['seed'])))
+    target=ordered[-1]
+    path=Path(s['build_root'])/'fictional-judgment.txt';path.write_text('Fictional synthetic convictions: '+' '.join(identities))
+    doc=store(path,s['artifact_root'])
+    def record(identity,tag):return dict(id=tag,npi=identity,identity_basis='exact_npi',disposition='convicted',document=doc,
+        conduct_start='2018-01-01',conduct_end='2018-12-31',program='Medicaid',roles=['billing'],hcpcs_codes=['A0001'])
+    specs=[]
+    for name,records in [('case-one.json',[record(target,'single')]),('case-all.json',[record(v,v) for v in identities])]:
+        p=Path(s['reference_root'])/name;p.write_text(json.dumps(records))
+        specs.append(dict(kind='case',filename=name,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),known_at='2019-01-01'))
+    cfg['references']=cfg['references']+specs
+    result=qualify_references(freeze_protocol(cfg,s),s)
+    cases=[r for a in result['payload']['case_benchmark'] for r in load_json(a)]
+    assert len({r['split'] for r in cases if r['npi']==target})==1
+    assert len({r['npi'] for r in cases if r['eligible'] and r['split']=='test'})>=5
+    assert 'benchmark_insufficient_support' not in result['reasons']

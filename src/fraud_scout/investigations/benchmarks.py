@@ -7,7 +7,7 @@ from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.storage.mounts import artifact_path
 
 
-def qualify_cases(records,known_at,seed):
+def qualify_cases(records,known_at,seed,*,assign_split=True):
     result=[]
     for record in records:
         reasons=[];identity=record.get('npi');document=record.get('document')
@@ -24,9 +24,21 @@ def qualify_cases(records,known_at,seed):
         if not record.get('hcpcs_codes') and not record.get('families'):reasons.append('service_scope_unqualified')
         key=canonical_id('case_benchmark',{'id':record.get('id'),'npi':identity,'seed':seed})
         result.append(record|{'case_key':key,'known_at':known_at,'eligible':not reasons,'reasons':reasons,'split':'unresolved'})
-    # Whole NPI groups stay together; the held-out selection is frozen before model work.
+    return split_cases(result,seed) if assign_split else result
+
+
+def split_cases(cases,seed):
+    """Freeze one NPI-grouped split over the complete reference roster.
+
+    Related-organization independence remains unqualified unless a separate
+    source-backed grouping is provided by a future qualified reference policy.
+    """
+    result=[dict(row) for row in cases]
     eligible=sorted({r['npi'] for r in result if r['eligible']},key=lambda n:canonical_id('benchmark_split',{'npi':n,'seed':seed}))
     test=set(eligible[:max(5,len(eligible)//3)])
     for row in result:
-        if row['eligible']:row['split']='test' if row['npi'] in test else 'development'
+        if row['eligible']:
+            row['split']='test' if row['npi'] in test else 'development'
+            row['identity_group']=row['npi']
+            row['identity_group_basis']='billing_npi_related_groups_unqualified'
     return result

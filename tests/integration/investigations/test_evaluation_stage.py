@@ -35,3 +35,19 @@ def test_deterministic_comparison_and_unflagged_controls_are_frozen(investigatio
     assert [r['billing_npi'] for r in selection['baseline_top']]==['provider-99']
     assert all(r['billing_npi']!='provider-99' for r in selection['controls'])
     assert selection['control_inclusion_probability']==10/69
+
+
+def test_benchmark_observability_requires_scored_role_service_and_full_month(investigation_env):
+    from fraud_scout.investigations.io import store_json
+    e=investigation_env;p=e['protocol'];f=synthetic_features(e);s=fit_score_population(f,p,e['settings'])
+    a=make_manifest('assessments',p,dict(clusters=[],member_assessments=[]))
+    base=dict(npi='provider-99',eligible=True,split='test',conduct_start='2022-01-01',conduct_end='2022-01-31',program='Medicaid',roles=['billing'],hcpcs_codes=['A'],known_at='2026-01-01')
+    cases=[base|dict(case_key='valid'),base|dict(case_key='wrong-service',hcpcs_codes=['OTHER']),base|dict(case_key='wrong-role',roles=['servicing']),
+        base|dict(case_key='wrong-program',program='Medicare'),base|dict(case_key='partial-month',conduct_start='2022-01-15'),base|dict(case_key='future',known_at='2099-01-01')]
+    r=make_manifest('references',p,dict(identity_facts=[],interval_facts=[],case_benchmark=[store_json(cases,e['settings'])],family_mapping=[]))
+    result=evaluate_campaign(f,s,a,r,None,p,e['settings'])
+    observable={r['case_key'] for r in load_json(result['payload']['metrics'][0])['benchmark_observability'] if r['observable']}
+    assert observable=={'valid'}
+    unsupported=make_manifest('scores',p,dict(model_artifacts=s['payload']['model_artifacts'],score_partitions=[],selection=[]))
+    result=evaluate_campaign(f,unsupported,a,r,None,p,e['settings'])
+    assert not any(r['observable'] for r in load_json(result['payload']['metrics'][0])['benchmark_observability'])
