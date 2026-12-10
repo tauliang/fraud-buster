@@ -31,9 +31,11 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 | 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Implemented in [PR #71](https://github.com/tauliang/fraud-scout/pull/71) on `feat/epic17`; [verification](../implementation/EPIC17.md). Live experiments and promotion remain blocked pending qualification and independent reviews. |
 | 18 | [Conditional enriched entity linkage](18_ENTITY_LINKAGE.md) | 15 | Conditional extension | [Implemented fixture boundary; live enrichment blocked](../implementation/EPIC18.md) |
 
-| 19 | [One-command local Compose](19_LOCAL_COMPOSE.md) | 1–18 | Local evaluation | [Container/browser verification; Linux CI pending](../implementation/EPIC19.md) |
+| 19 | [One-command local Compose](19_LOCAL_COMPOSE.md) | 1–18 | Local evaluation | [Container/browser verification](../implementation/EPIC19.md); [December native Linux and macOS refresh passed](../implementation/1210_OPERATIONS.md) |
 
 Status changes during execution must add commit IDs, the actual verification commands/results and links to a qualification report. “Planned” is not acceptance. Use in progress, verified, blocked or deferred as appropriate; do not mark live capability verified because only its blocked-state test passed.
+
+The [December 10 verification](../implementation/1210_ACCEPTANCE.md) supersedes historical CI availability notes in this ledger. Native Linux backend, UI, build, browser and container jobs executed successfully; billing restrictions mentioned in earlier entries describe their original attempts. Live source, pilot and independent-review requirements retain their separate dispositions.
 
 ## Milestones and scope
 
