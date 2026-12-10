@@ -1,12 +1,13 @@
 from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.io import store,store_json,load_json
 from fraud_scout.investigations.communities import discover_communities
 
 
-def graph_inputs(e):
+def graph_inputs(e, seeds=('b',), reverse_lines=0):
     edges=[]
     for month in ('2022-01','2022-02','2022-03'):
         for target in ('b','c','d','a'):
@@ -14,9 +15,12 @@ def graph_inputs(e):
                 service_month=month,released_lines=100,original_cells=1,edge_type='observed_role_cooccurrence',source_global_degree=4,
                 target_global_degree=1,source_global_strength=400,target_global_strength=100))
         edges.append(edges[-1]|{'source_npi':'d','target_npi':'outside'})
+        if reverse_lines:
+            edges.append(edges[-1] | dict(source_npi='b', target_npi='a', released_lines=reverse_lines,
+                                          source_global_strength=reverse_lines, target_global_strength=160))
     path=Path(e['settings']['build_root'])/'edge-fixture.parquet';pq.write_table(pa.Table.from_pylist(edges),path);artifact=store(path,e['settings']['artifact_root'])
     f=make_manifest('features',e['protocol'],dict(feature_partitions=[],edge_partitions=[artifact],rule_candidates=[]))
-    selections=[store_json(dict(family='family',service_month=m,seeds=[dict(billing_npi='b')]),e['settings']) for m in ('2022-01','2022-02','2022-03')]
+    selections=[store_json(dict(family='family',service_month=m,seeds=[dict(billing_npi=n) for n in seeds]),e['settings']) for m in ('2022-01','2022-02','2022-03')]
     s=make_manifest('scores',e['protocol'],dict(model_artifacts=[],score_partitions=[],selection=selections))
     r=make_manifest('references',e['protocol'],dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[]))
     return f,s,r
@@ -55,3 +59,46 @@ def test_stability_matches_members_not_arbitrary_cluster_labels():
     assert jaccard(['a','b','c'],['c','a','b'])==1
     assert jaccard(['a','b'],['b','c'])==1/3
     assert jaccard([],[])==0
+
+
+def test_isolated_seed_retains_its_membership_and_zero_boundary(investigation_env):
+    e = investigation_env
+    result = discover_communities(*graph_inputs(e, ('b', 'isolated')), e['protocol'], e['settings'])
+    graph = load_json(result['payload']['graphs'][0])
+    assert graph['seeds'] == ['b', 'isolated']
+    assert graph['nodes'] == ['a', 'b', 'isolated']
+    assert graph['boundary']['isolated'] == {'external_neighbors': 0, 'global_neighbors': 0}
+    assert [(edge['source_npi'], edge['target_npi']) for edge in graph['directed_edges']] == [('a', 'a'), ('a', 'b')]
+    memberships = load_json(result['payload']['memberships'][0])['communities']
+    assert [community['members'] for community in memberships] == [['a', 'b'], ['isolated']]
+
+
+def test_isolated_seeds_count_toward_graph_budget(investigation_env):
+    e = investigation_env
+    e['protocol'] = e['prepare'](max_graph_nodes=1)
+    result = discover_communities(*graph_inputs(e, ('isolated-a', 'isolated-b')), e['protocol'], e['settings'])
+    assert result['state'] == 'blocked'
+    assert result['coverage']['metrics'] == {'requested_nodes': 2, 'requested_edges': 0}
+
+
+def test_empty_selection_keeps_an_empty_declared_neighborhood(investigation_env):
+    e = investigation_env
+    result = discover_communities(*graph_inputs(e, ()), e['protocol'], e['settings'])
+    graph = load_json(result['payload']['graphs'][0])
+    assert graph['scope'] == {'family': 'family', 'service_month': '2022-01'}
+    assert graph['seeds'] == graph['nodes'] == graph['directed_edges'] == []
+    assert load_json(result['payload']['memberships'][0])['communities'] == []
+
+
+def test_bidirectional_weights_use_full_undirected_strength_excluding_self_loops(investigation_env):
+    e = investigation_env
+    result = discover_communities(*graph_inputs(e, reverse_lines=60), e['protocol'], e['settings'])
+    graph = load_json(result['payload']['graphs'][0])
+
+    # The a-b pair carries 160 lines. a's external links to c and d add 200 more.
+    assert graph['analytical_edges'] == [{'source': 'a', 'target': 'b', 'weight': pytest.approx(2 / 3)}]
+    assert graph['analytical_strengths'] == {'a': 360, 'b': 160}
+    assert [(edge['source_npi'], edge['target_npi'], edge['released_lines']) for edge in graph['directed_edges']] == [
+        ('a', 'a', 100), ('a', 'b', 100), ('b', 'a', 60),
+    ]
+    assert graph['external_edges'] == 2
