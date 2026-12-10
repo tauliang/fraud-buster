@@ -18,7 +18,7 @@ data/
 .DS_Store
 
 .pytest_cache/
-.coverage
+.coverage*
 coverage.xml
 htmlcov/
 dist/

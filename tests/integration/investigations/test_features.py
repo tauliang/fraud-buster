@@ -1,5 +1,6 @@
 from copy import deepcopy
 import pyarrow.parquet as pq
+import pytest
 from fraud_scout.storage.mounts import artifact_path
 from fraud_scout.investigations.curation import qualify_population
 from fraud_scout.investigations.references import qualify_references
@@ -102,3 +103,18 @@ def test_feature_failure_retains_progress_and_named_budget_diagnostic(investigat
     diagnostic=load_json(result['artifacts'][0])
     assert diagnostic['exception_type']=='OutOfMemoryException'
     assert diagnostic['completed_partitions']==0 and diagnostic['bucket_index']==0
+
+
+@pytest.mark.parametrize('kind,reason',[
+    ('interrupt','feature_execution_interrupted'),('process','feature_process_memory_budget_exceeded'),('spill','feature_spill_budget_exceeded')])
+def test_feature_failure_distinguishes_resource_stops(investigation_env,monkeypatch,kind,reason):
+    import duckdb
+    import fraud_scout.investigations.features as module
+    e=investigation_env;p=e['protocol'];s=e['settings'];q=qualify_population(p,s);r=qualify_references(p,s)
+    def stopped(*args,**kwargs):
+        if kind=='interrupt':raise duckdb.InterruptException('Synthetic interrupted query')
+        if kind=='process':raise ValueError('Investigation process memory budget exceeded')
+        raise duckdb.IOException('Synthetic max_temp_directory_size budget failure')
+    monkeypatch.setattr(module,'copy_table',stopped)
+    result=module.build_investigation_features(q,r,p,s)
+    assert result['state']=='failed' and result['reasons']==[reason]

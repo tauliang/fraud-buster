@@ -74,3 +74,18 @@ def test_allocation_is_closed_and_bound_to_its_protocol(tmp_path, clock, damage)
         record_path.write_bytes(canonical_json(record))
     with pytest.raises(ExecutionLimit, match='execution_allocation_integrity_failure'):
         allocate(tmp_path)
+
+
+@pytest.mark.parametrize('damage',['oversized','noncanonical','fifo'])
+def test_allocation_rejects_unsafe_record_storage(tmp_path,clock,damage):
+    import os
+    allocate(tmp_path);path,=tmp_path.glob('*.json')
+    if damage=='oversized':path.write_bytes(b' '*4097)
+    elif damage=='noncanonical':path.write_text(json.dumps(json.loads(path.read_bytes()),indent=2))
+    else:path.unlink();os.mkfifo(path)
+    with pytest.raises(ExecutionLimit,match='execution_allocation_integrity_failure'):allocate(tmp_path)
+
+
+def test_running_allocation_rejects_clock_regression_without_resume(tmp_path,clock):
+    allocation=allocate(tmp_path);allocation.check();clock['wall']-=10**9
+    with pytest.raises(ExecutionLimit,match='execution_clock_regression'):allocation.check()

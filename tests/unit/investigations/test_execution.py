@@ -230,3 +230,40 @@ if __name__ == '__main__':
                     child.kill()
             except psutil.NoSuchProcess:
                 pass
+
+
+def test_expired_budget_starts_no_numerical_worker(tmp_path):
+    import time
+    from fraud_scout.investigations.execution import ExecutionLimit,run_supervised
+    marker=tmp_path/'unexpected'
+    with pytest.raises(ExecutionLimit,match='execution_deadline_exceeded'):
+        run_supervised(stalled_worker,(marker,),deadline=time.monotonic()-1,work=tmp_path,metrics={})
+    assert not marker.exists() and not list(tmp_path.glob('.worker-result-*'))
+
+
+def bootstrap_disconnect(control):
+    import time
+    control.close()
+    time.sleep(30)
+
+
+def test_bootstrap_disconnect_terminates_unconfirmed_worker(tmp_path,monkeypatch):
+    import time,multiprocessing
+    import fraud_scout.investigations.execution as execution
+    real=multiprocessing.get_context('spawn')
+    class BootstrapContext:
+        Pipe=staticmethod(real.Pipe)
+        @staticmethod
+        def Process(*,target,args):return real.Process(target=bootstrap_disconnect,args=(args[-1],))
+    monkeypatch.setattr(execution.multiprocessing,'get_context',lambda *a:BootstrapContext())
+    start=time.monotonic()
+    with pytest.raises(ValueError,match='execution_worker_failed'):
+        execution.run_supervised(completed_worker,(1,tmp_path/'spill'),deadline=start+5,work=tmp_path,metrics={})
+    assert time.monotonic()-start<5 and not list(tmp_path.iterdir())
+
+
+def test_live_process_is_not_mistaken_for_dead_during_mac_cleanup():
+    import sys,os
+    import fraud_scout.investigations.execution as execution
+    if sys.platform!='darwin':pytest.skip('Native libproc observation requires macOS')
+    assert execution._darwin_worker_is_live(os.getpid(),False) is True
