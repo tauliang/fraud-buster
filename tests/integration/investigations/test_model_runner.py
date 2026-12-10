@@ -262,3 +262,111 @@ def test_supervised_scoring_with_expired_allocation_is_not_complete(investigatio
     assert result['reasons'] == ['execution_deadline_exceeded']
     assert result['payload'] is None
     assert not list(Path(e['settings']['build_root']).glob('investigation-scores-*'))
+
+
+def _checkpoint_key(e, features, family):
+    from fraud_scout.investigations.checkpoints import execution_policy_id
+    from fraud_scout.models.experiments import _model_lock
+
+    protocol = e['protocol']
+    return dict(stage='scores', family=family, config_hash=protocol['config_hash'], protocol_id=protocol['manifest_id'],
+                predecessor_ids=[features['manifest_id']], source_commit=protocol['transform_commit'],
+                dependency_lock_hash=protocol['dependency_lock_hash'], model_lock_hash=_model_lock()[0],
+                execution_policy_hash=execution_policy_id(e['settings']))
+
+
+def test_scoring_rejects_checkpoint_claiming_supported_family_is_unsupported(investigation_env):
+    from fraud_scout.investigations.checkpoints import commit_unit
+    from fraud_scout.investigations.model_runner import fit_score_population
+
+    e = investigation_env
+    features = synthetic_features(e)
+    result = dict(status='unsupported', artifacts={key: [] for key in
+                  ('model_artifacts', 'models', 'score_partitions', 'selection')},
+                  counts=dict(eligible=400, scored=0, selected_scored=0, insufficient_history=0,
+                              unsupported=400, training_providers=100))
+    commit_unit(_checkpoint_key(e, features, 'family'), result, e['settings'])
+    with pytest.raises(ValueError, match='sample support'):
+        fit_score_population(features, e['protocol'], e['settings'])
+
+
+@pytest.mark.parametrize('altered', [
+    'score_partitions', 'model_artifacts', 'selection', 'training_ids', 'billing_npi', 'duplicate_score',
+    'training_lock', 'sampling_probability', 'sensitivity_denominator', 'sensitivity_training_ids',
+    'rank_method', 'linked_binary', 'selection_missing', 'selection_count', 'score_schema',
+])
+def test_scoring_rejects_digest_valid_checkpoint_with_wrong_provenance(investigation_env, altered):
+    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_scout.investigations.io import store_json
+    from fraud_scout.investigations.model_runner import fit_score_population
+
+    e = investigation_env
+    features, _ = partitioned_features(e)
+    fit_score_population(features, e['protocol'], e['settings'])
+    alpha_key = _checkpoint_key(e, features, 'alpha')
+    alpha = load_unit(alpha_key, e['settings'])
+    beta = load_unit(_checkpoint_key(e, features, 'beta'), e['settings'])
+    if altered in {'training_ids', 'training_lock', 'sampling_probability', 'sensitivity_denominator',
+                   'sensitivity_training_ids', 'rank_method'}:
+        metadata = load_json(alpha['artifacts']['model_artifacts'][0])
+        model = metadata['models'][0]
+        if altered == 'training_ids':
+            model['training_ids'][0] = 'different-training-observation'
+        elif altered == 'training_lock':
+            metadata['model_lock_hash'] = '0' * 64
+        elif altered == 'sampling_probability':
+            model['sampling'][0]['inclusion_probability'] = 0.01
+        elif altered == 'sensitivity_denominator':
+            model['sensitivity']['prepandemic']['scored_observations'] += 1
+        elif altered == 'sensitivity_training_ids':
+            model['sensitivity']['prepandemic']['training_ids'][0] = 'different-sensitivity-observation'
+        else:
+            model['rank_reference']['method'] = 'different_method'
+        alpha['artifacts']['model_artifacts'] = [store_json(metadata, e['settings'])]
+    elif altered in {'billing_npi', 'duplicate_score', 'score_schema'}:
+        original = pq.read_table(artifact_path(alpha['artifacts']['score_partitions'][0]))
+        rows = original.to_pylist()
+        if altered == 'billing_npi':
+            rows[0]['billing_npi'] = 'wrong-provider'
+        elif altered == 'duplicate_score':
+            rows[0] = rows[1]
+        changed = Path(e['settings']['build_root']) / 'changed-score.parquet'
+        table = pa.Table.from_pylist(rows, schema=original.schema)
+        if altered == 'score_schema':
+            table = table.drop_columns(['anomaly_percentile'])
+        pq.write_table(table, changed)
+        alpha['artifacts']['score_partitions'] = [store(changed, e['settings']['artifact_root'])]
+    elif altered == 'linked_binary':
+        alpha['artifacts']['models'][0] = alpha['artifacts']['score_partitions'][0]
+    elif altered == 'selection_missing':
+        alpha['artifacts']['selection'] = []
+    elif altered == 'selection_count':
+        alpha['counts']['selected_scored'] -= 1
+    else:
+        alpha['artifacts'][altered] = beta['artifacts'][altered]
+    alternate = Path(e['settings']['build_root']) / 'checkpoint-reuse'
+    alternate.mkdir()
+    settings = e['settings'] | {'build_root': str(alternate)}
+    commit_unit(alpha_key, alpha, settings)
+    with pytest.raises(ValueError, match='Scoring checkpoint'):
+        fit_score_population(features, e['protocol'], settings)
+
+
+def test_resume_accepts_real_training_provider_shortfall_after_capped_sampling(investigation_env):
+    from fraud_scout.investigations.model_runner import fit_score_population
+
+    e = investigation_env
+    e['protocol'] = e['prepare'](max_training_rows=100)
+    original = synthetic_features(e)
+    rows = pq.read_table(artifact_path(original['payload']['feature_partitions'][0])).to_pylist()
+    rows.extend(row | {'observation_id': row['observation_id'] + '-2019', 'service_month': '2019-01'}
+                for row in list(rows) if row['service_month'] == '2020-01')
+    path = Path(e['settings']['build_root']) / 'capped-training.parquet'
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    features = make_manifest('features', e['protocol'], original['payload'] | {
+        'feature_partitions': [store(path, e['settings']['artifact_root'])],
+    })
+    fresh = fit_score_population(features, e['protocol'], e['settings'])
+    assert fresh['state'] == 'complete'
+    assert fresh['coverage']['metrics']['unsupported_observations'] == 500
+    assert fit_score_population(features, e['protocol'], e['settings']) == fresh

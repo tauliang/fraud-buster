@@ -11,7 +11,7 @@ from fraud_scout.investigations.hypotheses import GROWTH
 
 
 def build_investigation_features(qualified,references,protocol,settings):
-    cfg=config(protocol);started=time.monotonic()
+    cfg=config(protocol);started=time.monotonic();metrics={};completed=0;expected=0;bucket_index=None;count=0
     try:
         require_inputs(protocol,qualified,references)
         with TemporaryDirectory(prefix='investigation-features-',dir=settings['build_root']) as folder:
@@ -21,7 +21,7 @@ def build_investigation_features(qualified,references,protocol,settings):
                    for a in references['payload']['interval_facts'] for r in load_json(a)
                    if r.get('program')=='Medicaid' and not r.get('waiver') and r['known_at']<=cfg['as_of']
                    for role in r.get('roles',[]) if role in ('billing','servicing')]
-            metrics={};output=dict(feature_partitions=[],edge_partitions=[],rule_candidates=[]);total=eligible=0
+            output=dict(feature_partitions=[],edge_partitions=[],rule_candidates=[]);total=eligible=0
             with engine(settings,work,metrics) as db:
                 db.execute('SET preserve_insertion_order=false')
                 db.execute('SET partitioned_write_max_open_files=16')
@@ -44,10 +44,11 @@ def build_investigation_features(qualified,references,protocol,settings):
                 db.execute(f"""COPY(SELECT billing_npi,servicing_npi,hcpcs,service_month,released_lines,beneficiaries,family,
                     cast('0x'||substr(sha256(family),1,2) AS INTEGER)%{cfg['buckets']} AS feature_bucket FROM source_cells)
                     TO {literal(parts)} (FORMAT PARQUET,PARTITION_BY(feature_bucket),COMPRESSION ZSTD)""")
-                buckets=sorted(parts.glob('feature_bucket=*'))
+                buckets=sorted(parts.glob('feature_bucket=*'));expected=len(buckets)
                 if not buckets:
                     raise ValueError('No selected source cells')
                 for index,bucket in enumerate(buckets):
+                    bucket_index=index
                     db.execute(f"CREATE OR REPLACE VIEW source_cells AS SELECT * FROM read_parquet({literal(str(bucket/'*.parquet'))})")
                     db.execute(f'''CREATE OR REPLACE TEMP TABLE monthly AS SELECT billing_npi,hcpcs,family,service_month,
                         try_strptime(service_month,'%Y-%m')::DATE AS period,sum(released_lines)::BIGINT AS released_lines,
@@ -90,11 +91,26 @@ def build_investigation_features(qualified,references,protocol,settings):
                     n,evaluable=db.execute("SELECT count(*),count(*) FILTER(WHERE eligibility='evaluable') FROM feature_rows").fetchone()
                     total+=n;eligible+=evaluable
                     for key,path in zip(output,(feature_path,edge_path,candidate_path)):output[key].append(store(path,settings['artifact_root']))
+                    completed+=1
             lineage=store_json({'qualified':qualified,'references':references,'protocol':protocol},settings)
-            coverage=dict(input_rows=qualified['coverage']['input_rows'],selected_rows=count,
+            coverage=dict(input_rows=qualified['coverage']['input_rows'],selected_rows=count,expected_partitions=expected,completed_partitions=completed,
                           eligible_observations=eligible,not_evaluable_observations=total-eligible,
                           scope='all_qualified_HCPCS_billing_code_month_observations',metrics=dict(elapsed_seconds=time.monotonic()-started,**metrics))
             return make_manifest('features',protocol,output,coverage,inputs=[qualified['manifest_id'],references['manifest_id']],
                                  reasons=references['reasons'],artifacts=[lineage]+[a for values in output.values() for a in values])
-    except (ValueError,OSError,duckdb.Error):
-        return make_manifest('features',protocol,None,state='failed',reasons=['feature_population_or_integrity_failure'])
+    except (ValueError,OSError,duckdb.Error) as exc:
+        reason='feature_population_or_integrity_failure'
+        if isinstance(exc,duckdb.OutOfMemoryException):reason='feature_memory_budget_exceeded'
+        elif isinstance(exc,duckdb.InterruptException):reason='feature_execution_interrupted'
+        elif 'memory budget exceeded' in str(exc).lower():reason='feature_process_memory_budget_exceeded'
+        elif 'max_temp_directory_size' in str(exc):reason='feature_spill_budget_exceeded'
+        diagnostic=dict(exception_type=type(exc).__name__,message=str(exc),bucket_index=bucket_index,
+            expected_partitions=expected,completed_partitions=completed,reason=reason,metrics=metrics,
+            elapsed_seconds=time.monotonic()-started)
+        retained=[]
+        try:retained=[store_json(diagnostic,settings)]
+        except (ValueError,OSError):pass
+        coverage=dict(input_rows=qualified['coverage']['input_rows'],selected_rows=count,expected_partitions=expected,
+            completed_partitions=completed,failed_partitions=1,scope='incomplete_feature_population',
+            metrics=dict(elapsed_seconds=time.monotonic()-started,**metrics))
+        return make_manifest('features',protocol,None,coverage,state='failed',reasons=[reason],artifacts=retained)

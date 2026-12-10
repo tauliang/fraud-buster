@@ -89,8 +89,8 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
                 db.execute('CREATE VIEW scored AS SELECT * FROM features WHERE false')
                 selection=dict(top=[],borderline=[],controls=[],provider_population=0,control_inclusion_probability=None,budgets=dict(top=20,borderline=10,controls=10,clusters=10))
             for case in cases:case['observable']=case_observable(db,case,cfg)
-            baseline=db.execute('''SELECT * EXCLUDE(n) FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY minimum_ratio DESC NULLS LAST,observation_id) AS n
-                FROM deterministic WHERE service_month>? AND service_month<=?) WHERE n=1 ORDER BY minimum_ratio DESC NULLS LAST,observation_id LIMIT 20''',[cfg['validation_end'],cfg['test_end']]).to_arrow_table().to_pylist() if db.execute('SELECT count(*) FROM deterministic').fetchone()[0] else []
+            baseline=db.execute('''SELECT * EXCLUDE(n) FROM(SELECT *,row_number() OVER(PARTITION BY billing_npi ORDER BY minimum_ratio DESC NULLS LAST,observation_id,to_json(d)) AS n
+                FROM deterministic d WHERE service_month>? AND service_month<=?) WHERE n=1 ORDER BY minimum_ratio DESC NULLS LAST,observation_id LIMIT 20''',[cfg['validation_end'],cfg['test_end']]).to_arrow_table().to_pylist() if db.execute('SELECT count(*) FROM deterministic').fetchone()[0] else []
             selection['baseline_top']=baseline
     selection_hash=canonical_id('frozen_review_workload',selection)
     # Isolated/unseeded controls can lack a dossier. Surface this gap explicitly;

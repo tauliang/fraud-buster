@@ -102,3 +102,27 @@ def test_bidirectional_weights_use_full_undirected_strength_excluding_self_loops
         ('a', 'a', 100), ('a', 'b', 100), ('b', 'a', 60),
     ]
     assert graph['external_edges'] == 2
+
+
+def test_sensitivity_partitions_each_graph_once_per_parameter_pair(investigation_env, monkeypatch):
+    import networkx as nx
+
+    original = nx.community.louvain_communities
+    calls = []
+
+    def count_partition(graph, **kwargs):
+        calls.append((kwargs['seed'], kwargs['resolution']))
+        return original(graph, **kwargs)
+
+    monkeypatch.setattr(nx.community, 'louvain_communities', count_partition)
+    e = investigation_env
+    seeds = ('b', *(f'isolated-{i}' for i in range(50)))
+    result = discover_communities(*graph_inputs(e, seeds), e['protocol'], e['settings'])
+    assert len(calls) <= 3 * 10
+    for month_index, artifact in enumerate(result['payload']['stability']):
+        rows = load_json(artifact)['communities']
+        assert len(rows) == 51
+        assert [row['parameter_stability'] for row in rows] == [0.5] + [1.0] * 50
+        assert all(row['previous_jaccard'] == [1.0] * month_index for row in rows)
+        assert [row['stable'] for row in rows] == [False] + [month_index == 2] * 50
+        assert [row['hub_removed_largest_component'] for row in rows] == [1] + [0] * 50

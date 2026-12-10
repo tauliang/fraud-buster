@@ -7,14 +7,25 @@ from fraud_scout.contracts.errors import StaleVersion,IntegrityFailure
 from fraud_scout.investigations.contracts import validate_manifest,make_manifest
 from fraud_scout.investigations.io import load_json,require_inputs,artifacts
 from fraud_scout.investigations.evidence import verify_cluster_bundle
+from fraud_scout.investigations.lineage import require_lineage, require_predecessors
 
 
 def publish_clusters(connection,packages,channel,expected_generation):
     packages=validate_manifest(packages)
     if packages['stage']!='packages' or packages['state']!='complete':raise ValueError('Complete packages required')
     if not isinstance(channel,str) or channel.strip()!=channel or not 1<=len(channel)<=128 or type(expected_generation) is not int or expected_generation<0:raise ValueError('Invalid channel generation')
-    lineage=load_json(packages['payload']['retention_dependencies'][0]);protocol=lineage['protocol'];require_inputs(protocol,packages,*lineage['inputs'])
-    bundles=[(a,load_json(a)) for a in packages['payload']['bundles']]
+    retained = packages['payload']['retention_dependencies']
+    if len(retained) != 1:
+        raise ValueError('Exactly one package lineage is required')
+    lineage_artifact = retained[0]
+    lineage = load_json(lineage_artifact)
+    protocol = lineage['protocol']
+    by_stage = require_lineage(protocol, lineage['inputs'])
+    require_inputs(protocol, packages)
+    require_predecessors(packages, by_stage, protocol)
+    bundles = [(artifact, load_json(artifact)) for artifact in packages['payload']['bundles']]
+    if any(bundle.get('lineage') != lineage_artifact for _, bundle in bundles):
+        raise ValueError('Cluster bundle lineage differs from package lineage')
     if any(not verify_cluster_bundle(b) for _,b in bundles):raise ValueError('Unverified cluster dossier')
     ids=[];run_id=packages['manifest_id']
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:

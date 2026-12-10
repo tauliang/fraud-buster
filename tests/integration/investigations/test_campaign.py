@@ -1,5 +1,13 @@
 import json
+import os
+import time
 from pathlib import Path
+from unittest.mock import patch
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fraud_scout.investigations import campaign
+from fraud_scout.investigations.campaign import finish_campaign as original_finish
 from fraud_scout.investigations.campaign import run_investigation
 from fraud_scout.investigations.io import load_json
 
@@ -97,3 +105,112 @@ def test_complete_manifest_with_wrong_predecessors_is_not_reused(investigation_e
     forged=make_manifest('features',p,old['payload'],old['coverage'],inputs=[],artifacts=old['artifacts'])
     checkpoint(path,forged)
     assert run(e)['state']=='failed'
+
+
+def fail_qualification(*_):
+    raise ValueError('synthetic unavailable source')
+
+
+def slow_communities(features, scores, references, protocol, settings):
+    (Path(os.environ['FISCAL_SENTRY_TEST_MARKER_ROOT']) / 'graph-started').touch()
+    time.sleep(30)
+    raise AssertionError('graph computation exceeded its allocation')
+
+
+def expire_during_finalization(stages, protocol, settings, **timing):
+    result = original_finish(stages, protocol, settings, **timing)
+    (Path(os.environ['FISCAL_SENTRY_TEST_MARKER_ROOT']) / 'finalization-finished').touch()
+    return result
+
+
+def test_expired_resume_does_no_stage_work(investigation_env, monkeypatch):
+    e = investigation_env
+    monkeypatch.setattr(campaign, 'qualify_population', fail_qualification)
+    assert run(e)['state'] == 'failed'
+    actual_clock = time.time_ns
+    monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + 14_401 * 10**9)
+    with patch.object(campaign, 'qualify_population') as qualification:
+        result = run(e, resume_run_id=e['protocol']['manifest_id'])
+    qualification.assert_not_called()
+    assert result['state'] == 'blocked'
+    assert 'execution_deadline_exceeded' in result['reasons']
+
+
+def test_graph_worker_is_stopped_at_the_remaining_campaign_deadline(investigation_env, monkeypatch):
+    e = investigation_env
+    e['settings']['timeout_seconds'] = 14
+    monkeypatch.setenv('FISCAL_SENTRY_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setattr(campaign, 'discover_communities', slow_communities)
+    started = time.monotonic()
+    result = run(e)
+    root = Path(e['settings']['build_root'])
+    assert (root / 'graph-started').exists()
+    assert time.monotonic() - started < 25
+    assert result['state'] == 'blocked'
+    assert {'communities_blocked', 'execution_deadline_exceeded'} <= set(result['reasons'])
+    assert not list(root.glob('campaign-*.json'))
+
+
+def test_completed_cache_is_readable_but_recomputing_after_expiry_is_blocked(investigation_env, monkeypatch):
+    e = investigation_env
+    first = run(e)
+    assert first['state'] == 'complete'
+    actual_clock = time.time_ns
+    monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + 14_401 * 10**9)
+    assert run(e, resume_run_id=first['manifest_id']) == first
+    path = Path(e['settings']['build_root']) / f"campaign-{e['protocol']['manifest_id']}.json"
+    path.unlink()
+    assert run(e)['state'] == 'blocked'
+    assert not path.exists()
+
+
+def test_ready_final_result_cannot_publish_after_deadline(investigation_env, monkeypatch):
+    e = investigation_env
+    assert run(e)['state'] == 'complete'
+    path = Path(e['settings']['build_root']) / f"campaign-{e['protocol']['manifest_id']}.json"
+    path.unlink()
+    actual_clock = time.time_ns
+    marker = path.parent / 'finalization-finished'
+    monkeypatch.setenv('FISCAL_SENTRY_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + (14_401 * 10**9 if marker.exists() else 0))
+    monkeypatch.setattr(campaign, 'finish_campaign', expire_during_finalization)
+    result = run(e)
+    assert result['state'] == 'blocked'
+    assert 'execution_deadline_exceeded' in result['reasons']
+    assert not path.exists()
+
+
+def test_only_review_bound_to_completed_base_can_receive_fresh_allocation(investigation_env, monkeypatch):
+    e = investigation_env
+    first = run(e)
+    assert first['state'] == 'complete'
+    stages = {stage['stage']: stage for stage in map(load_json, first['payload']['stage_manifests'])}
+    cluster = load_json(stages['assessments']['payload']['clusters'][0])
+    key = Ed25519PrivateKey.generate()
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY', key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode())
+    now = int(time.time())
+    event = dict(reviewer_id='reviewer', event_id='event', case_id='case', event_hash='hash',
+                 reviewed_at='2026-10-20', member_npi=cluster['members'][0], disposition='unresolved',
+                 mechanism='reviewed mechanism', benign_checks=['checked'], source_observation_ids=['source'])
+    token = jwt.encode(dict(iss='fraud-scout-review-events', aud='investigation-assessment',
+                            exp=now + 3600, iat=now, community_id=cluster['community_id'], reviews=[event]),
+                       key, algorithm='EdDSA')
+    reviews = dict(communities={cluster['community_id']: {'token': token}}, evaluation=None)
+    actual_clock = time.time_ns
+    monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + 14_401 * 10**9)
+    invalid = run(e, reviews=dict(communities={cluster['community_id']: {'token': 'invalid'}}))
+    assert invalid['state'] == 'blocked'
+    root = Path(e['settings']['build_root'])
+    base_path = root / f"campaign-{e['protocol']['manifest_id']}.json"
+    base_bytes = base_path.read_bytes()
+    base_path.unlink()
+    assert run(e, reviews=reviews)['state'] == 'blocked'
+    base_path.write_bytes(base_bytes)
+    for stage in ('qualified', 'references', 'features', 'scores', 'similarity', 'communities'):
+        (root / f"{stage}-{e['protocol']['manifest_id']}.json").unlink()
+    reviewed = run(e, reviews=reviews)
+    assert reviewed['state'] == 'complete'
+    retained = {stage['stage']: stage for stage in map(load_json, reviewed['payload']['stage_manifests'])}
+    assert retained['scores']['manifest_id'] == stages['scores']['manifest_id']
+    assert retained['assessments']['manifest_id'] != stages['assessments']['manifest_id']

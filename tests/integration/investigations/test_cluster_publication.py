@@ -1,4 +1,5 @@
 from copy import deepcopy
+from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -7,7 +8,7 @@ from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.investigations.contracts import make_manifest
 from fraud_scout.investigations.evidence import package_clusters, verify_cluster_bundle, verify_pinned_cluster
 from fraud_scout.investigations.publication import publish_clusters
-from fraud_scout.investigations.io import load_json, store, store_json
+from fraud_scout.investigations.io import artifacts, load_json, store, store_json
 from fraud_scout.storage.mounts import artifact_path
 from fraud_scout.contracts.errors import StaleVersion
 
@@ -21,14 +22,29 @@ def rehash_bundle(bundle):
     return bundle | {'bundle_id': canonical_id('cluster_bundle', {k: v for k, v in bundle.items() if k != 'bundle_id'})}
 
 
+def with_lineage(bundle, lineage):
+    dependencies = artifacts(load_json(lineage)['inputs']) + bundle['sources'] + [lineage]
+    return bundle | {'lineage': lineage, 'dependencies': dependencies}
+
+
 def replace_lineage_stage(bundle, env, stage, payload_updates, artifacts):
+    return replace_lineage_stages(bundle, env, {stage: (payload_updates, artifacts)})
+
+
+def replace_lineage_stages(bundle, env, changes):
     lineage = load_json(bundle['lineage'])
     inputs = []
+    updated_ids = {}
     for manifest in lineage['inputs']:
-        if manifest['stage'] == stage:
-            manifest = make_manifest(stage, env['protocol'], manifest['payload'] | payload_updates, manifest['coverage'],
-                                     inputs=manifest['input_ids'], artifacts=artifacts)
-        inputs.append(manifest)
+        stage = manifest['stage']
+        payload_updates, added = changes.get(stage, ({}, []))
+        input_ids = [updated_ids.get(input_id, input_id) for input_id in manifest['input_ids']]
+        replaced = artifacts({key: manifest['payload'][key] for key in payload_updates})
+        kept = [item for item in manifest['artifacts'] if item not in replaced]
+        value = make_manifest(stage, env['protocol'], manifest['payload'] | payload_updates, manifest['coverage'],
+                              inputs=input_ids, artifacts=kept + added, reasons=manifest['reasons'])
+        updated_ids[manifest['manifest_id']] = value['manifest_id']
+        inputs.append(value)
     return store_json(lineage | {'inputs': inputs}, env['settings'])
 
 
@@ -79,7 +95,7 @@ def test_rehashed_assessment_members_must_match_frozen_community(investigation_c
     assessment = bundle['assessment'] | {'members': ['1234567893']}
     artifact = store_json(assessment, e['settings'])
     new_lineage = replace_lineage_stage(bundle, e, 'assessments', {'clusters': [artifact]}, [artifact])
-    forged = rehash_bundle(bundle | {'assessment': assessment, 'lineage': new_lineage})
+    forged = rehash_bundle(with_lineage(bundle | {'assessment': assessment}, new_lineage))
 
     assert not verify_cluster_bundle(forged)
 
@@ -95,12 +111,137 @@ def test_rehashed_raw_source_must_match_protocol_even_if_scoped_cells_match(inve
     assert not verify_cluster_bundle(rehash_bundle(bundle | {'sources': [alternate]}))
 
 
-@pytest.mark.parametrize('change', ({'TOTAL_CLAIM_LINES': 99999}, {'row_group': 99}, {'released_lines': 99999}))
-def test_rehashed_row_map_is_checked_against_publisher_and_frozen_feature_facts(investigation_chain, tmp_path, change):
+def test_rehashed_promotion_cannot_replace_frozen_evaluation(investigation_chain):
+    bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
+    promotion = [bundle['model_promotion'][0] | {'status': 'pilot'}]
+    assert not verify_cluster_bundle(rehash_bundle(bundle | {'model_promotion': promotion}))
+
+
+def test_rehashed_similarity_cannot_replace_frozen_memberships(investigation_chain):
+    bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
+    similarity = [dict(scope=bundle['assessment']['scope'], memberships=[{'observation_id': 'unrelated'}])]
+    assert not verify_cluster_bundle(rehash_bundle(bundle | {'similarity': similarity}))
+
+
+def test_rehashed_bundle_cannot_drop_dependencies_needed_for_retention(investigation_chain):
+    bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
+    assert not verify_cluster_bundle(rehash_bundle(bundle | {'dependencies': bundle['dependencies'][1:]}))
+
+
+@pytest.mark.parametrize('change', ('other_features', 'unknown_review', 'duplicate_stage', 'protocol_header',
+                                    'stage_header', 'duplicate_predecessor'))
+def test_rehashed_lineage_must_bind_exact_predecessors(investigation_chain, change):
+    e, _, _, _ = investigation_chain
+    bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
+    lineage = load_json(bundle['lineage'])
+    [qualified] = [manifest for manifest in lineage['inputs'] if manifest['stage'] == 'qualified']
+    if change == 'duplicate_stage':
+        lineage['inputs'].insert(0, qualified)
+    elif change == 'protocol_header':
+        protocol = lineage['protocol'] | {'input_ids': ['f' * 64]}
+        protocol['manifest_id'] = canonical_id('investigation_manifest', {k: v for k, v in protocol.items() if k != 'manifest_id'})
+        lineage['protocol'] = protocol
+    else:
+        stage = 'evaluation' if change == 'unknown_review' else 'features'
+        index = next(i for i, manifest in enumerate(lineage['inputs']) if manifest['stage'] == stage)
+        manifest = lineage['inputs'][index]
+        forged = deepcopy(manifest)
+        if change == 'unknown_review':
+            forged['input_ids'].append('f' * 64)
+        elif change == 'stage_header':
+            forged['transform_commit'] = 'f' * 40
+        elif change == 'duplicate_predecessor':
+            forged['input_ids'].append(qualified['manifest_id'])
+        else:
+            forged['input_ids'] = ['f' * 64, qualified['manifest_id']]
+        forged['manifest_id'] = canonical_id('investigation_manifest', {k: v for k, v in forged.items() if k != 'manifest_id'})
+        lineage['inputs'][index] = forged
+    forged = store_json(lineage, e['settings'])
+    assert not verify_cluster_bundle(rehash_bundle(with_lineage(bundle, forged)))
+
+
+def test_verified_population_and_feature_adoption_is_valid_dossier_lineage(investigation_chain, monkeypatch):
+    import subprocess
+    from fraud_scout.investigations.lineage import require_predecessors
+    from fraud_scout.investigations.protocol import adopt_features, adopt_population, freeze_protocol
+    from fraud_scout.investigations.references import qualify_references
+
+    e, inputs, _, _ = investigation_chain
+    source = {item['stage']: item for item in inputs}
+    old, settings = e['protocol'], e['settings']
+    new = freeze_protocol(old['payload']['config'] | {'transform_commit': 'b' * 40}, settings)
+
+    def unchanged_source(command, **kwargs):
+        assert command[:2] == ['git', 'show']
+        return Path(command[2].split(':', maxsplit=1)[1]).read_bytes()
+
+    monkeypatch.setattr(subprocess, 'check_output', unchanged_source)
+    current_qualified = adopt_population(source['qualified'], old, new, settings)
+    current_references = qualify_references(new, settings)
+    adopted = adopt_features(source['features'], source['qualified'], source['references'], old, new, settings,
+                             current_qualified=current_qualified, current_references=current_references)
+    parents = {'qualified': current_qualified, 'references': current_references}
+    require_predecessors(current_qualified, parents, new)
+    require_predecessors(adopted, parents, new)
+
+    wrong_parent = make_manifest('features', new, adopted['payload'], adopted['coverage'],
+                                 inputs=[*adopted['input_ids'], 'f' * 64], artifacts=adopted['artifacts'])
+    with pytest.raises(ValueError, match='Lineage predecessor identity differs'):
+        require_predecessors(wrong_parent, parents, new)
+
+
+@pytest.mark.parametrize('field', ('weight', 'boundary', 'strength', 'seed', 'id', 'dropped_neighbor'))
+def test_rehashed_graph_is_reconstructed_from_frozen_scores_and_edges(investigation_chain, field):
+    e, _, _, _ = investigation_chain
+    dropped = '1000000012'
+    if field == 'dropped_neighbor':
+        extra = e['rows'][8] | {'SERVICING_PROVIDER_NPI_NUM': dropped, 'TOTAL_CLAIM_LINES': 12}
+        e['protocol'] = e['prepare'](data=[*e['rows'], extra])
+        investigation_chain = build_investigation_chain(e)
+    bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
+    graph = deepcopy(bundle['graph'])
+    if field == 'weight':
+        graph['analytical_edges'][0]['weight'] += 0.125
+    elif field == 'boundary':
+        graph['boundary'][graph['nodes'][0]]['external_neighbors'] += 1
+    elif field == 'strength':
+        graph['analytical_strengths'][graph['nodes'][0]] += 1
+    elif field == 'seed':
+        graph['seeds'] = graph['nodes']
+    elif field == 'dropped_neighbor':
+        graph['nodes'].remove(dropped)
+        graph['boundary'].pop(dropped)
+        graph['analytical_strengths'].pop(dropped)
+        graph['analytical_edges'] = [edge for edge in graph['analytical_edges'] if dropped not in (edge['source'], edge['target'])]
+        graph['directed_edges'] = [edge for edge in graph['directed_edges'] if dropped not in (edge['source_npi'], edge['target_npi'])]
+
+    descriptor = {key: value for key, value in graph.items() if key != 'graph_id'}
+    graph['graph_id'] = 'f' * 64 if field == 'id' else canonical_id('observed_graph', descriptor)
+    old_assessment = bundle['assessment']
+    scope = old_assessment['scope']
+    kept_members = sorted(set(old_assessment['members']) & set(graph['nodes']))
+    community_id = canonical_id('relationship_community', dict(graph_id=graph['graph_id'], members=kept_members,
+                                                              config_hash=e['protocol']['config_hash']))
+    assessment = old_assessment | {'graph_id': graph['graph_id'], 'community_id': community_id, 'members': kept_members}
+    group = {key: assessment[key] for key in ('community_id', 'members', 'graph_id', 'scope')}
+    graph_artifact = store_json(graph, e['settings'])
+    members = store_json(dict(scope=scope, graph_id=graph['graph_id'], communities=[group]), e['settings'])
+    assessment_artifact = store_json(assessment, e['settings'])
+    lineage = replace_lineage_stages(bundle, e, {
+        'communities': (dict(graphs=[graph_artifact], memberships=[members]), [graph_artifact, members]),
+        'assessments': (dict(clusters=[assessment_artifact]), [assessment_artifact]),
+    })
+
+    assert not verify_cluster_bundle(rehash_bundle(with_lineage(bundle | {'graph': graph, 'assessment': assessment}, lineage)))
+
+
+@pytest.mark.parametrize(('change', 'historical'), (({'TOTAL_CLAIM_LINES': 99999}, False), ({'row_group': 99}, False),
+                         ({'released_lines': 99999}, False), ({'released_lines': 99999}, True), ({'source_row_id': 'f' * 64}, True)))
+def test_rehashed_row_map_is_checked_against_publisher_and_frozen_feature_facts(investigation_chain, tmp_path, change, historical):
     e, inputs, _, _ = investigation_chain
     bundle = load_json(package(investigation_chain)['payload']['bundles'][0])
     rows = pq.read_table(artifact_path(bundle['row_map'])).to_pylist()
-    month = bundle['assessment']['scope']['service_month']
+    month = '2018-01' if historical else bundle['assessment']['scope']['service_month']
     target = next(row['physical_ordinal'] for row in rows
                   if row['billing_npi'] == '1234567893' and row['service_month'] == month)
 
@@ -119,7 +260,7 @@ def test_rehashed_row_map_is_checked_against_publisher_and_frozen_feature_facts(
     typed = [rewrite_cell(artifact) for artifact in qualified['payload']['typed_partitions']]
     assert typed != qualified['payload']['typed_partitions']
     lineage = replace_lineage_stage(bundle, e, 'qualified', dict(typed_partitions=typed, row_sets=typed), typed)
-    forged = rehash_bundle(bundle | {'row_map': rewrite_cell(bundle['row_map']), 'lineage': lineage})
+    forged = rehash_bundle(with_lineage(bundle | {'row_map': rewrite_cell(bundle['row_map'])}, lineage))
 
     assert not verify_cluster_bundle(forged)
 
@@ -178,6 +319,33 @@ def test_publication_rejects_invalid_stage_channel_and_unverified_bundle(db,inve
     assert db.execute('SELECT count(*) FROM investigation_channel').fetchone()[0]==0
 
 
+@pytest.mark.parametrize('change', ('other_bundle_lineage', 'other_package_input'))
+def test_publication_binds_packages_and_bundles_to_the_same_lineage(db, investigation_chain, change):
+    from fraud_scout.investigations.evaluation import evaluate_campaign
+
+    e, inputs, assessments, _ = investigation_chain
+    protocol, settings = e['protocol'], e['settings']
+    original = package(investigation_chain)
+    ids = original['input_ids']
+    bundle_artifacts = original['payload']['bundles']
+    if change == 'other_bundle_lineage':
+        stages = {manifest['stage']: manifest for manifest in inputs}
+        alternate = evaluate_campaign(stages['features'], stages['scores'], assessments, stages['references'],
+                                      {'token': 'invalid'}, protocol, settings)
+        other = package_clusters(assessments, alternate, inputs, protocol, settings)
+        assert other['payload']['retention_dependencies'] != original['payload']['retention_dependencies']
+        bundle_artifacts = other['payload']['bundles']
+        assert verify_cluster_bundle(load_json(bundle_artifacts[0]))
+    else:
+        ids = [*ids, 'f' * 64]
+    forged = make_manifest('packages', protocol, original['payload'] | {'bundles': bundle_artifacts},
+                           original['coverage'], inputs=ids, artifacts=original['artifacts'])
+
+    with pytest.raises(ValueError, match='lineage|Lineage'):
+        publish_clusters(db, forged, 'verified-lineage', 0)
+    assert db.execute("SELECT count(*) FROM investigation_channel WHERE channel='verified-lineage'").fetchone()[0] == 0
+
+
 def test_rehashed_dossier_tampering_still_fails_source_reconciliation(investigation_chain,tmp_path):
     e,_,_,_=investigation_chain;b=load_json(package(investigation_chain)['payload']['bundles'][0])
     def table(artifact,change):
@@ -197,6 +365,6 @@ def test_rehashed_dossier_tampering_still_fails_source_reconciliation(investigat
     graph=deepcopy(b['graph']);graph['directed_edges'][0]['released_lines']+=1
     artifact = store_json(graph, e['settings'])
     lineage = replace_lineage_stage(b, e, 'communities', {'graphs': [artifact]}, [artifact])
-    fake = rehash_bundle(b | {'graph': graph, 'lineage': lineage})
+    fake = rehash_bundle(with_lineage(b | {'graph': graph}, lineage))
     assert not verify_cluster_bundle(fake)
     assert not verify_pinned_cluster(rehash_bundle(b|dict(row_map=b['row_map']|dict(bytes=1))))

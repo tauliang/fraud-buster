@@ -51,3 +51,22 @@ def test_benchmark_observability_requires_scored_role_service_and_full_month(inv
     unsupported=make_manifest('scores',p,dict(model_artifacts=s['payload']['model_artifacts'],score_partitions=[],selection=[]))
     result=evaluate_campaign(f,unsupported,a,r,None,p,e['settings'])
     assert not any(r['observable'] for r in load_json(result['payload']['metrics'][0])['benchmark_observability'])
+
+
+def test_duplicate_baseline_hypotheses_have_stable_review_hash(investigation_env):
+    from pathlib import Path
+    import pyarrow as pa,pyarrow.parquet as pq
+    from fraud_scout.storage.mounts import artifact_path
+    from fraud_scout.investigations.io import store
+    e=investigation_env;p=e['protocol'];base=synthetic_features(e)
+    row=next(r for r in pq.read_table(artifact_path(base['payload']['feature_partitions'][0])).to_pylist() if r['billing_npi']=='provider-99' and r['service_month']=='2022-01')
+    candidates=[row|dict(hypothesis='growth',reference_fact_ids=[]),row|dict(hypothesis='exclusion',reference_fact_ids=['context'])]
+    a=make_manifest('assessments',p,dict(clusters=[],member_assessments=[]));r=make_manifest('references',p,dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[]))
+    metrics=[]
+    for name,rows in [('forward',candidates),('reverse',candidates[::-1])]:
+        path=Path(e['settings']['build_root'])/(name+'.parquet');pq.write_table(pa.Table.from_pylist(rows),path)
+        f=make_manifest('features',p,base['payload']|dict(rule_candidates=[store(path,e['settings']['artifact_root'])]))
+        scores=fit_score_population(f,p,e['settings']);v=evaluate_campaign(f,scores,a,r,None,p,e['settings'])
+        metrics.append(load_json(v['payload']['metrics'][0]))
+    assert metrics[0]['selection']==metrics[1]['selection']
+    assert metrics[0]['selection_hash']==metrics[1]['selection_hash']

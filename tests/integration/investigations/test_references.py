@@ -97,3 +97,26 @@ def test_case_split_is_global_across_reference_files(investigation_env):
     assert len({r['split'] for r in cases if r['npi']==target})==1
     assert len({r['npi'] for r in cases if r['eligible'] and r['split']=='test'})>=5
     assert 'benchmark_insufficient_support' not in result['reasons']
+
+
+def test_future_case_cannot_change_present_frozen_split(investigation_env):
+    from fraud_scout.investigations.references import qualify_references
+    from fraud_scout.investigations.io import store
+    from fraud_scout.curation.common import npi
+    from fraud_scout.contracts.identity import canonical_id
+    e=investigation_env;s=e['settings'];cfg=e['protocol']['payload']['config'].copy()
+    ids=[str(i) for i in range(1000000000,1000000200) if npi(str(i))[1]=='structurally_valid'][:12]
+    ids=sorted(ids,key=lambda n:canonical_id('benchmark_split',dict(npi=n,seed=cfg['seed'])))
+    doc=Path(s['build_root'])/'future-fiction.txt';doc.write_text('Fictional judgments '+' '.join(ids));artifact=store(doc,s['artifact_root'])
+    def record(n):return dict(id=n,npi=n,identity_basis='exact_npi',disposition='convicted',document=artifact,program='Medicaid',roles=['billing'],hcpcs_codes=['A0001'],conduct_start='2018-01-01',conduct_end='2018-12-31')
+    def spec(name,records,known):
+        path=Path(s['reference_root'])/name;path.write_text(json.dumps(records))
+        return dict(kind='case',filename=name,sha256=hashlib.sha256(path.read_bytes()).hexdigest(),known_at=known)
+    cfg['references']=cfg['references']+[spec('known.json',[record(n) for n in ids[1:7]],'2019-01-01')]
+    before=qualify_references(freeze_protocol(cfg,s),s)
+    cfg['references']=cfg['references']+[spec('future.json',[record(ids[0])],'2099-01-01')]
+    after=qualify_references(freeze_protocol(cfg,s),s)
+    def cases(m):return [r for a in m['payload']['case_benchmark'] for r in load_json(a)]
+    assert {r['npi']:r['split'] for r in cases(before)}=={r['npi']:r['split'] for r in cases(after) if r['npi']!=ids[0]}
+    future=next(r for r in cases(after) if r['npi']==ids[0])
+    assert not future['eligible'] and 'case_not_known_at_cutoff' in future['reasons']

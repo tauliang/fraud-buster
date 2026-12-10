@@ -104,6 +104,21 @@ def test_supervisor_returns_complete_result(tmp_path):
     assert metrics['sampled_peak_spill_bytes'] == 2048
 
 
+def test_supervisor_can_run_in_a_thread_without_changing_sigterm_handler(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import signal
+    import time
+
+    from fraud_scout.investigations.execution import run_supervised
+
+    original = signal.getsignal(signal.SIGTERM)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(run_supervised, completed_worker, (3, tmp_path / 'spill'),
+                             deadline=time.monotonic() + 5, work=tmp_path, metrics={}).result()
+    assert result == {'value': 3}
+    assert signal.getsignal(signal.SIGTERM) == original
+
+
 def test_supervisor_rejects_worker_failure_and_cleans_result(tmp_path):
     import time
     from fraud_scout.investigations.execution import run_supervised
@@ -113,3 +128,105 @@ def test_supervisor_rejects_worker_failure_and_cleans_result(tmp_path):
         run_supervised(failed_worker, (), deadline=time.monotonic() + 5, work=tmp_path, metrics=metrics)
     assert not list(tmp_path.iterdir())
     assert metrics['elapsed_seconds'] > 0
+
+
+def _start_sleeper(marker):
+    import sys
+    import time
+
+    child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    marker.write_text(str(child.pid))
+    time.sleep(0.1)
+    return child
+
+
+def orphaning_worker(marker):
+    _start_sleeper(marker)
+    raise RuntimeError('leader exited first')
+
+
+def _assert_descendant_stopped(marker):
+    import time
+    import psutil
+
+    pid = int(marker.read_text())
+    until = time.monotonic() + 2
+    while time.monotonic() < until:
+        try:
+            if psutil.Process(pid).status() in {psutil.STATUS_ZOMBIE, psutil.STATUS_DEAD}:
+                return
+        except psutil.NoSuchProcess:
+            return
+        time.sleep(0.02)
+    # Clean up only the subprocess created for this test before reporting RED.
+    psutil.Process(pid).kill()
+    pytest.fail('The supervised descendant survived cleanup')
+
+
+def test_supervisor_cleans_owned_group_after_worker_leader_exits(tmp_path):
+    import time
+    from fraud_scout.investigations.execution import run_supervised
+
+    marker = tmp_path / 'descendant'
+    with pytest.raises(ValueError, match='execution_worker_failed'):
+        run_supervised(orphaning_worker, (marker,), deadline=time.monotonic() + 5,
+                       work=tmp_path, metrics={})
+    _assert_descendant_stopped(marker)
+
+
+@pytest.mark.parametrize('abrupt', [False, True])
+def test_parent_termination_stops_supervised_group(tmp_path, abrupt):
+    import signal
+    import sys
+    import time
+
+    script = tmp_path / 'stop_fixture.py'
+    marker = tmp_path / 'descendant'
+    script.write_text('''
+import signal, subprocess, sys, time
+from pathlib import Path
+from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
+
+def numerical_worker(marker):
+    child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    marker.write_text(str(child.pid))
+    child.wait()
+
+if __name__ == '__main__':
+    marker = Path(sys.argv[1])
+    original_handler = signal.getsignal(signal.SIGTERM)
+    try:
+        run_supervised(numerical_worker, (marker,), deadline=time.monotonic() + 20,
+                       work=marker.parent, metrics={})
+    except ExecutionLimit as exc:
+        print(str(exc), signal.getsignal(signal.SIGTERM) == original_handler)
+''')
+    process = subprocess.Popen([sys.executable, str(script), str(marker)],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 5
+        while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert marker.exists(), 'Fixture did not start its numerical descendant'
+        process.send_signal(signal.SIGKILL if abrupt else signal.SIGTERM)
+        output, error = process.communicate(timeout=5)
+        if abrupt:
+            assert process.returncode == -signal.SIGKILL
+        else:
+            assert process.returncode == 0, error
+            assert output.strip() == 'execution_cancelled True'
+        _assert_descendant_stopped(marker)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        if marker.exists():
+            import psutil
+            try:
+                child = psutil.Process(int(marker.read_text()))
+                if child.status() != psutil.STATUS_ZOMBIE:
+                    child.kill()
+            except psutil.NoSuchProcess:
+                pass

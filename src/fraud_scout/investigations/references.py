@@ -62,7 +62,7 @@ def qualify_references(protocol,settings):
                     rows.append(r|{'known_at':known_at,'source':source})
                 output['family_mapping'].append(store_json(rows,settings))
             elif kind=='case':
-                case_rows.extend(qualify_cases(records,known_at,cfg['seed'],assign_split=False))
+                case_rows.extend(qualify_cases(records,known_at,cfg['seed'],assign_split=False,as_of=cfg['as_of']))
             else:
                 rows=[]
                 for r in records:

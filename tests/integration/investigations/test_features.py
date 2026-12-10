@@ -86,3 +86,19 @@ def test_no_selected_source_cells_cannot_produce_complete_features(investigation
     e=investigation_env
     result=build(e,[r|dict(BILLING_PROVIDER_NPI_NUM=None) for r in e['rows']])
     assert result['state']=='failed' and result['payload'] is None
+
+
+def test_feature_failure_retains_progress_and_named_budget_diagnostic(investigation_env,monkeypatch):
+    import duckdb
+    import fraud_scout.investigations.features as module
+    from fraud_scout.investigations.io import load_json
+    e=investigation_env;p=e['protocol'];s=e['settings'];q=qualify_population(p,s);r=qualify_references(p,s)
+    def exhausted(*args,**kwargs):raise duckdb.OutOfMemoryException('Synthetic bounded-worker memory failure')
+    monkeypatch.setattr(module,'copy_table',exhausted)
+    result=module.build_investigation_features(q,r,p,s)
+    assert result['state']=='failed' and result['payload'] is None
+    assert 'feature_memory_budget_exceeded' in result['reasons']
+    assert result['coverage']['input_rows']==18 and result['coverage']['failed_partitions']==1
+    diagnostic=load_json(result['artifacts'][0])
+    assert diagnostic['exception_type']=='OutOfMemoryException'
+    assert diagnostic['completed_partitions']==0 and diagnostic['bucket_index']==0

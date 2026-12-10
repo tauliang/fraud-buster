@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
+from itertools import batched, zip_longest
 import json
 import math
 import pickle
@@ -22,7 +23,7 @@ from fraud_scout.contracts.identity import canonical_id, canonical_json
 from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.storage.mounts import artifact_path
 from fraud_scout.models.experiments import _model_lock
-from fraud_scout.investigations.io import config,require_inputs,engine,parquet_sql,literal,store,store_json
+from fraud_scout.investigations.io import config,require_inputs,engine,parquet_sql,literal,store,store_json,load_json
 from fraud_scout.investigations.contracts import Settings, make_manifest, validate_manifest
 from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
 from fraud_scout.investigations.checkpoints import commit_unit, execution_policy_id, load_unit
@@ -52,11 +53,21 @@ def training_transform_hash(imputer,scaler):
     return canonical_id('training_transform',dict(medians=[float(x) if math.isfinite(x) else None for x in imputer.statistics_],center=scaler.center_.tolist(),scale=scaler.scale_.tolist()))
 
 
+def sensitivity_samples(training, cfg):
+    return (
+        ('billing_entity_holdout', [r for r in training if not heldout_entity(r['billing_npi'], cfg['seed'])]),
+        ('prepandemic', [r for r in training if r['service_month'] < '2020-01']),
+    )
+
+
+def training_provider_count(rows):
+    return len({r['billing_npi'] for r in rows if r['billing_npi'] is not None})
+
+
 def fit_sensitivity(training,cfg,work,index,settings,lock_hash):
     variants={};metadata={};files=[]
-    for name,rows in (('billing_entity_holdout',[r for r in training if not heldout_entity(r['billing_npi'],cfg['seed'])]),
-                      ('prepandemic',[r for r in training if r['service_month']<'2020-01'])):
-        if len({r['billing_npi'] for r in rows})<cfg['min_training_providers']:
+    for name,rows in sensitivity_samples(training, cfg):
+        if training_provider_count(rows)<cfg['min_training_providers']:
             metadata[name]=dict(status='not_evaluable_training_support',training_rows=len(rows),scored_observations=0);continue
         fitted=fitted_model(rows,cfg);imputer,scaler,_=fitted
         path=work/f'{name}-{index}.pickle';path.write_bytes(pickle.dumps(fitted,protocol=5));artifact=store(path,settings['artifact_root']);files.append(artifact)
@@ -193,12 +204,7 @@ def select_seeds(db, cfg, features, *, family=None, scored_family=None):
                    evaluation='temporal_continuation_unseen_entity_not_established')
 
 
-def score_family(db, family, cfg, work, settings, feature_id, lock_hash, packages):
-    training = db.execute(training_query(family, cfg)).to_arrow_table().to_pylist()
-    if len({r['billing_npi'] for r in training}) < cfg['min_training_providers']:
-        # The frozen observation cap can reduce provider support even for a
-        # family with enough providers in its complete training population.
-        return [], [], [], 0
+def score_family(db, family, training, cfg, work, settings, feature_id, lock_hash, packages):
     imputer, scaler, model = fitted_model(training, cfg)
     transformed_training = scaler.transform(imputer.transform(matrix(training)))
     reference = np.sort(-model.score_samples(transformed_training))
@@ -221,12 +227,18 @@ def score_family(db, family, cfg, work, settings, feature_id, lock_hash, package
     metadata['sensitivity'] = sensitivity
     out = work / 'scores.parquet'
     scored = 0
+    previous_id = None
     with db.execute("""
         SELECT * FROM feature_source WHERE eligibility='evaluable' ORDER BY observation_id
     """).to_arrow_reader(cfg['score_batch_rows']) as reader:
         with pq.ParquetWriter(out, SCORE_SCHEMA, compression='zstd') as writer:
             for batch in reader:
                 rows = batch.to_pylist()
+                for row in rows:
+                    identity = row['observation_id']
+                    if identity is None or (previous_id is not None and identity <= previous_id):
+                        raise ValueError('Feature observations must have unique ordered score identities')
+                    previous_id = identity
                 batch_matrix = matrix(rows)
                 values = scaler.transform(imputer.transform(batch_matrix))
                 scores = -model.score_samples(values)
@@ -264,29 +276,27 @@ def score_family(db, family, cfg, work, settings, feature_id, lock_hash, package
     return [descriptor], [artifact, *variant_files], [scores], scored
 
 
-def _fit_family(db, family, unit, rule_parts, cfg, work, settings, feature_id, lock_hash, packages):
+def _family_cohorts(db, family, scores, rule_parts, cfg):
+    if not scores and not rule_parts:
+        return iter(())
+    if scores:
+        db.execute(f'CREATE OR REPLACE VIEW scores AS SELECT * FROM {parquet_sql(scores)}')
+    else:
+        columns = ','.join(OBSERVATION_COLUMNS)
+        db.execute(f"""CREATE OR REPLACE VIEW scores AS SELECT {columns},
+            NULL::DOUBLE AS anomaly_score,NULL::BOOLEAN AS training_member FROM feature_source WHERE false""")
+    return select_seeds(db, cfg, {'payload': {'rule_candidates': rule_parts}}, family=family,
+                        scored_family=bool(scores))
+
+
+def _fit_family(db, family, unit, rule_parts, training, supported, cfg, work, settings, feature_id, lock_hash, packages):
     metadata, models, scores, scored = [], [], [], 0
-    if unit.training_providers >= cfg['min_training_providers'] or rule_parts:
-        db.execute(f"""
-            CREATE OR REPLACE VIEW feature_source AS SELECT {FEATURE_COLUMNS}
-            FROM {parquet_sql(unit.partitions)} WHERE family={literal(family)}
-        """)
-    if unit.training_providers >= cfg['min_training_providers']:
-        metadata, models, scores, scored = score_family(db, family, cfg, work, settings, feature_id, lock_hash, packages)
-    selection, selected = [], 0
-    if scores or rule_parts:
-        if scores:
-            if scored != unit.eligible:
-                raise ValueError('Scored rows do not match family eligibility')
-            db.execute(f'CREATE OR REPLACE VIEW scores AS SELECT * FROM {parquet_sql(scores)}')
-        else:
-            columns = ','.join(OBSERVATION_COLUMNS)
-            db.execute(f"""CREATE OR REPLACE VIEW scores AS SELECT {columns},
-                NULL::DOUBLE AS anomaly_score,NULL::BOOLEAN AS training_member FROM feature_source WHERE false""")
-        selection, selected = persist_cohorts(
-            select_seeds(db, cfg, {'payload': {'rule_candidates': rule_parts}}, family=family,
-                         scored_family=bool(scores)), settings
-        )
+    if supported:
+        metadata, models, scores, scored = score_family(db, family, training, cfg, work, settings,
+                                                       feature_id, lock_hash, packages)
+        if scored != unit.eligible:
+            raise ValueError('Scored rows do not match family eligibility')
+    selection, selected = persist_cohorts(_family_cohorts(db, family, scores, rule_parts, cfg), settings)
     return dict(
         status='complete' if scores else 'unsupported',
         artifacts=dict(model_artifacts=metadata, models=models, score_partitions=scores, selection=selection),
@@ -296,8 +306,13 @@ def _fit_family(db, family, unit, rule_parts, cfg, work, settings, feature_id, l
     )
 
 
-def _validate_family_result(result, unit):
+def _validate_family_result(result, unit, supported):
     counts, artifacts = result['counts'], result['artifacts']
+    if (counts.keys() != {'eligible', 'scored', 'selected_scored', 'insufficient_history', 'unsupported', 'training_providers'}
+            or artifacts.keys() != {'model_artifacts', 'models', 'score_partitions', 'selection'}):
+        raise ValueError('Scoring checkpoint accounting fields differ')
+    if result['status'] != ('complete' if supported else 'unsupported'):
+        raise ValueError('Scoring checkpoint status differs from frozen sample support')
     if (
         counts['eligible'] != unit.eligible
         or counts['insufficient_history'] != unit.insufficient_history
@@ -314,6 +329,96 @@ def _validate_family_result(result, unit):
                  and not any(artifacts[k] for k in ('score_partitions', 'model_artifacts', 'models')))
     if not valid:
         raise ValueError('Scoring checkpoint family result is incomplete')
+
+
+def _validate_score_scope(db, artifact, expected_rows):
+    if pq.read_schema(artifact_path(artifact)) != SCORE_SCHEMA:
+        raise ValueError('Scoring checkpoint score schema differs')
+    columns = ','.join(OBSERVATION_COLUMNS)
+    match = ' AND '.join(f'f.{name} IS NOT DISTINCT FROM s.{name}' for name in OBSERVATION_COLUMNS)
+    source = parquet_sql([artifact])
+    total, distinct, ranked, holdout, prepandemic = db.execute(f"""
+        SELECT count(*), count(DISTINCT observation_id), count(*) FILTER (
+            WHERE isfinite(anomaly_score) AND anomaly_percentile BETWEEN 0 AND 1
+        ), count(entity_holdout_score), count(prepandemic_score)
+        FROM {source}
+    """).fetchone()
+    if total != expected_rows or distinct != total or ranked != total:
+        raise ValueError('Scoring checkpoint score rows or keys are incomplete')
+    feature_keys = f"(SELECT {columns} FROM feature_source WHERE eligibility='evaluable') f"
+    score_keys = f'(SELECT {columns} FROM {source}) s'
+    # Build one hash join at a time so a cached family can be checked within
+    # the same DuckDB memory/spill allocation as a fresh score.
+    for left, right in ((feature_keys, score_keys), (score_keys, feature_keys)):
+        if db.execute(f'SELECT 1 FROM {left} ANTI JOIN {right} ON {match} LIMIT 1').fetchone():
+            raise ValueError('Scoring checkpoint score identities differ from eligible feature rows')
+    return {'billing_entity_holdout': holdout, 'prepandemic': prepandemic}
+
+
+def _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts):
+    descriptor = load_json(artifacts['model_artifacts'][0])
+    if (not isinstance(descriptor, dict) or descriptor.get('feature_manifest_id') != feature_id
+            or descriptor.get('model_lock_hash') != lock_hash or not isinstance(descriptor.get('models'), list)
+            or len(descriptor['models']) != 1 or not isinstance(descriptor['models'][0], dict)):
+        raise ValueError('Scoring checkpoint model descriptor differs from feature predecessor or lock')
+    model = descriptor['models'][0]
+    identifiers = [r['observation_id'] for r in training]
+    sampling = [dict(observation_id=r['observation_id'], inclusion_probability=r['inclusion_probability'])
+                for r in training]
+    if (model.get('family') != family or model.get('features') != FEATURES
+            or model.get('model_lock_hash') != lock_hash or model.get('training_end') != cfg['training_end']
+            or model.get('training_rows') != len(training) or model.get('training_ids') != identifiers
+            or model.get('sampling') != sampling or len(set(identifiers)) != len(identifiers)):
+        raise ValueError('Scoring checkpoint model metadata differs from the frozen family sample')
+    reference = model.get('rank_reference', {})
+    scores = reference.get('scores') if isinstance(reference, dict) else None
+    if (not isinstance(scores, list) or len(scores) != len(training)
+            or reference.get('method') != 'train_empirical_cdf_right_closed'
+            or reference.get('interpretation') != 'relative_anomaly_rank'
+            or any(not isinstance(value, float) or not math.isfinite(value) for value in scores)
+            or scores != sorted(scores)):
+        raise ValueError('Scoring checkpoint train-only rank reference is invalid')
+    binaries = [model.get('artifact')]
+    sensitivity = model.get('sensitivity')
+    if not isinstance(sensitivity, dict) or sensitivity.keys() != sensitivity_counts.keys():
+        raise ValueError('Scoring checkpoint sensitivity metadata is incomplete')
+    for name, rows in sensitivity_samples(training, cfg):
+        variant = sensitivity[name]
+        if (not isinstance(variant, dict) or variant.get('training_rows') != len(rows)
+                or variant.get('scored_observations') != sensitivity_counts[name]):
+            raise ValueError('Scoring checkpoint sensitivity denominators differ')
+        if training_provider_count(rows) < cfg['min_training_providers']:
+            if (variant.get('status') != 'not_evaluable_training_support'
+                    or sensitivity_counts[name] != 0 or 'artifact' in variant):
+                raise ValueError('Scoring checkpoint sensitivity sample is unsupported')
+            continue
+        status = 'evaluated_billing_npi_groups' if name == 'billing_entity_holdout' else 'evaluated'
+        if sensitivity_counts[name] == 0:
+            status = 'not_evaluable_future_support'
+        if (variant.get('status') != status or variant.get('features') != FEATURES
+                or variant.get('model_lock_hash') != lock_hash
+                or variant.get('training_ids') != [r['observation_id'] for r in rows]):
+            raise ValueError('Scoring checkpoint sensitivity sample differs')
+        binaries.append(variant.get('artifact'))
+    if binaries != artifacts['models']:
+        raise ValueError('Scoring checkpoint model artifacts differ from metadata')
+
+
+def _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash):
+    artifacts = result['artifacts']
+    scores = artifacts['score_partitions']
+    if scores:
+        sensitivity_counts = _validate_score_scope(db, scores[0], result['counts']['scored'])
+        _validate_training_metadata(artifacts, family, training, cfg, feature_id, lock_hash, sensitivity_counts)
+
+    selected = 0
+    cohorts = _family_cohorts(db, family, scores, rule_parts, cfg)
+    for chunk, artifact in zip_longest(batched(cohorts, 24), artifacts['selection']):
+        if chunk is None or artifact is None or load_json(artifact) != {'cohorts': list(chunk)}:
+            raise ValueError('Scoring checkpoint selection differs from the frozen family policy')
+        selected += sum(seed['anomaly_score'] is not None for cohort in chunk for seed in cohort['seeds'])
+    if selected != result['counts']['selected_scored']:
+        raise ValueError('Scoring checkpoint selected score count differs')
 
 
 def _fit_score_population(features, protocol, settings, work, *, progress=None):
@@ -346,13 +451,29 @@ def _fit_score_population(features, protocol, settings, work, *, progress=None):
         for family, unit in sorted(families.items()):
             unit_key = key | {'family': family}
             result = load_unit(unit_key, settings)
+            rule_parts = rules.get(family, [])
+            potential_support = unit.training_providers >= cfg['min_training_providers']
+            if potential_support or rule_parts:
+                db.execute(f"""
+                    CREATE OR REPLACE VIEW feature_source AS SELECT {FEATURE_COLUMNS}
+                    FROM {parquet_sql(unit.partitions)} WHERE family={literal(family)}
+                """)
+            training = []
+            if potential_support:
+                query = training_query(family, cfg)
+                if result is not None:
+                    query = f'SELECT observation_id,billing_npi,service_month,inclusion_probability FROM ({query})'
+                training = db.execute(query).to_arrow_table().to_pylist()
+            # A capped sample may have fewer providers than the exact inventory.
+            supported = training_provider_count(training) >= cfg['min_training_providers']
             if result is None:
-                result = _fit_family(db, family, unit, rules.get(family, []), cfg, work, settings,
+                result = _fit_family(db, family, unit, rule_parts, training, supported, cfg, work, settings,
                                      feature_id, lock_hash, packages)
-                _validate_family_result(result, unit)
+                _validate_family_result(result, unit, supported)
                 commit_unit(unit_key, result, settings)
             else:
-                _validate_family_result(result, unit)
+                _validate_family_result(result, unit, supported)
+                _validate_cached_family(db, result, family, rule_parts, training, cfg, feature_id, lock_hash)
                 if progress is not None:
                     progress['reused_families'] += 1
             if progress is not None:
