@@ -1,0 +1,25 @@
+# Explicit optional addition to the shared TLS/OIDC profile, never the local demo.
+services:
+  user-code:
+    command: [dagster, api, grpc, --host, 0.0.0.0, --port, '4000', --module-name, fraud_scout.operations.shared_analysis, --attribute, defs]
+  analysis-worker:
+    extends:
+      file: compose.yaml
+      service: query-worker
+    profiles: [shared-analysis]
+    command: [python, -m, fraud_scout.operations.shared_analysis]
+    environment:
+      FRAUD_SCOUT_ANALYSIS_MANIFEST: /srv/fraud_scout/reviewed-analysis.json
+      FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256: ${FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256:?Set checksum of operator-reviewed manifest}
+      FRAUD_SCOUT_ANALYSIS_WORKSPACE: /app/workspace.yaml
+    volumes:
+      - type: bind
+        source: ${FRAUD_SCOUT_ANALYSIS_MANIFEST_HOST:?Set existing operator-reviewed manifest file}
+        target: /srv/fraud_scout/reviewed-analysis.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      database: {condition: service_healthy}
+      user-code: {condition: service_started}
+      dagster-daemon: {condition: service_started}
