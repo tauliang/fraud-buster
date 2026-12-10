@@ -158,3 +158,5 @@ def evidence_case(tmp_path_factory):
 @pytest.fixture(scope='module')
 def large_evidence_case(tmp_path_factory):
     return make_evidence_case(tmp_path_factory.mktemp('large-evidence'),cells_per_month=120)
+
+from investigation_fixture import investigation_env,investigation_chain

@@ -13,8 +13,18 @@ def main():
     commands=parser.add_subparsers(dest='command',required=True)
     build=commands.add_parser('build')
     build.add_argument('--input-manifest',type=Path,required=True)
+    investigate=commands.add_parser('investigate')
+    investigate.add_argument('--config',type=Path,required=True)
+    investigate.add_argument('--resume')
     args=parser.parse_args()
     try:
+        if args.command=='investigate':
+            from fraud_scout.investigations.campaign import run_investigation
+            envelope=json.loads(args.config.read_text())
+            if not isinstance(envelope,dict) or set(envelope) not in ({'config','settings'},{'config','settings','reviews'}):raise ValueError('Expected config and settings')
+            result=run_investigation(envelope['config'],envelope['settings'],args.resume,envelope.get('reviews'))
+            print(canonical_json(result).decode())
+            return 0 if result['state']=='complete' else 2
         envelope=json.loads(args.input_manifest.read_text())
         if not isinstance(envelope,dict) or set(envelope)!={'inputs','context'}:
             raise ValueError('Manifest requires exactly inputs and context')

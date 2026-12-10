@@ -1,0 +1,37 @@
+from test_model_runner import synthetic_features
+from fraud_scout.investigations.model_runner import fit_score_population
+from fraud_scout.investigations.evaluation import evaluate_campaign
+from fraud_scout.investigations.contracts import make_manifest
+from fraud_scout.investigations.io import load_json
+
+
+def test_missing_reviews_keep_real_campaign_shadow_with_frozen_workload(investigation_env):
+    e=investigation_env;p=e['protocol'];f=synthetic_features(e);s=fit_score_population(f,p,e['settings'])
+    a=make_manifest('assessments',p,dict(clusters=[],member_assessments=[]));r=make_manifest('references',p,dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[]))
+    result=evaluate_campaign(f,s,a,r,None,p,e['settings']);metrics=load_json(result['payload']['metrics'][0])
+    assert metrics['status']=='shadow'
+    assert len(metrics['selection']['top'])==20 and len(metrics['selection']['controls'])==10
+    assert metrics['population_precision'] is None
+    assert metrics['review_availability']['unavailable_count']==40
+    assert metrics['review_availability']['available_count']==0
+    assert 'selected_workload_evidence_unavailable' in metrics['reasons']
+    assert all(r['reason']=='no_pinned_community_in_selected_scope' for r in metrics['review_availability']['unavailable'])
+    f=synthetic_features(e,providers=10);s=fit_score_population(f,p,e['settings'])
+    result=evaluate_campaign(f,s,a,r,None,p,e['settings'])
+    assert load_json(result['payload']['metrics'][0])['selection']['top']==[]
+
+
+def test_deterministic_comparison_and_unflagged_controls_are_frozen(investigation_env):
+    from pathlib import Path
+    import pyarrow as pa,pyarrow.parquet as pq
+    from fraud_scout.storage.mounts import artifact_path
+    from fraud_scout.investigations.io import store
+    e=investigation_env;p=e['protocol'];f=synthetic_features(e)
+    candidates=[r|dict(hypothesis='persistent_growth') for r in pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist() if r['billing_npi']=='provider-99' and r['service_month']=='2022-01']
+    path=Path(e['settings']['build_root'])/'comparison-rules.parquet';pq.write_table(pa.Table.from_pylist(candidates),path)
+    f=make_manifest('features',p,f['payload']|dict(rule_candidates=[store(path,e['settings']['artifact_root'])]));s=fit_score_population(f,p,e['settings'])
+    a=make_manifest('assessments',p,dict(clusters=[],member_assessments=[]));r=make_manifest('references',p,dict(identity_facts=[],interval_facts=[],case_benchmark=[],family_mapping=[]))
+    result=evaluate_campaign(f,s,a,r,None,p,e['settings']);selection=load_json(result['payload']['metrics'][0])['selection']
+    assert [r['billing_npi'] for r in selection['baseline_top']]==['provider-99']
+    assert all(r['billing_npi']!='provider-99' for r in selection['controls'])
+    assert selection['control_inclusion_probability']==10/69

@@ -51,3 +51,7 @@ it('permits only a distinct scoped reviewer to approve and exposes return to rev
 it('keeps administrator-only access read-only and preserves drafts after rejected commands',async()=>{
  const s=fixture({roles:['administrator']});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();expect(screen.queryByRole('button',{name:'Save review note'})).toBeNull();
 });
+it('allows an independent cluster reviewer to enter rationale before readiness is requested',async()=>{
+ const s=fixture({roles:['reviewer'],sub:'second-reviewer'});s.value.state='in_review';s.value.assignee='first-reviewer';s.value.signals=[];s.value.cluster_refs_version=1;s.value.cluster_refs=[{snapshot_id:'a'.repeat(64),cluster_id:'b'.repeat(64),bundle_id:'c'.repeat(64),bundle:{assessment:{members:['1234567893'],member_fact_ids:{}}}}];
+ render(<CaseWorkspace caseId={CASE_ID}/>);await screen.findByRole('heading',{name:/Case workspace/});expect(await screen.findByLabelText('Decision rationale')).toBeVisible();
+});

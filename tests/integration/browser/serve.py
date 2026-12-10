@@ -11,7 +11,7 @@ from fraud_scout.catalog.publication import publish_snapshot
 from fraud_scout.features.monthly import artifact_path
 
 
-def test_browser_server(api_env,tmp_path):
+def test_browser_server(api_env,tmp_path,investigation_chain):
     e=api_env;app=e['app']
     from test_status_context import reference,publish
     status_exhibit=publish(e,tmp_path,reference(e,tmp_path,effective='2018-09-15'))
@@ -26,12 +26,14 @@ def test_browser_server(api_env,tmp_path):
     link_root=tmp_path/'links';link_root.mkdir()
     proposal,_,operator,_,_=sample(link_root,e['scope'])
     register_link_proposal(e['db'],operator,proposal)
+    from investigation_fixture import cluster_setup
+    cluster_snapshot,cluster_actor=cluster_setup(e['db'],investigation_chain)
     config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
     server=uvicorn.Server(config)
 
     @app.get('/__test__/bootstrap')
     def bootstrap():
-        return {'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
+        return {'cluster_snapshot':cluster_snapshot,'cluster_analyst':e['token'](data_scopes=cluster_actor['data_scopes']),'cluster_reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer'],data_scopes=cluster_actor['data_scopes']),'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
                 'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id']}
 
     @app.post('/__test__/compete/{case_id}')
