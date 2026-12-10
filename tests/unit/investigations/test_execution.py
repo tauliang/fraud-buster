@@ -146,6 +146,37 @@ def orphaning_worker(marker):
     raise RuntimeError('leader exited first')
 
 
+def wall_limited_worker(marker, late):
+    import time
+
+    _start_sleeper(marker)
+    time.sleep(0.8)
+    late.touch()
+    return {'finished': True}
+
+
+def test_forward_wall_clock_stops_active_worker_and_descendant_before_monotonic_limit(tmp_path, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    from fraud_scout.investigations import execution
+
+    marker, late = tmp_path / 'descendant', tmp_path / 'finished'
+    metrics = {}
+    started = time.monotonic()
+    monkeypatch.setattr(execution, 'time', SimpleNamespace(monotonic=time.monotonic,
+        time_ns=lambda: time.time_ns() + (31 * 10**9 if marker.exists() else 0)))
+
+    with pytest.raises(execution.ExecutionLimit, match='execution_deadline_exceeded'):
+        execution.run_supervised(wall_limited_worker, (marker, late), deadline=started + 30,
+                                 work=tmp_path, metrics=metrics)
+
+    assert marker.exists() and not late.exists()
+    _assert_descendant_stopped(marker)
+    assert 0 < metrics['elapsed_seconds'] < 30
+    assert metrics['peak_rss_bytes'] > 0
+    assert not list(tmp_path.glob('.worker-result-*.json'))
+
+
 def _assert_descendant_stopped(marker):
     import time
     import psutil

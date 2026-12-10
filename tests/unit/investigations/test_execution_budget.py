@@ -89,3 +89,21 @@ def test_allocation_rejects_unsafe_record_storage(tmp_path,clock,damage):
 def test_running_allocation_rejects_clock_regression_without_resume(tmp_path,clock):
     allocation=allocate(tmp_path);allocation.check();clock['wall']-=10**9
     with pytest.raises(ExecutionLimit,match='execution_clock_regression'):allocation.check()
+
+
+def test_sampled_worker_expiry_stays_spent_after_wall_clock_rollback(tmp_path, clock):
+    allocation = allocate(tmp_path)
+    frozen_deadline = allocation.wall_deadline_ns
+    allocation.observe_wall(frozen_deadline + 10**9)
+
+    clock['wall'] = frozen_deadline - 10**9
+    with pytest.raises(ExecutionLimit, match='execution_clock_regression'):
+        allocate(tmp_path)
+    with pytest.raises(ExecutionLimit, match='execution_clock_regression'):
+        allocation.check()
+
+    clock['wall'] = frozen_deadline + 10**9
+    resumed = allocate(tmp_path)
+    assert resumed.wall_deadline_ns == frozen_deadline
+    with pytest.raises(ExecutionLimit, match='execution_deadline_exceeded'):
+        resumed.check()

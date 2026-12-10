@@ -602,8 +602,9 @@ def _score_worker(features, protocol, settings, work):
     return manifest
 
 
-def fit_score_population_supervised(features, protocol, settings, *, deadline=None):
-    """Score under the campaign's monotonic deadline and retain the attempt measurements."""
+def fit_score_population_supervised(features, protocol, settings, *, deadline=None, wall_deadline_ns=None,
+                                    on_wall_expiry=None):
+    """Score within the campaign deadlines and retain the attempt measurements."""
     runtime = Settings.model_validate(settings)
     protocol = validate_manifest(protocol)
     local_deadline = time.monotonic() + runtime.timeout_seconds
@@ -615,7 +616,8 @@ def fit_score_population_supervised(features, protocol, settings, *, deadline=No
         work = Path(folder)
         try:
             manifest = run_supervised(_score_worker, (features, protocol, settings, work), deadline=deadline,
-                                      work=work, metrics=measurements)
+                                      work=work, metrics=measurements, wall_deadline_ns=wall_deadline_ns,
+                                      on_wall_expiry=on_wall_expiry)
             manifest = validate_manifest(manifest)
         except ExecutionLimit as error:
             manifest = make_manifest('scores', protocol, None, state='blocked', reasons=[str(error)],

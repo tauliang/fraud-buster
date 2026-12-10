@@ -20,6 +20,9 @@ from fraud_scout.investigations.io import digest
 from fraud_scout.models.experiments import _model_lock
 
 
+_NANOSECONDS = 10**9
+
+
 def verify_execution(config,repository=None):
     root=Path(repository or Path(__file__).resolve().parents[3])
     commit=config['transform_commit']
@@ -134,16 +137,20 @@ def _spill_bytes(work):
     return size
 
 
-def run_supervised(function, args, *, deadline, work, metrics, rss_limit_bytes=8 * 1024**3):
-    """Run a worker under an absolute deadline and aggregate sampled RSS limit."""
+def run_supervised(function, args, *, deadline, work, metrics, rss_limit_bytes=8 * 1024**3,
+                   wall_deadline_ns=None, on_wall_expiry=None):
+    """Enforce both clocks and sampled aggregate RSS for a supervised worker."""
     parent = psutil.Process()
     started = time.monotonic()
+    if wall_deadline_ns is None:
+        wall_deadline_ns = time.time_ns() + int((deadline - started) * _NANOSECONDS)
     metrics.update(peak_rss_bytes=parent.memory_info().rss, sampled_peak_spill_bytes=0)
     output = work / f'.worker-result-{uuid4().hex}.json'
     context = multiprocessing.get_context('spawn')
     control, child_control = context.Pipe()
     worker = context.Process(target=_worker_entry, args=(function, args, output, child_control))
     group_ready = cancelled = worker_cleaned = False
+    expired_wall_ns = None
 
     def cancel(_signal, _frame):
         # Defer cleanup to the supervisor, even if the signal arrives during start().
@@ -151,9 +158,16 @@ def run_supervised(function, args, *, deadline, work, metrics, rss_limit_bytes=8
         cancelled = True
 
     def check_budget():
+        nonlocal expired_wall_ns
+        wall_now = time.time_ns()
+        if wall_now >= wall_deadline_ns:
+            expired_wall_ns = wall_now
         if cancelled:
             raise ExecutionLimit('execution_cancelled')
         _check_budget(deadline, rss_limit_bytes, metrics)
+        if expired_wall_ns is not None:
+            raise ExecutionLimit('execution_deadline_exceeded')
+        return min(deadline - time.monotonic(), (wall_deadline_ns - wall_now) / _NANOSECONDS)
 
     handles_sigterm = current_thread() is main_thread()
     previous_handler = signal.signal(signal.SIGTERM, cancel) if handles_sigterm else None
@@ -171,8 +185,8 @@ def run_supervised(function, args, *, deadline, work, metrics, rss_limit_bytes=8
             if child is not None:
                 metrics['peak_rss_bytes'] = max(metrics['peak_rss_bytes'], _aggregate_rss(parent, child))
             metrics['sampled_peak_spill_bytes'] = max(metrics['sampled_peak_spill_bytes'], _spill_bytes(work))
-            check_budget()
-            ready = wait(watched, timeout=min(max(0, deadline - time.monotonic()), 0.05))
+            remaining = check_budget()
+            ready = wait(watched, timeout=min(max(0, remaining), 0.05))
             if exit_handle in ready:
                 break
             if control in ready:
@@ -202,6 +216,9 @@ def run_supervised(function, args, *, deadline, work, metrics, rss_limit_bytes=8
             worker.close()
             output.unlink(missing_ok=True)
             metrics['elapsed_seconds'] = time.monotonic() - started
+            # Persist a sampled wall expiry after stopping the process group.
+            if expired_wall_ns is not None and on_wall_expiry is not None:
+                on_wall_expiry(expired_wall_ns)
         finally:
             if handles_sigterm:
                 signal.signal(signal.SIGTERM, previous_handler)

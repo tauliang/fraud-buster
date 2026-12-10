@@ -166,6 +166,75 @@ def test_graph_worker_is_stopped_at_the_remaining_campaign_deadline(investigatio
     assert not list(root.glob('campaign-*.json'))
 
 
+def wall_limited_community_worker(*args):
+    from fraud_scout.investigations.communities import discover_communities
+
+    root = Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT'])
+    (root / 'wall-worker-started').touch()
+    time.sleep(0.8)
+    (root / 'wall-worker-finished').touch()
+    return discover_communities(*args)
+
+
+def wall_limited_scoring_worker(*args):
+    from fraud_scout.investigations.model_runner import _score_worker
+
+    root = Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT'])
+    (root / 'wall-worker-started').touch()
+    time.sleep(0.8)
+    (root / 'wall-worker-finished').touch()
+    return _score_worker(*args)
+
+
+@pytest.mark.parametrize('stage', ['communities', 'scores'])
+def test_frozen_wall_expiry_stops_active_campaign_worker(investigation_env, monkeypatch, stage):
+    from types import SimpleNamespace
+    from fraud_scout.investigations import execution, execution_budget, model_runner
+
+    e = investigation_env
+    root = Path(e['settings']['build_root'])
+    marker = root / 'wall-worker-started'
+    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', str(root))
+    if stage == 'communities':
+        monkeypatch.setattr(campaign, 'discover_communities', wall_limited_community_worker)
+    else:
+        monkeypatch.setattr(model_runner, '_score_worker', wall_limited_scoring_worker)
+    clock = SimpleNamespace(monotonic=time.monotonic,
+                            time_ns=lambda: time.time_ns() + (14_401 * 10**9 if marker.exists() else 0))
+    monkeypatch.setattr(execution, 'time', clock)
+    monkeypatch.setattr(execution_budget, 'time', clock)
+    wall_deadlines = []
+    def trace(function, args, **kwargs):
+        wall_deadlines.append(kwargs.get('wall_deadline_ns'))
+        return execution.run_supervised(function, args, **kwargs)
+    monkeypatch.setattr(campaign, 'run_supervised', trace)
+    monkeypatch.setattr(model_runner, 'run_supervised', trace)
+
+    result = run(e)
+
+    assert marker.exists() and not (root / 'wall-worker-finished').exists()
+    assert result['state'] == 'blocked'
+    assert f'{stage}_blocked' in result['reasons']
+    assert 'execution_deadline_exceeded' in result['reasons']
+    assert not (root / f"{stage}-{e['protocol']['manifest_id']}.json").exists()
+    assert not list(root.glob('campaign-*.json'))
+    allocation = json.loads(next(root.glob('execution-allocation-*.json')).read_bytes())
+    assert len(wall_deadlines) == list(campaign.PARENTS).index(stage) + 1
+    assert set(wall_deadlines) == {allocation['deadline_wall_ns']}
+    assert allocation['last_seen_wall_ns'] >= allocation['deadline_wall_ns']
+    if stage == 'scores':
+        report = json.loads(next(root.glob('scores-attempt-*.json')).read_bytes())
+        assert report['state'] == 'blocked' and report['reasons'] == ['execution_deadline_exceeded']
+    else:
+        reports = [json.loads(p.read_bytes()) for p in root.glob('worker-attempt-*.json')]
+        report = next(r for r in reports if r['function'] == 'wall_limited_community_worker')
+        assert report['error_code'] == 'execution_deadline_exceeded'
+    with monkeypatch.context() as rollback:
+        rollback.setattr(execution, 'time', time)
+        rollback.setattr(execution_budget, 'time', time)
+        assert run(e)['reasons'] == ['qualified_blocked', 'execution_clock_regression']
+
+
 def test_completed_cache_is_readable_but_recomputing_after_expiry_is_blocked(investigation_env, monkeypatch):
     e = investigation_env
     first = run(e)
@@ -180,19 +249,32 @@ def test_completed_cache_is_readable_but_recomputing_after_expiry_is_blocked(inv
 
 
 def test_ready_final_result_cannot_publish_after_deadline(investigation_env, monkeypatch):
+    from types import SimpleNamespace
+    from fraud_scout.investigations import execution, execution_budget
+
     e = investigation_env
     assert run(e)['state'] == 'complete'
     path = Path(e['settings']['build_root']) / f"campaign-{e['protocol']['manifest_id']}.json"
     path.unlink()
-    actual_clock = time.time_ns
     marker = path.parent / 'finalization-finished'
     monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', e['settings']['build_root'])
-    monkeypatch.setattr(time, 'time_ns', lambda: actual_clock() + (14_401 * 10**9 if marker.exists() else 0))
+    clock = SimpleNamespace(monotonic=time.monotonic,
+                            time_ns=lambda: time.time_ns() + (14_401 * 10**9 if marker.exists() else 0))
+    monkeypatch.setattr(execution, 'time', clock)
+    monkeypatch.setattr(execution_budget, 'time', clock)
     monkeypatch.setattr(campaign, 'finish_campaign', expire_during_finalization)
+    supervisor, deadlines = campaign.run_supervised, []
+    def trace(function, args, **kwargs):
+        deadlines.append(kwargs.get('wall_deadline_ns'))
+        return supervisor(function, args, **kwargs)
+    monkeypatch.setattr(campaign, 'run_supervised', trace)
     result = run(e)
     assert result['state'] == 'blocked'
     assert 'execution_deadline_exceeded' in result['reasons']
     assert not path.exists()
+    allocation = json.loads(next(path.parent.glob('execution-allocation-*.json')).read_bytes())
+    assert len(deadlines) == len(campaign.PARENTS) + 1
+    assert set(deadlines) == {allocation['deadline_wall_ns']}
 
 
 def test_only_review_bound_to_completed_base_can_receive_fresh_allocation(investigation_env, monkeypatch):
