@@ -1,3 +1,5 @@
+import pytest
+
 from test_model_runner import synthetic_features
 from fraud_scout.investigations.model_runner import fit_score_population
 from fraud_scout.investigations.evaluation import evaluate_campaign
@@ -70,3 +72,131 @@ def test_duplicate_baseline_hypotheses_have_stable_review_hash(investigation_env
         metrics.append(load_json(v['payload']['metrics'][0]))
     assert metrics[0]['selection']==metrics[1]['selection']
     assert metrics[0]['selection_hash']==metrics[1]['selection_hash']
+
+
+@pytest.fixture
+def related_review_campaign(investigation_env, monkeypatch):
+    from pathlib import Path
+    from time import time
+
+    import jwt
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from fraud_scout.investigations.curation import qualify_population
+    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_scout.investigations.io import store, store_json
+    from fraud_scout.investigations.protocol import freeze_protocol
+    from fraud_scout.investigations.references import qualify_references
+    from test_references import install_synthetic_curator, organization_record, organization_spec
+
+    e = investigation_env
+    settings = e['settings']
+    a, b, c = '1234567893', '1000000004', '1999999984'
+    install_synthetic_curator(e, monkeypatch)
+    organization = organization_spec(e, [organization_record(e, a, b)])
+    cfg = e['protocol']['payload']['config']
+    protocol = freeze_protocol(cfg | {'references': [*cfg['references'], organization]}, settings)
+    references = qualify_references(protocol, settings)
+    qualifier = qualify_population(protocol, settings)
+    ancestry = build_investigation_features(qualifier, references, protocol, settings)
+    month = '2022-01'
+    rows = [dict(billing_npi=npi, hcpcs='A0001', family='test_family', service_month=month,
+                 observation_id=f'fixture-{npi}', eligibility='evaluable', anomaly_percentile=1.0 - i/10)
+            for i, npi in enumerate((a, b, c))]
+
+    def parquet(name, data):
+        path = Path(settings['build_root']) / name
+        pq.write_table(pa.Table.from_pylist(data), path)
+        return store(path, settings['artifact_root'])
+
+    scored_rows = parquet('evaluation-rows.parquet', rows)
+    baseline = parquet('evaluation-rules.parquet', [rows[0] | {'minimum_ratio': 2.0}])
+    payload = ancestry['payload'] | {'feature_partitions': [scored_rows], 'rule_candidates': [baseline]}
+    features = make_manifest('features', protocol, payload, inputs=ancestry['input_ids'],
+                             artifacts=[ancestry['artifacts'][0], *[a for items in payload.values() for a in items]])
+    scores = make_manifest('scores', protocol, dict(model_artifacts=[], score_partitions=[scored_rows], selection=[]))
+    cluster = store_json(dict(scope=dict(family='test_family', service_month=month), members=[a, b, c]), settings)
+    assessments = make_manifest('assessments', protocol, dict(clusters=[cluster], member_assessments=[]))
+    initial = load_json(evaluate_campaign(features, scores, assessments, references, None, protocol, settings)['payload']['metrics'][0])
+
+    reviewer_key = Ed25519PrivateKey.generate()
+    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY', reviewer_key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
+
+    def evaluate(specs, *, reverse=False, reviewers_by_member=None):
+        member_reviewers = reviewers_by_member or {}
+        reviews = [dict(member_npi=member, identity_group=claimed_group, identity_group_basis='signed-review-claim',
+                        channel=channel, stratum='top', reviewer_id=reviewer, disposition=disposition,
+                        review_seconds=15, independent_corroboration=True, event_id=f'{channel}-{member}-{reviewer}',
+                        case_id='fictional-case', event_hash='a'*64, reviewed_at='2026-01-01',
+                        source_observation_ids=[f'fixture-{member}'], benign_checks=['fixture control reviewed'],
+                        mechanism='synthetic review evidence', fact_ids=['fictional-fact'],
+                        selection_reason='model_only' if channel == 'model' else 'deterministic_concern')
+                   for channel, member, claimed_group, disposition in specs
+                   for reviewer in member_reviewers.get(member, ('one', 'two'))]
+        now = int(time())
+        signed = dict(iss='fraud-scout-review-events', aud='investigation-assessment', community_id='campaign',
+                      selection_hash=initial['selection_hash'], iat=now, exp=now+60,
+                      reviews=reviews[::-1] if reverse else reviews)
+        token = {'token': jwt.encode(signed, reviewer_key, algorithm='EdDSA')}
+        result = evaluate_campaign(features, scores, assessments, references, token, protocol, settings)
+        metrics = load_json(result['payload']['metrics'][0])
+        assert metrics['selection'] == initial['selection']
+        assert metrics['selection_hash'] == initial['selection_hash']
+        return metrics
+
+    group = load_json(references['payload']['identity_facts'][-1])['groups'][0]['group_id']
+    return a, b, c, group, evaluate
+
+
+def test_related_baseline_lead_prevents_incremental_model_only_concern(related_review_campaign):
+    a, b, _, _, evaluate = related_review_campaign
+    result = evaluate([('baseline', a, a, 'supported_concern'), ('model', b, b, 'supported_concern')])
+    assert result['additional_model_only_concerns'] == []
+    assert 'no_incremental_supported_model_only_lead' in result['reasons']
+
+
+def test_related_reviews_in_one_channel_count_as_one_entity(related_review_campaign):
+    a, b, _, group, evaluate = related_review_campaign
+    result = evaluate([('model', a, a, 'supported_concern'), ('model', b, 'stale-review-group', 'supported_concern')])
+    assert result['additional_model_only_concerns'] == [group]
+    strata = result['strata']['model:top']
+    assert strata['selected_entities'] == strata['reviewed_entities'] == strata['supported_concerns'] == 1
+    assert strata['review_seconds'] == 60
+
+
+def test_unqualified_review_cannot_claim_a_verified_group(related_review_campaign):
+    a, _, c, group, evaluate = related_review_campaign
+    result = evaluate([('model', a, group, 'supported_concern'), ('model', c, group, 'supported_concern'),
+                       ('model', 'outside-frozen-selection', group, 'benign')])
+    assert result['additional_model_only_concerns'] == sorted([group, c])
+    assert result['strata']['model:top']['selected_entities'] == 2
+
+
+def test_conflicting_related_member_dispositions_survive_regardless_of_order(related_review_campaign):
+    a, b, _, group, evaluate = related_review_campaign
+    reviews = [('model', a, group, 'supported_concern'), ('model', b, group, 'benign')]
+    forward = evaluate(reviews)
+    reverse = evaluate(reviews, reverse=True)
+    assert forward == reverse
+    assert forward['additional_model_only_concerns'] == []
+    assert forward['reviewer_disagreements'] == 1
+    strata = forward['strata']['model:top']
+    assert strata['selected_entities'] == 1
+    assert strata['reviewed_entities'] == strata['supported_concerns'] == 0
+    assert strata['review_seconds'] == 60
+
+
+@pytest.mark.parametrize('a_reviewers', [('one',), ('one', 'two')])
+def test_each_related_member_requires_its_own_reviewer_quorum(related_review_campaign, a_reviewers):
+    a, b, _, group, evaluate = related_review_campaign
+    result = evaluate([('model', a, group, 'supported_concern'), ('model', b, group, 'supported_concern')],
+                      reviewers_by_member={a: a_reviewers, b: ('two',)})
+    assert result['additional_model_only_concerns'] == []
+    strata = result['strata']['model:top']
+    assert strata['selected_entities'] == 1
+    assert strata['reviewed_entities'] == strata['supported_concerns'] == 0
+    assert strata['review_seconds'] == 15 * (len(a_reviewers) + 1)

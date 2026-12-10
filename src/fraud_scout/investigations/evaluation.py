@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from fraud_scout.investigations.assessment import authenticated_reviews
 from fraud_scout.investigations.io import config,require_inputs,load_json,store_json,engine,parquet_sql,literal
 from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.entity_groups import RELATED_BASIS
+from fraud_scout.investigations.entity_groups import NPI_BASIS, RELATED_BASIS, feature_grouping
 
 
 def promotion_gate(cases,records,budget=20):
@@ -15,13 +15,18 @@ def promotion_gate(cases,records,budget=20):
     if development&heldout:reasons.append('benchmark_entity_leakage')
     if len(heldout-development)<5:reasons.append('insufficient_heldout_benchmark')
     latest={}
-    for row in sorted(records,key=lambda r:(r.get('reviewed_at',''),r.get('sequence',0))):latest[(row['channel'],row.get('stratum','top'),row.get('identity_group',row['member_npi']),row['reviewer_id'])]=row
+    for row in sorted(records,key=lambda r:(r.get('reviewed_at',''),r.get('sequence',0))):
+        latest[(row['channel'],row.get('stratum','top'),row['member_npi'],row['reviewer_id'])]=row
     groups=defaultdict(list)
     for row in latest.values():groups[(row['channel'],row.get('stratum','top'),row.get('identity_group',row['member_npi']))].append(row)
     strata={};supported=defaultdict(set);complete=defaultdict(int);incremental=set();disagreements=0
     for (channel,stratum,identity),rows in groups.items():
-        people={r['reviewer_id'] for r in rows};dispositions={r['disposition'] for r in rows}
-        reviewed=len(people)>=2 and len(dispositions)==1
+        member_reviewers = defaultdict(set)
+        for row in rows:
+            member_reviewers[row['member_npi']].add(row['reviewer_id'])
+        dispositions={r['disposition'] for r in rows}
+        # Related providers share an accounting unit, but each provider needs its own review quorum.
+        reviewed=all(len(people)>=2 for people in member_reviewers.values()) and len(dispositions)==1
         concern=reviewed and dispositions=={'supported_concern'} and all(r.get('independent_corroboration') for r in rows)
         key=channel+':'+stratum;item=strata.setdefault(key,dict(selected_entities=0,reviewed_entities=0,supported_concerns=0,data_defects=0,review_seconds=0.))
         item['selected_entities']+=1;item['reviewed_entities']+=int(reviewed);item['supported_concerns']+=int(concern)
@@ -131,8 +136,14 @@ def evaluate_campaign(features,scores,assessments,references,reviews,protocol,se
     records=authenticated_reviews(reviews,'campaign',cfg['as_of'],selection_hash=selection_hash)
     # Decisions outside the frozen selection cannot change the evaluation gate.
     selected={r['billing_npi'] for key in ('top','baseline_top','borderline','controls') for r in selection[key]}
-    records=[r for r in records if r['member_npi'] in selected]
-    result=promotion_gate(cases,records)
+    _, related_groups, _ = feature_grouping(features, protocol, cfg, settings['artifact_root'])
+    selected_records = []
+    for row in records:
+        member = row['member_npi']
+        if member in selected:
+            selected_records.append(row | dict(identity_group=related_groups.get(member, member),
+                                               identity_group_basis=RELATED_BASIS if member in related_groups else NPI_BASIS))
+    result=promotion_gate(cases,selected_records)
     result['review_availability']=dict(available_count=available_count,unavailable_count=len(unavailable),unavailable=unavailable)
     if unavailable:
         result['status']='shadow';result['reasons'].append('selected_workload_evidence_unavailable')

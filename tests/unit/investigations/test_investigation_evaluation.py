@@ -34,3 +34,12 @@ def test_insufficient_benchmark_or_reviews_keeps_model_shadow():
     assert 'incomplete_comparable_review_budget' in promotion_gate(cases(),records()[:-1])['reasons']
     missing=[r|{'independent_corroboration':False} for r in records()]
     assert promotion_gate(cases(),missing)['status']=='shadow'
+
+
+def test_latest_review_still_supersedes_earlier_decision_for_same_member():
+    current = [row | {'reviewed_at': '2026-01-01'} for row in records() if row['member_npi'] == 'model0']
+    older = current[0] | {'reviewed_at': '2025-01-01', 'disposition': 'benign'}
+    result = promotion_gate(cases(), [*current, older])
+    assert result['reviewer_disagreements'] == 0
+    assert result['additional_model_only_concerns'] == ['model0']
+    assert result['strata']['model:top']['review_seconds'] == 60
