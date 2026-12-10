@@ -67,7 +67,10 @@ def test_member_review_uses_authenticated_events_and_attestation(db,investigatio
     monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     token=attest_cluster_reviews(db,c['case_id'],reviewer,c['cluster_refs'][0]['cluster_id'])
     # Unresolved records survive authentication so they can supersede prior concerns.
-    decisions=authenticated_reviews(token,c['cluster_refs'][0]['cluster_id'],'2026-10-20')
+    review_date=db.execute('SELECT max(occurred_at)::date FROM review_event WHERE case_id=%s',(c['case_id'],)).fetchone()[0]
+    decisions=authenticated_reviews(token,c['cluster_refs'][0]['cluster_id'],review_date.isoformat())
+    from datetime import timedelta
+    assert authenticated_reviews(token,c['cluster_refs'][0]['cluster_id'],(review_date-timedelta(days=1)).isoformat())==[]
     assert len(decisions)==2 and all(r['disposition']=='unresolved' for r in decisions)
     with pytest.raises(Forbidden):attest_cluster_reviews(db,c['case_id'],actor,c['cluster_refs'][0]['cluster_id'])
 
@@ -103,9 +106,12 @@ def test_campaign_review_attestation_is_bound_to_frozen_workload(db,investigatio
     monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
     monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     evaluation=chain[3];metrics=load_json(evaluation['payload']['metrics'][0]);token=attest_campaign_reviews(db,reviewer,evaluation)
-    records=authenticated_reviews(token,'campaign','2026-10-20',selection_hash=metrics['selection_hash'])
+    review_date=db.execute('SELECT max(occurred_at)::date FROM review_event WHERE case_id=%s',(c['case_id'],)).fetchone()[0]
+    records=authenticated_reviews(token,'campaign',review_date.isoformat(),selection_hash=metrics['selection_hash'])
+    from datetime import timedelta
+    assert authenticated_reviews(token,'campaign',(review_date-timedelta(days=1)).isoformat(),selection_hash=metrics['selection_hash'])==[]
     assert len(records)==1 and records[0]['channel']=='baseline' and records[0]['disposition']=='unresolved'
-    assert authenticated_reviews(token,'campaign','2026-10-20',selection_hash='wrong')==[]
+    assert authenticated_reviews(token,'campaign',review_date.isoformat(),selection_hash='wrong')==[]
     with pytest.raises(Forbidden):attest_campaign_reviews(db,actor,evaluation)
 
 

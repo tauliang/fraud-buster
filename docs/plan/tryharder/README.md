@@ -7,6 +7,8 @@ Read the [design](../../design/TRYHARDER_INVESTIGATION.md) first. It defines clu
 
 GitHub tracking: [epic and native story dependency map](GITHUB_ISSUES.md).
 
+Follow-up: [Gap closure implementation plan](GAP_CLOSURE.md) covers unfinished real-data execution, reference qualification, review availability and evaluation safeguards in ten iterations.
+
 ## Delivery sequence
 
 | Iteration | Deliverable | Depends on | Acceptance evidence |
