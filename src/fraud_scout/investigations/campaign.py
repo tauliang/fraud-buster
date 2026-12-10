@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
+from uuid import uuid4
 
 from threadpoolctl import threadpool_limits
 
@@ -103,7 +104,20 @@ def _supervise(function, args, root, deadline, settings=None):
         work = Path(folder)
         if settings is not None:
             args = (*args, settings | {'build_root': str(work)})
-        return run_supervised(_worker, (function, args), deadline=deadline, work=work, metrics={})
+        metrics = {}
+        error_code = None
+        try:
+            return run_supervised(_worker, (function, args), deadline=deadline, work=work, metrics=metrics)
+        except (ValueError, OSError) as error:
+            error_code = str(error) if isinstance(error, ExecutionLimit) else type(error).__name__
+            raise
+        finally:
+            report = dict(function=getattr(function, '__name__', type(function).__name__),
+                          metrics=metrics, error_code=error_code)
+            try:
+                checkpoint(Path(root) / f'worker-attempt-{uuid4().hex}.json', report)
+            except OSError:
+                pass
 
 
 def _read_campaign(path, protocol):
@@ -253,6 +267,8 @@ def run_investigation(config, settings, resume_run_id=None, reviews=None):
             else:
                 value = _supervise(function, (*args, protocol), root, deadline, settings)
             stages.append(value)
+            # Diagnostic attempts are never consumed as completed stage checkpoints.
+            checkpoint(root / f'attempt-{run_id}-{name}-{uuid4().hex}.json', value)
             budget.check()
             if value['state'] != 'complete':
                 return make_manifest('campaign', protocol, None, _with_measurements(value['coverage'], budget.measurements()),

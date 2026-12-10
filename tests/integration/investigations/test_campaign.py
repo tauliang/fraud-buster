@@ -214,3 +214,30 @@ def test_only_review_bound_to_completed_base_can_receive_fresh_allocation(invest
     retained = {stage['stage']: stage for stage in map(load_json, reviewed['payload']['stage_manifests'])}
     assert retained['scores']['manifest_id'] == stages['scores']['manifest_id']
     assert retained['assessments']['manifest_id'] != stages['assessments']['manifest_id']
+
+
+def test_failed_stage_manifest_is_retained_for_operator_diagnosis(investigation_env,monkeypatch):
+    import fraud_scout.investigations.campaign as campaign
+    from fraud_scout.investigations.contracts import make_manifest
+    e=investigation_env
+    failed=make_manifest('qualified',e['protocol'],None,state='failed',reasons=['synthetic_source_failure'])
+    monkeypatch.setattr(campaign,'_supervise',lambda *args,**kwargs:failed)
+    result=run(e)
+    assert result['state']=='failed'
+    paths=list(Path(e['settings']['build_root']).glob('attempt-*.json'))
+    assert len(paths)==1 and json.loads(paths[0].read_text())==failed
+
+
+def test_supervision_stop_retains_actual_resource_metrics(tmp_path,monkeypatch):
+    import fraud_scout.investigations.campaign as campaign
+    from fraud_scout.investigations.execution import ExecutionLimit
+    import pytest,time
+    def exhausted(*args,**kwargs):
+        kwargs['metrics']['peak_rss_bytes']=9*1024**3
+        raise ExecutionLimit('execution_rss_exceeded')
+    monkeypatch.setattr(campaign,'run_supervised',exhausted)
+    with pytest.raises(ExecutionLimit):campaign._supervise(str,('test',),tmp_path,time.monotonic()+10)
+    paths=list(tmp_path.glob('worker-attempt-*.json'))
+    assert len(paths)==1
+    report=json.loads(paths[0].read_text())
+    assert report['metrics']['peak_rss_bytes']==9*1024**3 and report['error_code']=='execution_rss_exceeded'
