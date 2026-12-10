@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "as_of": "2026-10-20",
+  "transform_commit": "229ff21807ede99697ff4d2cd028d718e7ffee41",
+  "dependency_lock_hash": "b85a5308ddb3b727136c02ed3e7cbd3b6d63ca8d85e0437453a1e7b4992a062f",
+  "sources": [
+    {
+      "key": "revoked",
+      "filename": "medicare-revoked-providers-and-suppliers.parquet",
+      "sha256": "4e70cc64f1a8a3a091e6d7332566219f031897aa8ab15421d11e2136b80b4f43",
+      "bytes": 199274,
+      "rows": 7547
+    },
+    {
+      "key": "enrollment",
+      "filename": "medicaid-provider-enrollment-segments.parquet",
+      "sha256": "c763c53946e5f8822e46db47d2cbd0de09c153c6b7045b57504c461afa2ce92a",
+      "bytes": 195945074,
+      "rows": 65970112
+    },
+    {
+      "key": "ndc",
+      "filename": "medicaid-provider-spending-ndc.parquet",
+      "sha256": "a8fe08f7bde9cb4090df1c9795428b57680f0ad643b9371dbf1490e871b7c782",
+      "bytes": 234635252,
+      "rows": 21515000
+    },
+    {
+      "key": "hcpcs",
+      "filename": "medicaid-provider-spending.parquet",
+      "sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+      "bytes": 3072545478,
+      "rows": 238015729
+    }
+  ],
+  "references": [
+    {
+      "kind": "family",
+      "filename": "hcpcs-families.v1.json",
+      "sha256": "d4fa35470869721df4d17abd754250aa30663ac0df24d76cd146b1d70e1bd7b1",
+      "known_at": "2026-10-20",
+      "source_url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending/"
+    }
+  ]
+}

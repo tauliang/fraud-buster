@@ -1,0 +1,1 @@
+from investigation_fixture import investigation_env,investigation_chain

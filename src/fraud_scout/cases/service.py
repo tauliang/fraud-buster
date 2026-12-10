@@ -26,6 +26,8 @@ def review_role(actor):
 def authorize(actor, case):
     actor.require_action('read')
     for item in case['signals']: actor.require_scope(item['scope'])
+    for item in case.get('cluster_refs',[]):
+        for scope in item['required_scopes']:actor.require_scope(scope)
 
 
 def get_case(connection, case_id, actor, lock=False):

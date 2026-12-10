@@ -10,6 +10,7 @@ from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.features.monthly import artifact_path
 from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.evidence.verify import verify_bundle
+from fraud_scout.cases.cluster_cases import verify_cluster_refs
 from fraud_scout.cases.limits import Capacity, MAX_EXPORT_BYTES, export_budget
 
 
@@ -36,6 +37,8 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         # Scope checks read only tiny scope projections, before loading the case.
         cursor.execute("SELECT pinned->'scope' AS scope FROM case_signal WHERE case_id=%s",(case_id,))
         scopes=cursor.fetchall()
+        cursor.execute("SELECT s AS scope FROM case_cluster_pin p CROSS JOIN LATERAL jsonb_array_elements(p.pinned->'required_scopes') s WHERE case_id=%s",(case_id,))
+        scopes+=cursor.fetchall()
         if not scopes: raise IntegrityFailure('Case has no pinned evidence')
         for item in scopes: person.require_scope(item['scope'])
         if metadata['version']!=expected_version: raise StaleVersion('Case version has changed')
@@ -78,7 +81,7 @@ def download_export(connection,job_id,actor):
     with connection.transaction():
         row=authorized_export(connection,job_id,actor)
         if row['state']!='complete': raise IdempotencyConflict('Export is not complete')
-        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']):
+        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']):
             raise IntegrityFailure('Pinned export evidence is unavailable')
         artifact=row['artifact']
         if artifact['bytes']>100*1024**2 or not verify_artifact(artifact): raise IntegrityFailure('Export artifact is unavailable')

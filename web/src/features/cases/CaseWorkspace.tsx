@@ -2,6 +2,8 @@ import {useEffect,useRef,useState,type ReactElement} from 'react';
 import {api,APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
 import {caseSchema,eventsSchema,type Case,type Command} from './contracts';
+import {MemberReview} from '../clusters/MemberReview';
+import {ClusterWorkspace} from '../clusters/ClusterWorkspace';
 import {SignalDetail} from '../leads/SignalDetail';
 import {ExportPanel} from './ExportPanel';
 
@@ -29,18 +31,21 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  }
  function act(type:string,parameters:Record<string,unknown>={}){
   if(type==='add_note')sentDraft.current=JSON.stringify(drafts.current);
-  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:value!.signals.map(item=>item.bundle_id),parameters});
+  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:[...value!.signals.map(item=>item.bundle_id),...(value!.cluster_refs??[]).map(item=>item.bundle_id)],parameters});
  }
  if(initial.loading)return <p role="status">Loading case…</p>;
  if(initial.error&&!value)return <p role="alert">{initial.error.message}<button onClick={initial.retry}>Retry case</button></p>;
  if(!value)return <p role="status">Loading case projection…</p>;
  const person=identity.data?.principal;const canEdit=!!person&&person.sub===value.assignee&&person.roles.some(role=>role==='analyst'||role==='reviewer');
  const canApprove=!!person?.roles.includes('reviewer')&&!!value.readiness&&person.sub!==value.readiness.submitter&&value.state==='in_review';
+ const canMemberReview=!!person?.roles.includes('reviewer')&&value.state==='in_review'&&!!value.cluster_refs?.length;
  const disabled=busy||!!pending||!reason.trim();
  const noteText=[note.trim()?'Factual observation: '+note:'',interpretation.trim()?'Interpretation: '+interpretation:'',evidenceRequest.trim()?'Evidence request: '+evidenceRequest:''].filter(Boolean).join('\n');
  return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
  {value.signals.map(item=><div key={item.signal_id}><p>Pinned snapshot: {item.snapshot_id}</p><p>Pinned bundle: {item.bundle_id}</p><p>{item.scope.program} · {item.scope.provider_role} · {item.scope.dataset} · {item.signal.start_month} – {item.signal.end_month}</p><button onClick={()=>setSelected(item.signal_id)}>Inspect attached {item.signal.subject.code} through {item.signal.end_month}</button></div>)}
+ {value.cluster_refs?.map(item=><div key={item.snapshot_id}><p>Pinned cluster snapshot: {item.snapshot_id}</p><ClusterWorkspace pinnedSnapshot={item.snapshot_id}/></div>)}
  {selected&&<SignalDetail key={selected} signalId={selected}/>}
+ {value.state==='in_review'&&person&&value.cluster_refs?.map(item=>(canEdit||canMemberReview)&&<MemberReview key={item.snapshot_id} snapshot={item.snapshot_id} members={item.bundle.assessment.members} facts={item.bundle.assessment.member_fact_ids} disabled={disabled} onRecord={params=>act('record_cluster_assessment',params)}/>)}
  <p>Signals can be attached to multiple cases. Check related investigations before creating a duplicate.</p>
  {identity.error&&<p role="alert">{identity.error.message}<button onClick={identity.retry}>Retry identity</button></p>}
  {notice&&<p role="status">{notice}</p>}{busy&&<p role="status">Saving or loading case…</p>}{error&&<p role="alert">{error}</p>}
@@ -49,7 +54,7 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  <button disabled={busy||!!pending} onClick={()=>void reload()}>Reload case</button>
  <h2>Review notes</h2><p>Drafts stay in memory and become evidence only when saved.</p>{value.notes.map(item=><article key={item.sequence}><p>{item.note}</p><p>Event {item.sequence} · {item.actor}{item.corrects_sequence!==null&&` · corrects event ${item.corrects_sequence}`}</p></article>)}
  {canEdit&&<><label>Review note<textarea maxLength={7000} value={note} onChange={event=>setNote(event.target.value)}/></label><label>Interpretation<textarea maxLength={1500} value={interpretation} onChange={event=>setInterpretation(event.target.value)}/></label><label>Evidence request<textarea maxLength={1000} value={evidenceRequest} onChange={event=>setEvidenceRequest(event.target.value)}/></label><label>Corrects event sequence<input type="number" min="1" max={value.last_event_sequence} value={correction} onChange={event=>setCorrection(event.target.value)}/></label></>}
- {(canEdit||canApprove)&&<label>Decision rationale<textarea maxLength={10000} value={reason} onChange={event=>setReason(event.target.value)}/></label>}
+ {(canEdit||canApprove||canMemberReview)&&<label>Decision rationale<textarea maxLength={10000} value={reason} onChange={event=>setReason(event.target.value)}/></label>}
  {canEdit&&<><button disabled={disabled||!noteText||noteText.length>10000} onClick={()=>act('add_note',{note:noteText,corrects_sequence:correction?Number(correction):null})}>Save review note</button><label>New assignee<input maxLength={256} value={assignee} onChange={event=>setAssignee(event.target.value)}/></label><button disabled={disabled||!assignee.trim()} onClick={()=>act('assign',{assignee})}>Assign case</button><label>Signal ID to attach<input value={attach} onChange={event=>setAttach(event.target.value)}/></label><button disabled={disabled||!/^[0-9a-f]{64}$/.test(attach)} onClick={()=>act('attach_signal',{signal_id:attach})}>Attach signal</button>
  {value.state==='open'&&<button disabled={disabled} onClick={()=>act('triage')}>Triage case</button>}{value.state==='triaged'&&<button disabled={disabled} onClick={()=>act('start_review')}>Start review</button>}{value.state==='closed'&&<button disabled={disabled} onClick={()=>act('reopen')}>Reopen case</button>}{value.state==='ready_for_external_review'&&<button disabled={disabled} onClick={()=>act('return_to_review')}>Return to review</button>}
  {['open','in_review','ready_for_external_review'].includes(value.state)&&<><label>Disposition<select value={disposition} onChange={event=>setDisposition(event.target.value)}>{['no_issue','duplicate','insufficient_evidence','further_review','referred'].map(d=><option key={d}>{d}</option>)}</select></label>{disposition==='duplicate'&&<label>Duplicate case ID<input value={duplicate} onChange={event=>setDuplicate(event.target.value)}/></label>}<button disabled={disabled||(disposition==='duplicate'&&!duplicate.trim())} onClick={()=>act('close',{disposition,duplicate_case_id:disposition==='duplicate'?duplicate:null})}>Close case</button></>}

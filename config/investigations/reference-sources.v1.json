@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "sources": [
+    {"kind": "exclusion", "url": "https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv", "history": "Current active snapshot only; reinstated entries are removed"},
+    {"kind": "identity", "url": "https://download.cms.gov/nppes/NPI_Files.html", "history": "Current registry is not historical licensure evidence"},
+    {"kind": "case", "url": "https://www.justice.gov/", "history": "Require original disposition and exact NPI document; charges alone are not convictions"}
+  ]
+}

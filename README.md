@@ -1,6 +1,6 @@
 # Fraud Scout
 
-Fraud Scout is a proposed analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. Its architecture combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
+Fraud Scout is an analyst tool for investigating possible waste, fraud, and abuse in HHS datasets. It combines verified source ingestion, explicit data-quality eligibility, reproducible detection, immutable evidence, and human case review.
 
 Epic 01 adds tested identity/manifest contracts, validated runtime settings and a locked Python environment. See [local development](docs/implementation/LOCAL_DEVELOPMENT.md) to install and test it, or [the software architecture](docs/architecture/ARCHITECTURE.md) for the complete planned application.
 
@@ -16,7 +16,7 @@ Open [http://localhost:8080](http://localhost:8080) and choose the fictional ana
 
 Use `docker compose up --build --wait --wait-timeout 300` to wait for readiness. Cold image builds include additional download time. Only the loopback web port is exposed; cases, publications and artifacts persist in named volumes through `docker compose down` and later startup.
 
-Set `FRAUD_SCOUT_PORT=8181` to change the port without rebuilding. `docker compose down --volumes` is a **destructive reset** of the local store. The [local runbook](docs/runbooks/local-compose.md) covers the demo journey, status/logs, resource overrides, read-only external `HHS_DATA_ROOT`, recovery and authentication. The [shared deployment](deploy/compose.yaml) retains its HTTPS/OIDC and host-root controls.
+Set `FRAUD_SCOUT_PORT=8181` to change the port without rebuilding. `docker compose down --volumes` is a **destructive reset** of the local store. The [local runbook](docs/runbooks/local-compose.md) covers the demo journey, status/logs, resource overrides, read-only external `HHS_DATA_ROOT`, recovery and authentication. The [shared deployment](deploy/compose.yaml) retains its HTTPS/OIDC and host-root controls. Its [optional analysis dispatcher](docs/runbooks/shared-analysis.md) connects accepted count-analysis requests to the private Dagster queue using reviewed operator mappings.
 
 These are fictional investigation leads. Real-source qualification, monetary claims, model promotion and live probabilistic linkage have separate acceptance gates. See [Epic 19 verification](docs/implementation/EPIC19.md).
 
@@ -46,6 +46,14 @@ Source files remain outside Git and should be accessed through a configurable da
 Current data-quality findings affect the architecture: placeholder drug codes dominate raw drug amounts; both spending files contain extreme payment values requiring reconciliation; many identifiers are missing; and the 2026 Medicare revocation snapshot cannot supply a complete historical Medicaid eligibility determination. The system therefore records eligibility and blocked analyses explicitly alongside reviewable results.
 
 The first delivery slice is a verified source release, qualified count-based features, one explainable rule, frozen evidence, and an analyst-reviewed case. The local Docker profile now exposes this workflow with fictional data.
+
+## Real-data investigation campaigns
+
+The investigation pipeline qualifies the complete HCPCS source, builds count-based hypotheses and provider-role edges, trains supported service cohorts, and scores eligible observations in bounded batches. It retains resumable cohort checkpoints, separate similarity and observed-relationship graphs, frozen review selections, and independently verifiable evidence for the cluster workspace.
+
+Follow the [investigation runbook](docs/runbooks/tryharder-investigation.md) to configure external raw, reference, build and artifact directories and run `fraud-scout investigate --config /absolute/path/to/campaign-input.json`. The input pins source checksums, reference dates, source commit and dependency locks. Execution has a persistent wall-clock allocation and supervised memory limits; a resume does not reset its budget. Keep the source checkout unchanged while a campaign is running.
+
+Anomaly rankings prioritize review; they are not fraud probabilities. Unknown historical exclusions, ownership, clinical comparability, benchmark support and independent reviews stay explicit. No model is promoted and no provider is referred automatically. See the [real-source investigation record](docs/investigations/tryharder/README.md) and [December acceptance record](docs/implementation/1210_ACCEPTANCE.md) for measured results and remaining gates.
 
 ## Raw source data on disk
 

@@ -16,7 +16,7 @@ REFERENCES=('artifact','dataset_revision','revision_observation','snapshot','sna
  'snapshot_dependency','artifact_dependency','evidence_bundle','signal','snapshot_signal','rule_evaluation',
  'quality_result','capability_result','analysis_request','query_job','case_signal','review_case','review_event',
  'export_job','status_context','relationship_snapshot','link_proposal','link_decision',
- 'identity_view_version','link_invalidation')
+ 'identity_view_version','link_invalidation','investigation_run','investigation_snapshot','investigation_dependency','case_cluster_pin')
 
 
 class Item(Strict):
