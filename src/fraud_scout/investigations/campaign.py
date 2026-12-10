@@ -9,7 +9,7 @@ from fraud_scout.investigations.io import require_inputs,store_json,load_json
 from fraud_scout.investigations.curation import qualify_population,_verified
 from fraud_scout.investigations.references import qualify_references
 from fraud_scout.investigations.features import build_investigation_features
-from fraud_scout.investigations.model_runner import fit_score_population
+from fraud_scout.investigations.model_runner import fit_score_population_supervised as fit_score_population
 from fraud_scout.investigations.similarity import cluster_similarity
 from fraud_scout.investigations.communities import discover_communities
 from fraud_scout.investigations.assessment import assess_clusters
@@ -54,6 +54,7 @@ def run_investigation(config,settings,resume_run_id=None,reviews=None):
     if resume_run_id and resume_run_id!=run_id:
         if not prior_path.exists() or validate_manifest(json.loads(prior_path.read_bytes()))['manifest_id']!=resume_run_id:
             return make_manifest('campaign',protocol,None,state='blocked',reasons=['resume_protocol_mismatch'])
+    deadline=started+Settings.model_validate(settings).timeout_seconds
     lock=os.open(root/'investigation-campaign.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     try:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -80,7 +81,7 @@ def run_investigation(config,settings,resume_run_id=None,reviews=None):
             return value
         specifications=[('qualified',lambda:qualify_population(protocol,settings)),('references',lambda:qualify_references(protocol,settings)),
             ('features',lambda:build_investigation_features(by['qualified'],by['references'],protocol,settings)),
-            ('scores',lambda:fit_score_population(by['features'],protocol,settings)),
+            ('scores',lambda:fit_score_population(by['features'],protocol,settings,deadline=deadline)),
             ('similarity',lambda:cluster_similarity(by['scores'],by['features'],protocol,settings)),
             ('communities',lambda:discover_communities(by['features'],by['scores'],by['references'],protocol,settings)),
             ('assessments',lambda:assess_clusters(by['communities'],by['similarity'],by['features'],by['references'],(reviews or {}).get('communities'),protocol,settings)),

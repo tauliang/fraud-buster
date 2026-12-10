@@ -1,5 +1,14 @@
 """Source-qualified train-only anomaly ranking; scores are never fraud probabilities."""
-import pickle,math
+from collections import defaultdict
+from dataclasses import dataclass, field
+from functools import lru_cache
+import json
+import math
+import pickle
+import time
+from uuid import uuid4
+
+import duckdb
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
@@ -8,12 +17,15 @@ import pyarrow.parquet as pq
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import RobustScaler
 from sklearn.ensemble import IsolationForest
-from fraud_scout.contracts.identity import canonical_id
+from threadpoolctl import threadpool_limits
+from fraud_scout.contracts.identity import canonical_id, canonical_json
 from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.storage.mounts import artifact_path
 from fraud_scout.models.experiments import _model_lock
-from fraud_scout.investigations.io import config,require_inputs,engine,parquet_sql,literal,store,store_json,load_json
-from fraud_scout.investigations.contracts import make_manifest
+from fraud_scout.investigations.io import config,require_inputs,engine,parquet_sql,literal,store,store_json
+from fraud_scout.investigations.contracts import Settings, make_manifest, validate_manifest
+from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
+from fraud_scout.investigations.checkpoints import commit_unit, execution_policy_id, load_unit
 from fraud_scout.investigations.sampling import training_query
 from fraud_scout.investigations.selections import persist_cohorts
 from fraud_scout.investigations.hypotheses import FEATURES
@@ -23,6 +35,7 @@ def matrix(rows):
     return np.array([[r.get(k) if r.get(k) is not None else np.nan for k in FEATURES] for r in rows],dtype=np.float64)
 
 
+@lru_cache(maxsize=131_072)
 def heldout_entity(npi,seed):
     return int(canonical_id('billing_entity_holdout',dict(npi=npi,seed=seed))[:8],16)%5==0
 
@@ -65,89 +78,386 @@ def load_trusted_model(model,settings):
     return pickle.loads(artifact_path(artifact).read_bytes())
 
 
-def select_seeds(db,cfg,features):
-    rule_source=parquet_sql(features['payload']['rule_candidates'])
-    if db.execute(f'SELECT count(*) FROM {rule_source}').fetchone()[0]:db.execute(f'CREATE VIEW rules AS SELECT DISTINCT observation_id,family,service_month FROM {rule_source}')
-    else:db.execute('CREATE VIEW rules AS SELECT observation_id,family,service_month FROM feature_source WHERE false')
-    db.execute("""CREATE VIEW seed_pool AS SELECT f.observation_id,f.billing_npi,f.hcpcs,f.family,f.service_month,f.period_status,
-        s.anomaly_score,s.training_member,r.observation_id IS NOT NULL AS deterministic FROM feature_source f
-        LEFT JOIN scores s USING(observation_id,family,service_month) LEFT JOIN rules r USING(observation_id,family,service_month)
-        WHERE s.observation_id IS NOT NULL OR r.observation_id IS NOT NULL""")
-    groups=db.execute('SELECT DISTINCT family,service_month FROM scores UNION SELECT DISTINCT family,service_month FROM rules ORDER BY 1,2').fetchall()
-    for family,month in groups:
-        budget=cfg['seed_budget']
-        scope=f"family={literal(family)} AND service_month={literal(month)}"
-        db.execute(f"CREATE OR REPLACE TEMP TABLE ranked_scope AS SELECT s.* FROM seed_pool s WHERE {scope}")
-        count=db.execute('SELECT count(*) FROM ranked_scope').fetchone()[0]
-        chosen=db.execute(f"SELECT * FROM ranked_scope WHERE deterministic ORDER BY anomaly_score DESC,observation_id LIMIT {budget//2}").to_arrow_table().to_pylist()
-        chosen.extend(db.execute(f"SELECT * FROM ranked_scope WHERE NOT deterministic ORDER BY anomaly_score DESC,observation_id LIMIT {budget-len(chosen)}").to_arrow_table().to_pylist())
-        ids={r['observation_id'] for r in chosen}
-        if len(chosen)<budget:
-            excluded=','.join(literal(x) for x in sorted(ids)) or "''"
-            chosen.extend(db.execute(f"SELECT * FROM ranked_scope WHERE observation_id NOT IN ({excluded}) ORDER BY anomaly_score DESC,observation_id LIMIT {budget-len(chosen)}").to_arrow_table().to_pylist())
-        seeds=[r|{'selection_reason':'deterministic_concern' if r['deterministic'] else 'model_only'} for r in chosen]
-        yield dict(family=family,service_month=month,seeds=seeds,eligible_observations=count,unselected_observations=count-len(seeds),
-                           selection_policy='stable_rank_half_deterministic_then_model_only_with_backfill',evaluation='temporal_continuation_unseen_entity_not_established')
+OBSERVATION_COLUMNS = ('observation_id', 'billing_npi', 'hcpcs', 'family', 'service_month', 'period_status')
+FEATURE_COLUMNS = ','.join((*OBSERVATION_COLUMNS, 'eligibility', *FEATURES))
+SCORE_SCHEMA = pa.schema(
+    [(name, pa.string()) for name in OBSERVATION_COLUMNS]
+    + [('anomaly_score', pa.float64()), ('anomaly_percentile', pa.float64()), ('training_member', pa.bool_()),
+       ('entity_holdout_score', pa.float64()), ('prepandemic_score', pa.float64())]
+)
 
 
-def fit_score_population(features,protocol,settings):
-    cfg=config(protocol);require_inputs(protocol,features)
-    lock_hash,packages=_model_lock()
-    if len(FEATURES)>cfg['feature_limit']:raise ValueError('Feature budget exceeded')
-    metadata_artifacts=[];model_files=[];outputs=[];reasons=[];not_evaluable=0;scored=0
-    with TemporaryDirectory(dir=settings['build_root']) as folder:
-        work=Path(folder)
-        with engine(settings,work) as db:
-            db.execute(f'CREATE VIEW feature_source AS SELECT * FROM {parquet_sql(features["payload"]["feature_partitions"])}')
-            families=[r[0] for r in db.execute('SELECT DISTINCT family FROM feature_source ORDER BY 1').fetchall()]
-            not_evaluable=db.execute("SELECT count(*) FROM feature_source WHERE eligibility!='evaluable'").fetchone()[0]
-            for index,family in enumerate(families):
-                training=db.execute(training_query(family,cfg)).to_arrow_table().to_pylist()
-                if len({r['billing_npi'] for r in training})<cfg['min_training_providers']:
-                    reasons.append('insufficient_training_support')
-                    not_evaluable+=db.execute("SELECT count(*) FROM feature_source WHERE family=? AND eligibility='evaluable'",[family]).fetchone()[0];continue
-                imputer,scaler,model=fitted_model(training,cfg)
-                path=work/f'model-{index}.pickle';path.write_bytes(pickle.dumps((imputer,scaler,model),protocol=5));artifact=store(path,settings['artifact_root'])
-                metadata=dict(family=family,artifact=artifact,features=FEATURES,training_rows=len(training),training_ids=[r['observation_id'] for r in training],
-                    sampling=[dict(observation_id=r['observation_id'],inclusion_probability=r['inclusion_probability']) for r in training],
-                    transform_hash=training_transform_hash(imputer,scaler),
-                    model_lock_hash=lock_hash,packages=packages,training_end=cfg['training_end'],evaluation='temporal_continuation',unseen_entity_status='billing_npi_sensitivity_separate_related_groups_unqualified')
-                variants,sensitivity,variant_files=fit_sensitivity(training,cfg,work,index,settings,lock_hash)
-                metadata['sensitivity']=sensitivity;model_files.extend([artifact]+variant_files)
-                reader=db.execute(f"SELECT * FROM feature_source WHERE family={literal(family)} AND eligibility='evaluable' ORDER BY observation_id").to_arrow_reader(cfg['score_batch_rows'])
-                out=work/f'scores-{index}.parquet';writer=None
-                try:
-                    for batch in reader:
-                        rows=batch.to_pylist();values=scaler.transform(imputer.transform(matrix(rows)));scores=-model.score_samples(values)
-                        records=[{k:r[k] for k in ('observation_id','billing_npi','hcpcs','family','service_month','period_status')}|
-                                 dict(anomaly_score=float(score),training_member=r['service_month']<=cfg['training_end']) for r,score in zip(rows,scores)]
-                        for r in records:r.update(entity_holdout_score=None,prepandemic_score=None)
-                        for name,(vi,vs,vm) in variants.items():
-                            indices=[i for i,r in enumerate(rows) if r['service_month']>cfg['training_end'] and (name!='billing_entity_holdout' or heldout_entity(r['billing_npi'],cfg['seed']))]
-                            if not indices:continue
-                            ranked=-vm.score_samples(vs.transform(vi.transform(matrix([rows[i] for i in indices]))))
-                            column='entity_holdout_score' if name=='billing_entity_holdout' else 'prepandemic_score'
-                            for i,value in zip(indices,ranked):records[i][column]=float(value)
-                            sensitivity[name]['scored_observations']+=len(indices)
-                        schema=pa.schema([(k,pa.string()) for k in ('observation_id','billing_npi','hcpcs','family','service_month','period_status')]+
-                            [('anomaly_score',pa.float64()),('training_member',pa.bool_()),('entity_holdout_score',pa.float64()),('prepandemic_score',pa.float64())])
-                        table=pa.Table.from_pylist(records,schema=schema)
-                        if writer is None:writer=pq.ParquetWriter(out,table.schema,compression='zstd')
-                        writer.write_table(table);scored+=len(records)
-                finally:
-                    if writer:writer.close()
-                for value in sensitivity.values():
-                    if value['scored_observations']==0 and value['status'].startswith('evaluated'):value['status']='not_evaluable_future_support'
-                outputs.append(store(out,settings['artifact_root']))
-                metadata_artifacts.append(store_json(dict(models=[metadata],feature_manifest_id=features['manifest_id'],model_lock_hash=lock_hash),settings))
-            if outputs:
-                db.execute(f'CREATE VIEW scores AS SELECT * FROM {parquet_sql(outputs)}')
+@dataclass
+class FamilyInventory:
+    partitions: list = field(default_factory=list)
+    eligible: int = 0
+    insufficient_history: int = 0
+    training_providers: int = 0
+
+
+def family_inventory(db, partitions, training_end):
+    """Count exact cohort support and denominators, opening one partition at a time."""
+    inventory = defaultdict(FamilyInventory)
+    training_filter = "eligibility='evaluable' AND service_month<=?"
+    for partition in partitions:
+        for family, total, eligible, training_providers in db.execute(f"""
+            SELECT family, count(*), count(*) FILTER (WHERE eligibility='evaluable'),
+                   count(DISTINCT billing_npi) FILTER (WHERE {training_filter})
+            FROM {parquet_sql([partition])} GROUP BY family
+        """, [training_end]).fetchall():
+            if not family:
+                raise ValueError('Feature partition has an invalid family')
+            unit = inventory[family]
+            unit.partitions.append(partition)
+            unit.eligible += eligible
+            unit.insufficient_history += total - eligible
+            unit.training_providers += training_providers
+
+    # The producer puts a whole family in one file. Imported/fixture partitions
+    # can split families and repeat providers, so recompute that distinct count
+    # over the exact subset for those families.
+    for family, unit in inventory.items():
+        if len(unit.partitions) > 1 and unit.training_providers:
+            unit.training_providers = db.execute(f"""
+                SELECT count(DISTINCT billing_npi) FROM {parquet_sql(unit.partitions)}
+                WHERE family=? AND {training_filter}
+            """, [family, training_end]).fetchone()[0]
+    return inventory
+
+
+def rule_inventory(db, partitions):
+    inventory = defaultdict(list)
+    for artifact in partitions:
+        # Empty rule artifacts in older fixtures have only an observation-ID column.
+        if pq.read_metadata(artifact_path(artifact)).num_rows:
+            families = db.execute(f'SELECT DISTINCT family FROM {parquet_sql([artifact])}').fetchall()
+            for family, in families:
+                inventory[family].append(artifact)
+    return inventory
+
+
+def select_seeds(db, cfg, features, *, family=None, scored_family=None):
+    rule_partitions = features['payload']['rule_candidates']
+    columns = ','.join(OBSERVATION_COLUMNS)
+    pool = "SELECT " + columns + ",anomaly_score,training_member,false AS deterministic FROM scores"
+    if rule_partitions:
+        # Scored rows already carry the immutable feature keys. Read feature
+        # rows only to recover deterministic candidates with no model score.
+        rule_source = parquet_sql(rule_partitions)
+        rule_filter = f'WHERE family={literal(family)}' if family is not None else ''
+        rule_only = {
+            None: 'ANTI JOIN scores USING(observation_id,family,service_month)',
+            True: "WHERE feature_source.eligibility IS DISTINCT FROM 'evaluable'",
+            False: '',
+        }[scored_family]
+        pool = f"""
+            WITH rules AS (
+                SELECT DISTINCT observation_id,family,service_month FROM {rule_source} {rule_filter}
+            )
+            SELECT {columns},anomaly_score,training_member,r.observation_id IS NOT NULL AS deterministic
+            FROM scores LEFT JOIN rules r USING(observation_id,family,service_month)
+            UNION ALL
+            SELECT {columns},NULL AS anomaly_score,NULL AS training_member,true AS deterministic
+            FROM rules JOIN feature_source USING(observation_id,family,service_month) {rule_only}
+        """
+
+    budget = cfg['seed_budget']
+    key = 'struct_pack(neg_score := -anomaly_score, id := observation_id)'
+    seed_fields = (*OBSERVATION_COLUMNS, 'anomaly_score', 'training_member', 'deterministic')
+    row = 'struct_pack(' + ','.join(f'{name} := {name}' for name in seed_fields) + ')'
+    # Only the best budget rows of each channel can enter a cohort. Count the
+    # full union and preserve score-descending, nulls-last, observation-ID ties.
+    result = db.execute(f"""
+        SELECT family,service_month,count(*),
+               arg_min({row}, {key}, {budget}) FILTER (WHERE deterministic),
+               arg_min({row}, {key}, {budget}) FILTER (WHERE NOT deterministic)
+        FROM ({pool}) AS seed_pool GROUP BY family,service_month ORDER BY family,service_month
+    """).fetchall()
+    for family, month, count, deterministic, model_only in result:
+        deterministic = deterministic or []
+        model_only = model_only or []
+        reserved = min(budget // 2, len(deterministic))
+        model_count = min(budget - reserved, len(model_only))
+        chosen = deterministic[:reserved] + model_only[:model_count]
+        if len(chosen) < budget:
+            remaining = deterministic[reserved:] + model_only[model_count:]
+            remaining.sort(key=lambda r: (r['anomaly_score'] is None, -(r['anomaly_score'] or 0), r['observation_id']))
+            chosen.extend(remaining[:budget - len(chosen)])
+        seeds = [
+            r | {'selection_reason': 'deterministic_concern' if r['deterministic'] else 'model_only'}
+            for r in chosen
+        ]
+        yield dict(family=family, service_month=month, seeds=seeds, eligible_observations=count,
+                   unselected_observations=count - len(seeds),
+                   selection_policy='stable_rank_half_deterministic_then_model_only_with_backfill',
+                   evaluation='temporal_continuation_unseen_entity_not_established')
+
+
+def score_family(db, family, cfg, work, settings, feature_id, lock_hash, packages):
+    training = db.execute(training_query(family, cfg)).to_arrow_table().to_pylist()
+    if len({r['billing_npi'] for r in training}) < cfg['min_training_providers']:
+        # The frozen observation cap can reduce provider support even for a
+        # family with enough providers in its complete training population.
+        return [], [], [], 0
+    imputer, scaler, model = fitted_model(training, cfg)
+    transformed_training = scaler.transform(imputer.transform(matrix(training)))
+    reference = np.sort(-model.score_samples(transformed_training))
+    model_path = work / 'model.pickle'
+    model_path.write_bytes(pickle.dumps((imputer, scaler, model), protocol=5))
+    artifact = store(model_path, settings['artifact_root'])
+    model_path.unlink()
+    metadata = dict(
+        family=family, artifact=artifact, features=FEATURES, training_rows=len(training),
+        training_ids=[r['observation_id'] for r in training],
+        sampling=[dict(observation_id=r['observation_id'], inclusion_probability=r['inclusion_probability']) for r in training],
+        transform_hash=training_transform_hash(imputer, scaler),
+        model_lock_hash=lock_hash, packages=packages, training_end=cfg['training_end'],
+        rank_reference=dict(method='train_empirical_cdf_right_closed', scores=reference.tolist(),
+                            interpretation='relative_anomaly_rank'),
+        evaluation='temporal_continuation',
+        unseen_entity_status='billing_npi_sensitivity_separate_related_groups_unqualified',
+    )
+    variants, sensitivity, variant_files = fit_sensitivity(training, cfg, work, 0, settings, lock_hash)
+    metadata['sensitivity'] = sensitivity
+    out = work / 'scores.parquet'
+    scored = 0
+    with db.execute("""
+        SELECT * FROM feature_source WHERE eligibility='evaluable' ORDER BY observation_id
+    """).to_arrow_reader(cfg['score_batch_rows']) as reader:
+        with pq.ParquetWriter(out, SCORE_SCHEMA, compression='zstd') as writer:
+            for batch in reader:
+                rows = batch.to_pylist()
+                batch_matrix = matrix(rows)
+                values = scaler.transform(imputer.transform(batch_matrix))
+                scores = -model.score_samples(values)
+                percentiles = np.searchsorted(reference, scores, side='right') / len(reference)
+                records = [
+                    {key: row[key] for key in OBSERVATION_COLUMNS}
+                    | dict(anomaly_score=float(score), anomaly_percentile=float(percentile),
+                           training_member=row['service_month'] <= cfg['training_end'],
+                           entity_holdout_score=None, prepandemic_score=None)
+                    for row, score, percentile in zip(rows, scores, percentiles, strict=True)
+                ]
+                for name, (variant_imputer, variant_scaler, variant_model) in variants.items():
+                    indices = [
+                        i for i, row in enumerate(rows)
+                        if row['service_month'] > cfg['training_end']
+                        and (name != 'billing_entity_holdout' or heldout_entity(row['billing_npi'], cfg['seed']))
+                    ]
+                    if not indices:
+                        continue
+                    values = variant_scaler.transform(variant_imputer.transform(batch_matrix[indices]))
+                    ranked = -variant_model.score_samples(values)
+                    column = 'entity_holdout_score' if name == 'billing_entity_holdout' else 'prepandemic_score'
+                    for i, value in zip(indices, ranked, strict=True):
+                        records[i][column] = float(value)
+                    sensitivity[name]['scored_observations'] += len(indices)
+                writer.write_table(pa.Table.from_pylist(records, schema=SCORE_SCHEMA))
+                scored += len(records)
+    for value in sensitivity.values():
+        if value['scored_observations'] == 0 and value['status'].startswith('evaluated'):
+            value['status'] = 'not_evaluable_future_support'
+
+    scores = store(out, settings['artifact_root'])
+    out.unlink()
+    descriptor = store_json(dict(models=[metadata], feature_manifest_id=feature_id, model_lock_hash=lock_hash), settings)
+    return [descriptor], [artifact, *variant_files], [scores], scored
+
+
+def _fit_family(db, family, unit, rule_parts, cfg, work, settings, feature_id, lock_hash, packages):
+    metadata, models, scores, scored = [], [], [], 0
+    if unit.training_providers >= cfg['min_training_providers'] or rule_parts:
+        db.execute(f"""
+            CREATE OR REPLACE VIEW feature_source AS SELECT {FEATURE_COLUMNS}
+            FROM {parquet_sql(unit.partitions)} WHERE family={literal(family)}
+        """)
+    if unit.training_providers >= cfg['min_training_providers']:
+        metadata, models, scores, scored = score_family(db, family, cfg, work, settings, feature_id, lock_hash, packages)
+    selection, selected = [], 0
+    if scores or rule_parts:
+        if scores:
+            if scored != unit.eligible:
+                raise ValueError('Scored rows do not match family eligibility')
+            db.execute(f'CREATE OR REPLACE VIEW scores AS SELECT * FROM {parquet_sql(scores)}')
+        else:
+            columns = ','.join(OBSERVATION_COLUMNS)
+            db.execute(f"""CREATE OR REPLACE VIEW scores AS SELECT {columns},
+                NULL::DOUBLE AS anomaly_score,NULL::BOOLEAN AS training_member FROM feature_source WHERE false""")
+        selection, selected = persist_cohorts(
+            select_seeds(db, cfg, {'payload': {'rule_candidates': rule_parts}}, family=family,
+                         scored_family=bool(scores)), settings
+        )
+    return dict(
+        status='complete' if scores else 'unsupported',
+        artifacts=dict(model_artifacts=metadata, models=models, score_partitions=scores, selection=selection),
+        counts=dict(eligible=unit.eligible, scored=scored, selected_scored=selected,
+                    insufficient_history=unit.insufficient_history, unsupported=unit.eligible - scored,
+                    training_providers=unit.training_providers),
+    )
+
+
+def _validate_family_result(result, unit):
+    counts, artifacts = result['counts'], result['artifacts']
+    if (
+        counts['eligible'] != unit.eligible
+        or counts['insufficient_history'] != unit.insufficient_history
+        or counts['training_providers'] != unit.training_providers
+        or counts['selected_scored'] > counts['scored']
+    ):
+        raise ValueError('Scoring checkpoint denominators differ from family inventory')
+    if result['status'] == 'complete':
+        valid = (counts['scored'] == unit.eligible and not counts['unsupported']
+                 and len(artifacts['score_partitions']) == len(artifacts['model_artifacts']) == 1
+                 and bool(artifacts['models']))
+    else:
+        valid = (result['status'] == 'unsupported' and not counts['scored'] and counts['unsupported'] == unit.eligible
+                 and not any(artifacts[k] for k in ('score_partitions', 'model_artifacts', 'models')))
+    if not valid:
+        raise ValueError('Scoring checkpoint family result is incomplete')
+
+
+def _fit_score_population(features, protocol, settings, work, *, progress=None):
+    cfg = config(protocol)
+    require_inputs(protocol, features)
+    if features['stage'] != 'features':
+        raise ValueError('Scoring requires a qualified feature stage')
+    lock_hash, packages = _model_lock()
+    if len(FEATURES) > cfg['feature_limit']:
+        raise ValueError('Feature budget exceeded')
+
+    feature_id = features['manifest_id']
+    feature_partitions = features['payload']['feature_partitions']
+    if not feature_partitions or len({a['sha256'] for a in feature_partitions}) != len(feature_partitions):
+        raise ValueError('Feature partition inventory is empty or duplicated')
+    key = dict(stage='scores', config_hash=protocol['config_hash'], protocol_id=protocol['manifest_id'],
+               predecessor_ids=[feature_id], source_commit=cfg['transform_commit'],
+               dependency_lock_hash=cfg['dependency_lock_hash'], model_lock_hash=lock_hash,
+               execution_policy_hash=execution_policy_id(settings))
+    inventory_summary = []
+    outputs = dict(model_artifacts=[], models=[], score_partitions=[], selection=[])
+    with engine(settings, work) as db, threadpool_limits(limits=1):
+        families = family_inventory(db, feature_partitions, cfg['training_end'])
+        rules = rule_inventory(db, features['payload']['rule_candidates'])
+        if progress is not None:
+            progress.update(expected_families=len(families), completed_families=0, reused_families=0)
+        last_observed = 0
+        if rules.keys() - families.keys():
+            raise ValueError('Rule family does not occur in the feature population')
+        for family, unit in sorted(families.items()):
+            unit_key = key | {'family': family}
+            result = load_unit(unit_key, settings)
+            if result is None:
+                result = _fit_family(db, family, unit, rules.get(family, []), cfg, work, settings,
+                                     feature_id, lock_hash, packages)
+                _validate_family_result(result, unit)
+                commit_unit(unit_key, result, settings)
             else:
-                db.execute("CREATE VIEW scores AS SELECT observation_id,family,service_month,NULL::DOUBLE AS anomaly_score,NULL::BOOLEAN AS training_member FROM feature_source WHERE false")
+                _validate_family_result(result, unit)
+                if progress is not None:
+                    progress['reused_families'] += 1
+            if progress is not None:
+                progress['completed_families'] += 1
+                now = time.monotonic()
+                if now - last_observed > 1:
+                    _write_atomic(work / 'progress.json', progress)
+                    last_observed = now
+            inventory_summary.append(dict(family=family, status=result['status'], **result['counts']))
+            for name in outputs:
+                outputs[name].extend(result['artifacts'][name])
 
-            selection,selected=persist_cohorts(select_seeds(db,cfg,features),settings)
-    if not metadata_artifacts:metadata_artifacts=[store_json(dict(models=[],feature_manifest_id=features['manifest_id'],model_lock_hash=lock_hash),settings)]
-    payload=dict(model_artifacts=metadata_artifacts,score_partitions=outputs,selection=selection)
-    return make_manifest('scores',protocol,payload,dict(eligible_observations=scored,scored_observations=scored,not_evaluable_observations=not_evaluable,
-                         unselected_observations=scored-selected,scope='complete_qualified_feature_population_by_family'),inputs=[features['manifest_id']],
-                         reasons=sorted(set(reasons+['shadow_model_not_promoted'])),artifacts=metadata_artifacts+model_files+outputs+payload['selection'])
+    reasons = ['shadow_model_not_promoted']
+    unsupported_families = sum(row['status'] == 'unsupported' for row in inventory_summary)
+    if unsupported_families:
+        reasons.append('insufficient_training_support')
+    if not outputs['model_artifacts']:
+        outputs['model_artifacts'].append(store_json(
+            dict(models=[], feature_manifest_id=feature_id, model_lock_hash=lock_hash), settings
+        ))
+    counts = {name: sum(row[name] for row in inventory_summary)
+              for name in ('eligible', 'scored', 'selected_scored', 'insufficient_history', 'unsupported')}
+    feature_coverage = features['coverage']
+    if feature_coverage['scope'] == 'all_qualified_HCPCS_billing_code_month_observations' and (
+        feature_coverage['eligible_observations'] != counts['eligible']
+        or feature_coverage['not_evaluable_observations'] != counts['insufficient_history']
+    ):
+        raise ValueError('Scoring coverage does not reconcile to feature manifest')
+    accounting = store_json(dict(feature_manifest_id=feature_id, execution_policy_hash=key['execution_policy_hash'],
+                                 families=inventory_summary), settings)
+    payload = {name: outputs[name] for name in ('model_artifacts', 'score_partitions', 'selection')}
+    return make_manifest(
+        'scores', protocol, payload,
+        dict(eligible_observations=counts['scored'], scored_observations=counts['scored'],
+             not_evaluable_observations=counts['unsupported'] + counts['insufficient_history'],
+             unselected_observations=counts['scored'] - counts['selected_scored'],
+             expected_partitions=len(families), completed_partitions=len(inventory_summary),
+             scope='complete_qualified_feature_population_by_family',
+             metrics=dict(history_eligible_observations=counts['eligible'],
+                          insufficient_history_observations=counts['insufficient_history'],
+                          unsupported_observations=counts['unsupported'],
+                          unsupported_families=unsupported_families)),
+        inputs=[feature_id], reasons=sorted(reasons),
+        artifacts=outputs['model_artifacts'] + outputs['models'] + outputs['score_partitions'] + outputs['selection'] + [accounting],
+    )
+
+
+def _write_atomic(path, value):
+    temporary = path.with_suffix('.pending')
+    temporary.write_bytes(canonical_json(value))
+    temporary.replace(path)
+
+
+def fit_score_population(features, protocol, settings):
+    with TemporaryDirectory(prefix='investigation-scores-', dir=settings['build_root']) as folder:
+        return _fit_score_population(features, protocol, settings, Path(folder))
+
+
+def _score_worker(features, protocol, settings, work):
+    progress = {}
+    try:
+        manifest = _fit_score_population(features, protocol, settings, work, progress=progress)
+    except duckdb.OutOfMemoryException as error:
+        reason = ('execution_sql_spill_exceeded' if 'max_temp_directory_size' in str(error)
+                  else 'execution_sql_memory_exceeded')
+        manifest = make_manifest('scores', protocol, None, state='blocked', reasons=[reason],
+                                 inputs=[features['manifest_id']])
+    except duckdb.InterruptException:
+        manifest = make_manifest('scores', protocol, None, state='blocked', reasons=['execution_sql_interrupted'],
+                                 inputs=[features['manifest_id']])
+    _write_atomic(work / 'progress.json', progress)
+    return manifest
+
+
+def fit_score_population_supervised(features, protocol, settings, *, deadline=None):
+    """Score under the campaign's monotonic deadline and retain the attempt measurements."""
+    runtime = Settings.model_validate(settings)
+    protocol = validate_manifest(protocol)
+    local_deadline = time.monotonic() + runtime.timeout_seconds
+    deadline = local_deadline if deadline is None else min(local_deadline, deadline)
+    measurements = dict(protocol_id=protocol['manifest_id'], feature_manifest_id=features['manifest_id'],
+                        execution_policy_hash=execution_policy_id(settings), state='failed')
+    build_root = Path(runtime.build_root)
+    with TemporaryDirectory(prefix='investigation-scores-', dir=build_root) as folder:
+        work = Path(folder)
+        try:
+            manifest = run_supervised(_score_worker, (features, protocol, settings, work), deadline=deadline,
+                                      work=work, metrics=measurements)
+            manifest = validate_manifest(manifest)
+        except ExecutionLimit as error:
+            manifest = make_manifest('scores', protocol, None, state='blocked', reasons=[str(error)],
+                                     inputs=[features['manifest_id']])
+        except ValueError as error:
+            if str(error) != 'execution_worker_failed':
+                raise
+            manifest = make_manifest('scores', protocol, None, state='failed', reasons=[str(error)],
+                                     inputs=[features['manifest_id']])
+        else:
+            measurements['manifest_id'] = manifest['manifest_id']
+        finally:
+            progress_file = work / 'progress.json'
+            if progress_file.exists():
+                measurements.update(json.loads(progress_file.read_bytes()))
+            if 'manifest' in locals():
+                measurements.update(state=manifest['state'], reasons=manifest['reasons'])
+            attempt = uuid4().hex
+            _write_atomic(build_root / f"scores-attempt-{protocol['manifest_id']}-{attempt}.json", measurements)
+    return manifest

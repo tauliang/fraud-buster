@@ -1,4 +1,5 @@
 from copy import deepcopy
+from bisect import bisect_right
 from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -34,6 +35,13 @@ def test_future_rows_cannot_fit_transform_or_reference_distribution(investigatio
     assert ma['models'][0]['transform_hash']==mb['models'][0]['transform_hash']
     assert ma['models'][0]['training_ids']==mb['models'][0]['training_ids']
     assert ma['models'][0]['training_rows']==100
+    reference = ma['models'][0]['rank_reference']
+    assert reference == mb['models'][0]['rank_reference']
+    assert reference['method'] == 'train_empirical_cdf_right_closed'
+    scores = reference['scores']
+    assert scores == sorted(scores) and len(scores) == 100
+    for row in pq.read_table(artifact_path(a['payload']['score_partitions'][0])).to_pylist():
+        assert row['anomaly_percentile'] == bisect_right(scores, row['anomaly_score']) / len(scores)
 
 
 def test_all_eligible_rows_are_scored_not_only_training_sample(investigation_env):
@@ -94,3 +102,163 @@ def test_entity_and_prepandemic_sensitivity_use_separate_train_only_models(inves
     assert all(r['prepandemic_score'] is None and r['entity_holdout_score'] is None for r in scored if r['training_member'])
     assert any(r['entity_holdout_score'] is not None for r in scored if not r['training_member'])
     assert metadata['sensitivity']['prepandemic']['scored_observations']==600
+
+
+def partitioned_features(env):
+    base = synthetic_features(env, providers=150)
+    source = pq.read_table(artifact_path(base['payload']['feature_partitions'][0])).to_pylist()
+    build = Path(env['settings']['build_root'])
+    root = env['settings']['artifact_root']
+
+    def write(name, rows):
+        path = build / name
+        pq.write_table(pa.Table.from_pylist(rows), path)
+        return store(path, root)
+
+    alpha, beta, sparse = (
+        [row | {'family': family, 'observation_id': family + row['observation_id']} for row in source[:count]]
+        for family, count in (('alpha', 600), ('beta', 600), ('sparse', 240))
+    )
+    for row in alpha + beta + sparse:
+        if row['service_month'] == '2020-01':
+            row['service_month'] = '2019-01'
+    # Sparse providers occur in both partitions. The sum of per-file distinct
+    # counts would incorrectly qualify the family.
+    sparse_later_training = [
+        row | {'service_month': '2020-01', 'observation_id': row['observation_id'] + '-later'}
+        for row in sparse if row['service_month'] == '2019-01'
+    ]
+    rule_only = alpha[3] | {'observation_id': 'alpha-rule-only', 'eligibility': 'not_evaluable_history'}
+    parts = [
+        write('mixed-one.parquet', alpha[:300] + sparse),
+        write('mixed-two.parquet', alpha[300:] + sparse_later_training + [rule_only]),
+        write('beta.parquet', beta),
+    ]
+    rules = write('rules.parquet', [
+        {key: row[key] for key in ('observation_id', 'family', 'service_month')}
+        for row in [alpha[3], alpha[3], rule_only, sparse[1]]
+    ])
+    features = make_manifest('features', env['protocol'], base['payload'] |
+                              {'feature_partitions': parts, 'rule_candidates': [rules]})
+    return features, parts
+
+
+def test_scoring_resumes_only_incomplete_families(investigation_env, monkeypatch):
+    from fraud_scout.investigations import model_runner
+    from fraud_scout.investigations.selections import selection_cohorts
+
+    e = investigation_env
+    e['protocol'] = e['prepare'](seed_budget=3)
+    features, _ = partitioned_features(e)
+    real_fit = model_runner.fitted_model
+    fit_families = []
+
+    def fit(rows, cfg):
+        family = rows[0]['family']
+        fit_families.append(family)
+        if family == 'beta':
+            raise RuntimeError('interrupted family')
+        return real_fit(rows, cfg)
+
+    monkeypatch.setattr(model_runner, 'fitted_model', fit)
+    with pytest.raises(RuntimeError, match='interrupted family'):
+        model_runner.fit_score_population(features, e['protocol'], e['settings'])
+    assert fit_families.count('alpha') > 1
+
+    def resume_fit(rows, cfg):
+        assert rows[0]['family'] == 'beta', 'A completed family fit again'
+        return real_fit(rows, cfg)
+
+    monkeypatch.setattr(model_runner, 'fitted_model', resume_fit)
+    resumed = model_runner.fit_score_population(features, e['protocol'], e['settings'])
+    fresh_build = Path(e['settings']['build_root']) / 'fresh'
+    fresh_build.mkdir()
+    monkeypatch.setattr(model_runner, 'fitted_model', real_fit)
+    uninterrupted = model_runner.fit_score_population(
+        features, e['protocol'], e['settings'] | {'build_root': str(fresh_build)}
+    )
+    assert resumed == uninterrupted
+    assert resumed['coverage']['scored_observations'] == 1200
+    assert resumed['coverage']['not_evaluable_observations'] == 301
+    assert resumed['coverage']['expected_partitions'] == resumed['coverage']['completed_partitions'] == 3
+    selection = list(selection_cohorts(resumed))
+    alpha_seeds = next(cohort for cohort in selection
+                       if (cohort['family'], cohort['service_month']) == ('alpha', '2024-01'))
+    assert alpha_seeds['eligible_observations'] == 151
+    assert [seed['selection_reason'] for seed in alpha_seeds['seeds']] == [
+        'deterministic_concern', 'model_only', 'model_only'
+    ]
+    sparse_seeds = next(cohort for cohort in selection if cohort['family'] == 'sparse')
+    assert [(seed['selection_reason'], seed['anomaly_score']) for seed in sparse_seeds['seeds']] == [
+        ('deterministic_concern', None)
+    ]
+    for artifact in resumed['payload']['model_artifacts']:
+        metadata = load_json(artifact)['models'][0]
+        assert metadata['training_rows'] == 150
+        assert metadata['sensitivity']['prepandemic']['scored_observations'] == 450
+
+    # A complete family checkpoint cannot override a corrupt predecessor.
+    feature = artifact_path(features['payload']['feature_partitions'][0])
+    feature.chmod(0o600)
+    feature.write_bytes(b'corrupt')
+    with pytest.raises(ValueError, match='Stage artifact integrity failed'):
+        model_runner.fit_score_population(features, e['protocol'], e['settings'])
+
+
+def test_inventory_limits_training_to_supported_family_files(investigation_env, monkeypatch):
+    from fraud_scout.investigations import model_runner
+
+    e = investigation_env
+    features, parts = partitioned_features(e)
+    real_query = model_runner.training_query
+    real_parquet = model_runner.parquet_sql
+    readers = []
+    trained = []
+
+    def training(family, cfg):
+        trained.append(family)
+        return real_query(family, cfg)
+
+    def parquet(items):
+        feature_ids = {item['sha256'] for item in parts}
+        subset = {item['sha256'] for item in items} & feature_ids
+        if subset:
+            readers.append(subset)
+        return real_parquet(items)
+
+    monkeypatch.setattr(model_runner, 'training_query', training)
+    monkeypatch.setattr(model_runner, 'parquet_sql', parquet)
+    assert model_runner.fit_score_population(features, e['protocol'], e['settings'])['state'] == 'complete'
+    assert trained == ['alpha', 'beta']
+    assert {item['sha256'] for item in parts[:2]} in readers
+    assert {item['sha256'] for item in parts} not in readers
+
+
+def test_supervised_scoring_keeps_measurements_outside_semantic_manifest(investigation_env):
+    import json
+    from fraud_scout.investigations.model_runner import fit_score_population, fit_score_population_supervised
+
+    e = investigation_env
+    features = synthetic_features(e)
+    expected = fit_score_population(features, e['protocol'], e['settings'])
+    observed = fit_score_population_supervised(features, e['protocol'], e['settings'])
+    assert expected == observed
+    report, = Path(e['settings']['build_root']).glob('scores-attempt-*.json')
+    measured = json.loads(report.read_bytes())
+    assert measured['state'] == 'complete'
+    assert measured['completed_families'] == measured['reused_families'] == 1
+    assert measured['elapsed_seconds'] > 0
+    assert measured['peak_rss_bytes'] > 0
+
+
+def test_supervised_scoring_with_expired_allocation_is_not_complete(investigation_env):
+    import time
+    from fraud_scout.investigations.model_runner import fit_score_population_supervised
+
+    e = investigation_env
+    features = synthetic_features(e)
+    result = fit_score_population_supervised(features, e['protocol'], e['settings'], deadline=time.monotonic() - 1)
+    assert result['state'] == 'blocked'
+    assert result['reasons'] == ['execution_deadline_exceeded']
+    assert result['payload'] is None
+    assert not list(Path(e['settings']['build_root']).glob('investigation-scores-*'))
