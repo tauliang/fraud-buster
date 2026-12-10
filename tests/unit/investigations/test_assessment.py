@@ -1,3 +1,10 @@
+import time
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from fraud_scout.investigations.assessment import assess_group
 
 
@@ -42,25 +49,89 @@ def test_future_or_reinstated_action_cannot_corroborate_prior_period():
     assert assess_group(group(),graph(),stable(),facts,None,'2026-10-20')['affected_members']==[]
 
 
-def test_credible_cluster_requires_two_qualifying_members_and_distinct_review(monkeypatch):
-    import time,jwt
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from cryptography.hazmat.primitives import serialization
-    key=Ed25519PrivateKey.generate()
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
-    facts=[dict(npi=n,authoritative=True,match_basis='exact_npi',kind='exclusion',start='2020-01-01',end=None,known_at='2020-01-01',program='Medicaid',roles=['billing','servicing'],fact_id=n,waiver=False,history_coverage='qualified_historical_intervals') for n in ('a','b')]
-    rows=[dict(reviewer_id=who,event_id=who+n,case_id='case',event_hash='a'*64,reviewed_at='2026-01-01',member_npi=n,
-               mechanism='documented excluded activity',benign_checks=['waiver checked','role checked'],source_observation_ids=['row'],fact_ids=[n],disposition='supported_concern',central_mechanism=True) for n in ('a','b') for who in ('first','second')]
-    def sign(records,community='group'):
-        return {'token':jwt.encode(dict(iss='fraud-scout-review-events',aud='investigation-assessment',iat=int(time.time()),exp=int(time.time())+60,community_id=community,reviews=records),key,algorithm='EdDSA')}
-    assert assess_group(group(),graph(),stable(),facts,sign(rows),'2026-10-20')['status']=='credible_cluster'
-    assert assess_group(group(),graph(),stable(),facts,sign(rows,'other'),'2026-10-20')['status']=='provisional'
+@pytest.fixture
+def sign_reviews(monkeypatch):
+    key = Ed25519PrivateKey.generate()
+    monkeypatch.setenv(
+        'FRAUD_SCOUT_REVIEW_PUBLIC_KEY',
+        key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode(),
+    )
+
+    def sign(records, community='group'):
+        now = int(time.time())
+        payload = dict(iss='fraud-scout-review-events', aud='investigation-assessment', iat=now,
+                       exp=now + 60, community_id=community, reviews=records)
+        return {'token': jwt.encode(payload, key, algorithm='EdDSA')}
+
+    return sign
+
+
+def supported_review_rows(*members):
+    return [
+        dict(reviewer_id=who, event_id=who+npi, case_id='case', event_hash='a'*64, reviewed_at='2026-01-01',
+             member_npi=npi, mechanism='documented excluded activity', benign_checks=['waiver checked', 'role checked'],
+             source_observation_ids=['row'], fact_ids=[npi], disposition='supported_concern', central_mechanism=True)
+        for npi in members for who in ('first', 'second')
+    ]
+
+
+def qualified_exclusion(npi, roles):
+    return dict(npi=npi, authoritative=True, match_basis='exact_npi', kind='exclusion', start='2020-01-01',
+                end=None, known_at='2020-01-01', program='Medicaid', roles=roles, fact_id=npi, waiver=False,
+                history_coverage='qualified_historical_intervals')
+
+
+def test_isolated_billing_seed_can_be_corroborated_by_signed_reviews(sign_reviews):
+    isolated_group = group() | dict(members=['a'])
+    isolated_graph = dict(seeds=['a'], directed_edges=[])
+    facts = [qualified_exclusion('a', ['billing']), qualified_exclusion('a', ['servicing']) | dict(fact_id='wrong-role')]
+    reviews = sign_reviews(supported_review_rows('a'))
+
+    result = assess_group(isolated_group, isolated_graph, stable(), facts, reviews, '2026-10-20')
+
+    assert result['status'] == 'corroborated_concern'
+    assert result['member_fact_ids'] == {'a': ['a']}
+    assert result['corroborated_members'] == ['a']
+    assert 'fewer_than_three_distinct_npis' in result['reasons']
+    assert 'independent_member_corroboration_missing' in result['reasons']
+
+
+def test_isolated_billing_seed_with_no_reviews_remains_provisional():
+    result = assess_group(group() | dict(members=['a']), dict(seeds=['a'], directed_edges=[]), stable(),
+                          [qualified_exclusion('a', ['billing'])], None, '2026-10-20')
+
+    assert result['member_fact_ids'] == {'a': ['a']}
+    assert result['corroborated_members'] == []
+    assert result['status'] == 'provisional'
+
+
+def test_disconnected_seeds_do_not_corroborate_servicing_only_neighbors(sign_reviews):
+    disconnected_group = group() | dict(members=['a', 'b', 'c', 'd'])
+    disconnected_graph = dict(seeds=['a', 'b'], directed_edges=[
+        dict(source_npi='c', target_npi='d', edge_type='observed_role_cooccurrence'),
+    ])
+    facts = [qualified_exclusion(npi, ['billing']) for npi in ('a', 'b', 'd')]
+    reviews = sign_reviews(supported_review_rows('a', 'b', 'd'))
+
+    result = assess_group(disconnected_group, disconnected_graph, stable(), facts, reviews, '2026-10-20')
+
+    assert result['status'] == 'corroborated_concern'
+    assert result['corroborated_members'] == ['a', 'b']
+    assert result['member_fact_ids'] == {'a': ['a'], 'b': ['b']}
+    assert 'relevant_observed_connectivity_missing' in result['reasons']
+
+
+def test_credible_cluster_requires_two_qualifying_members_and_distinct_review(sign_reviews):
+    facts = [qualified_exclusion(npi, ['billing', 'servicing']) for npi in ('a', 'b')]
+    rows = supported_review_rows('a', 'b')
+    assert assess_group(group(),graph(),stable(),facts,sign_reviews(rows),'2026-10-20')['status']=='credible_cluster'
+    assert assess_group(group(),graph(),stable(),facts,sign_reviews(rows,'other'),'2026-10-20')['status']=='provisional'
     assert assess_group(group(),graph(),stable(),facts,{'token':'bad'},'2026-10-20')['status']=='provisional'
     same=[r|{'reviewer_id':'one'} for r in rows]
-    assert assess_group(group(),graph(),stable(),facts,sign(same),'2026-10-20')['status']=='provisional'
-    assert assess_group(group(),graph(),stable(),facts,sign([r|{'benign_checks':[]} for r in rows]),'2026-10-20')['status']=='provisional'
+    assert assess_group(group(),graph(),stable(),facts,sign_reviews(same),'2026-10-20')['status']=='provisional'
+    assert assess_group(group(),graph(),stable(),facts,sign_reviews([r|{'benign_checks':[]} for r in rows]),'2026-10-20')['status']=='provisional'
     withdrawals=[r|dict(disposition='benign',fact_ids=[],sequence=2) for r in rows if r['reviewer_id']=='second']
-    assert assess_group(group(),graph(),stable(),facts,sign(rows+withdrawals),'2026-10-20')['status']=='provisional'
+    assert assess_group(group(),graph(),stable(),facts,sign_reviews(rows+withdrawals),'2026-10-20')['status']=='provisional'
 
 
 def test_case_program_role_family_and_partial_month_cannot_corroborate(monkeypatch):

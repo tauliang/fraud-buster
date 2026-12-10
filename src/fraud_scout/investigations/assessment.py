@@ -32,8 +32,12 @@ def assess_group(group,graph,stability,facts,reviews,as_of):
     for row in sorted(authenticated_reviews(reviews,group['community_id'],as_of),key=lambda r:(r.get('reviewed_at',''),r.get('sequence',0))):latest[(row['reviewer_id'],row['member_npi'])]=row
     records=[r for r in latest.values() if r['disposition']=='supported_concern']
     if len({r['reviewer_id'] for r in records})<2:reasons.append('authenticated_independent_review_missing')
+    # The source selection records billing NPIs even when they have no incident edges.
+    billing_seeds = set(graph.get('seeds', ()))
     for member in members:
         roles={role for e in graph['directed_edges'] for n,role in ((e['source_npi'],e.get('source_role','billing')),(e['target_npi'],e.get('target_role','servicing'))) if n==member}
+        if member in billing_seeds:
+            roles.add('billing')
         fact_ids=set();corroborating_ids=set()
         for role in roles:
             context=interval_context([f for f in facts if f.get('kind')=='exclusion' and f.get('authoritative') and f.get('match_basis')=='exact_npi'],member,role,month,as_of)
