@@ -13,8 +13,8 @@ it('filters assigned work, paginates stably and follows an actual case link',asy
  await userEvent.click(screen.getByRole('button',{name:'Next case page'}));expect(s.urls.at(-1)).toContain('cursor=signed-cursor');
  await userEvent.click(screen.getByRole('button',{name:'First case page'}));
  await userEvent.selectOptions(screen.getByLabelText('Worklist view'),'unassigned');await userEvent.selectOptions(screen.getByLabelText('Case state'),'closed');await userEvent.selectOptions(screen.getByLabelText('Work priority'),'high');await userEvent.selectOptions(screen.getByLabelText('Case disposition'),'no_issue');
- await userEvent.type(screen.getByLabelText('Billing NPI'),'1234567893');await userEvent.type(screen.getByLabelText('HCPCS code'),'A0001');await userEvent.type(screen.getByLabelText('Window end month'),'2018-09');await userEvent.click(screen.getByRole('button',{name:'Apply case filters'}));
- expect(s.urls.at(-1)).toContain('view=unassigned');expect(s.urls.at(-1)).toContain('priority=high');expect(s.urls.at(-1)).toContain('billing_npi=1234567893');
+ await userEvent.selectOptions(screen.getByLabelText('Case disposition'),'data_defect');await userEvent.type(screen.getByLabelText('Billing NPI'),'1234567893');await userEvent.type(screen.getByLabelText('HCPCS code'),'A0001');await userEvent.type(screen.getByLabelText('Window end month'),'2018-09');await userEvent.click(screen.getByRole('button',{name:'Apply case filters'}));
+ expect(s.urls.at(-1)).toContain('view=unassigned');expect(s.urls.at(-1)).toContain('priority=high');expect(s.urls.at(-1)).toContain('billing_npi=1234567893');expect(s.urls.at(-1)).toContain('disposition=data_defect');
  await userEvent.click(screen.getByRole('link',{name:'Count investigation'}));expect(open).toHaveBeenCalledWith(reviewCase().case_id);
 });
 it('handles unavailable, empty and awaiting-review work and explicit assignee filters',async()=>{

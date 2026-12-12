@@ -1,6 +1,7 @@
 """Typed review commands and the explicit human decision state machine."""
 from typing import Literal
 from fraud_scout.cases.records import CreateEvidenceRequest, UpdateEvidenceRequest, AttachSupplement
+from fraud_scout.cases.assessments import ProviderAssessment
 from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.contracts.errors import IdempotencyConflict
 
@@ -19,7 +20,7 @@ class Attach(Strict):
 class AttachProvider(Strict):
     dossier_id: str=Field(pattern=r'^[0-9a-f]{64}$')
 class Close(Strict):
-    disposition: Literal['no_issue','duplicate','insufficient_evidence','further_review','referred']
+    disposition: Literal['no_issue','data_defect','duplicate','insufficient_evidence','further_review','referred']
     duplicate_case_id: str|None=None
 class RequestReadiness(Strict):
     conclusion: str=Field(min_length=1,max_length=10000)
@@ -39,13 +40,13 @@ class ClusterReview(Strict):
 
 class Command(Strict):
     command_id: str=Field(min_length=1,max_length=128)
-    type: Literal['create_evidence_request','update_evidence_request','attach_supplement','record_cluster_assessment','add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
+    type: Literal['record_provider_assessment','create_evidence_request','update_evidence_request','attach_supplement','record_cluster_assessment','add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
     expected_version: int=Field(ge=1)
     reason: str=Field(min_length=1,max_length=10000)
     evidence_refs: list[str]=Field(default_factory=list,max_length=100)
     parameters: dict=Field(default_factory=dict)
 
-MODELS={'create_evidence_request':CreateEvidenceRequest,'update_evidence_request':UpdateEvidenceRequest,'attach_supplement':AttachSupplement,'record_cluster_assessment':ClusterReview,'add_note':Note,'assign':Assign,'set_priority':Priority,'attach_signal':Attach,'attach_provider':AttachProvider,'close':Close,
+MODELS={'record_provider_assessment':ProviderAssessment,'create_evidence_request':CreateEvidenceRequest,'update_evidence_request':UpdateEvidenceRequest,'attach_supplement':AttachSupplement,'record_cluster_assessment':ClusterReview,'add_note':Note,'assign':Assign,'set_priority':Priority,'attach_signal':Attach,'attach_provider':AttachProvider,'close':Close,
         'request_external_readiness':RequestReadiness,'approve_readiness':Approve}
 
 
@@ -63,7 +64,7 @@ def normalize(body):
 
 
 def target(state,kind):
-    transitions={'record_cluster_assessment':{'in_review':'in_review'},'triage':{'open':'triaged'},'start_review':{'triaged':'in_review'},
+    transitions={'record_provider_assessment':{'in_review':'in_review','ready_for_external_review':'in_review'},'record_cluster_assessment':{'in_review':'in_review'},'triage':{'open':'triaged'},'start_review':{'triaged':'in_review'},
         'close':{'open':'closed','in_review':'closed','ready_for_external_review':'closed'},
         'request_external_readiness':{'in_review':'in_review'},
         'approve_readiness':{'in_review':'ready_for_external_review'},

@@ -15,7 +15,7 @@ class Filters(BaseModel):
     state: Literal['open', 'triaged', 'in_review', 'ready_for_external_review', 'closed'] | None = None
     assignee: str | None = Field(default=None, min_length=1, max_length=256)
     priority: Literal['normal', 'low', 'high', 'urgent'] | None = None
-    disposition: Literal['no_issue', 'duplicate', 'insufficient_evidence', 'further_review', 'referred'] | None = None
+    disposition: Literal['no_issue', 'data_defect', 'duplicate', 'insufficient_evidence', 'further_review', 'referred'] | None = None
     billing_npi: str | None = Field(default=None, pattern=r'^[12][0-9]{9}$')
     code: str | None = Field(default=None, pattern=r'^[A-Z0-9]{1,10}$')
     end_month: str | None = Field(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$')

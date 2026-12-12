@@ -1,6 +1,7 @@
 """Serialized, idempotent commands with approvals tied to material evidence."""
 from copy import deepcopy
 from fraud_scout.cases.records import material_records, verify_supplements, apply_record_command
+from fraud_scout.cases.assessments import material_assessments, record_provider_assessment
 from uuid import UUID
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -19,6 +20,7 @@ def basis(case, conclusion, evidence_refs):
     if case.get('cluster_refs'):payload.update(cluster_refs=case['cluster_refs'],cluster_assessments=case.get('cluster_assessments',[]))
     if case.get('provider_refs'):payload.update(provider_refs=case['provider_refs'])
     payload.update(material_records(case))
+    payload.update(material_assessments(case))
     return canonical_id('case_readiness',payload)
 
 
@@ -55,6 +57,11 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise IntegrityFailure('Readiness evidence is unavailable')
         if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
             record_material=apply_record_command(case,person,kind,params,settings)
+        elif kind=='record_provider_assessment':
+            if not verify_provider_refs(case) or not verify_supplements(case):
+                raise IntegrityFailure('Assessment evidence is unavailable')
+            record_provider_assessment(case,person,params)
+            record_material=True
         elif kind=='record_cluster_assessment':
             if person.sub!=case['assignee'] and 'reviewer' not in person.roles:
                 raise Forbidden('Independent reviewer role is required')
