@@ -1,5 +1,6 @@
 """Typed review commands and the explicit human decision state machine."""
 from typing import Literal
+from fraud_scout.cases.records import CreateEvidenceRequest, UpdateEvidenceRequest, AttachSupplement
 from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.contracts.errors import IdempotencyConflict
 
@@ -38,19 +39,19 @@ class ClusterReview(Strict):
 
 class Command(Strict):
     command_id: str=Field(min_length=1,max_length=128)
-    type: Literal['record_cluster_assessment','add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
+    type: Literal['create_evidence_request','update_evidence_request','attach_supplement','record_cluster_assessment','add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider','triage','start_review','close','request_external_readiness','approve_readiness','return_to_review','reopen']
     expected_version: int=Field(ge=1)
     reason: str=Field(min_length=1,max_length=10000)
     evidence_refs: list[str]=Field(default_factory=list,max_length=100)
     parameters: dict=Field(default_factory=dict)
 
-MODELS={'record_cluster_assessment':ClusterReview,'add_note':Note,'assign':Assign,'set_priority':Priority,'attach_signal':Attach,'attach_provider':AttachProvider,'close':Close,
+MODELS={'create_evidence_request':CreateEvidenceRequest,'update_evidence_request':UpdateEvidenceRequest,'attach_supplement':AttachSupplement,'record_cluster_assessment':ClusterReview,'add_note':Note,'assign':Assign,'set_priority':Priority,'attach_signal':Attach,'attach_provider':AttachProvider,'close':Close,
         'request_external_readiness':RequestReadiness,'approve_readiness':Approve}
 
 
 def normalize(body):
     result=Command.model_validate(body).model_dump()
-    result['parameters']=MODELS.get(result['type'],Strict).model_validate(result['parameters']).model_dump()
+    result['parameters']=MODELS.get(result['type'],Strict).model_validate(result['parameters']).model_dump(exclude_unset=result['type']=='update_evidence_request')
     if not result['reason'].strip() or not result['command_id'].strip():
         raise ValueError('Command text is required')
     for value in result['parameters'].values():
@@ -67,7 +68,7 @@ def target(state,kind):
         'request_external_readiness':{'in_review':'in_review'},
         'approve_readiness':{'in_review':'ready_for_external_review'},
         'return_to_review':{'ready_for_external_review':'in_review'},'reopen':{'closed':'in_review'}}
-    if kind in {'add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider'}: return state
+    if kind in {'create_evidence_request','update_evidence_request','attach_supplement','add_note','assign','unassign','claim','set_priority','attach_signal','attach_provider'}: return state
     if state not in transitions[kind]:
         raise IdempotencyConflict('Command is not valid in the current case state')
     return transitions[kind][state]

@@ -1,4 +1,5 @@
 """Bounded local worker; PostgreSQL row locks serialize jobs and recover crashes."""
+from fraud_scout.cases.records import verify_supplements
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from psycopg.rows import dict_row
@@ -34,6 +35,7 @@ def run_export(connection,job_id,artifact_root:Path, *, budget_bytes=MAX_EXPORT_
             if not verify_cluster_refs(basis['case']):raise IntegrityFailure('Pinned cluster evidence is unavailable')
             from fraud_scout.cases.provider_cases import verify_provider_refs
             if not verify_provider_refs(basis['case']):raise IntegrityFailure('Pinned provider evidence is unavailable')
+            if not verify_supplements(basis['case']):raise IntegrityFailure('Pinned supplemental evidence is unavailable')
             providers=[item['bundle'] for item in basis['case'].get('provider_refs',[])]
             clusters=[item['bundle'] for item in basis['case'].get('cluster_refs',[])]
             sources=[dict(bundle_id=c['bundle_id'],source=s) for c in clusters for s in c['sources']];hashes=[]

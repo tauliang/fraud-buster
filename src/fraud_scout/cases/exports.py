@@ -1,4 +1,5 @@
 """Acceptance pins historical state; retrieval authorizes and audits each download."""
+from fraud_scout.cases.records import verify_supplements
 from uuid import UUID, uuid4
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -36,16 +37,13 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         catalog=CatalogReads(connection)
         metadata=catalog.one('SELECT version,octet_length(payload::text) AS bytes FROM review_case WHERE case_id=%s FOR UPDATE',(case_id,))
-        # Scope checks read only tiny scope projections, before loading the case.
-        cursor.execute("SELECT pinned->'scope' AS scope FROM case_signal WHERE case_id=%s",(case_id,))
-        scopes=cursor.fetchall()
-        cursor.execute("SELECT s AS scope FROM case_cluster_pin p CROSS JOIN LATERAL jsonb_array_elements(p.pinned->'required_scopes') s WHERE case_id=%s",(case_id,))
-        scopes+=cursor.fetchall()
-        cursor.execute("SELECT s AS scope FROM case_provider_pin p CROSS JOIN LATERAL jsonb_array_elements(p.pinned->'required_scopes') s WHERE case_id=%s",(case_id,))
-        scopes+=cursor.fetchall()
+        # Authorize every current origin before version, retry or history checks.
+        # The centralized projection includes malformed/empty-scope rejection.
+        cursor.execute('SELECT case_worklist_scopes(payload) AS scopes FROM review_case WHERE case_id=%s',(case_id,))
+        scopes=cursor.fetchone()['scopes']
         if not scopes:
-            raise IntegrityFailure('Case has no pinned evidence')
-        for item in scopes: person.require_scope(item['scope'])
+            raise IntegrityFailure('Case has no pinned evidence scopes')
+        for scope in scopes:person.require_scope(scope)
         if metadata['version']!=expected_version:
             raise StaleVersion('Case version has changed')
         cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
@@ -90,7 +88,7 @@ def download_export(connection,job_id,actor):
         row=authorized_export(connection,job_id,actor)
         if row['state']!='complete':
             raise IdempotencyConflict('Export is not complete')
-        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']) or not verify_provider_refs(row['basis']['case']):
+        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']) or not verify_provider_refs(row['basis']['case']) or not verify_supplements(row['basis']['case']):
             raise IntegrityFailure('Pinned export evidence is unavailable')
         artifact=row['artifact']
         if artifact['bytes']>100*1024**2 or not verify_artifact(artifact):

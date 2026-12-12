@@ -1,5 +1,6 @@
 """Serialized, idempotent commands with approvals tied to material evidence."""
 from copy import deepcopy
+from fraud_scout.cases.records import material_records, verify_supplements, apply_record_command
 from uuid import UUID
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -17,10 +18,11 @@ def basis(case, conclusion, evidence_refs):
     payload={'signals':case['signals'],'material_assertions':case['notes'],'requested_conclusion':conclusion,'evidence_refs':sorted(evidence_refs)}
     if case.get('cluster_refs'):payload.update(cluster_refs=case['cluster_refs'],cluster_assessments=case.get('cluster_assessments',[]))
     if case.get('provider_refs'):payload.update(provider_refs=case['provider_refs'])
+    payload.update(material_records(case))
     return canonical_id('case_readiness',payload)
 
 
-def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[str,object])->dict[str,object]:
+def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[str,object], *, settings=None)->dict[str,object]:
     person=principal(actor);body=normalize(command);kind=body['type'];params=body['parameters']
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
         case=deepcopy(get_case(connection,case_id,actor,lock=True))
@@ -44,13 +46,16 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise Forbidden('Reviewer role is required')
         if case['version']!=body['expected_version']:
             raise StaleVersion('Case version has changed')
-        state=target(case['state'],kind)
+        state=target(case['state'],kind);record_material=False
         allowed={s['bundle_id'] for s in case['signals']}|{s['bundle_id'] for s in case.get('cluster_refs',[])}|{s['bundle_id'] for s in case.get('provider_refs',[])}
+        allowed|={s['supplement_id'] for s in case.get('supplements',[])}
         if not set(body['evidence_refs'])<=allowed:
             raise ValueError('Evidence is not attached to this case')
-        if kind in {'request_external_readiness','approve_readiness'} and (any(not verify_bundle(item['bundle']) for item in case['signals']) or not verify_cluster_refs(case) or not verify_provider_refs(case)):
+        if kind in {'request_external_readiness','approve_readiness'} and (any(not verify_bundle(item['bundle']) for item in case['signals']) or not verify_cluster_refs(case) or not verify_provider_refs(case) or not verify_supplements(case)):
             raise IntegrityFailure('Readiness evidence is unavailable')
-        if kind=='record_cluster_assessment':
+        if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
+            record_material=apply_record_command(case,person,kind,params,settings)
+        elif kind=='record_cluster_assessment':
             if person.sub!=case['assignee'] and 'reviewer' not in person.roles:
                 raise Forbidden('Independent reviewer role is required')
             from fraud_scout.cases.cluster_cases import record_member_review
@@ -95,13 +100,15 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 raise Forbidden('Submitter cannot approve their own readiness request')
             if params['basis_hash']!=case['approval_basis_hash'] or basis(case,readiness['conclusion'],readiness['evidence_refs'])!=params['basis_hash']:
                 raise IdempotencyConflict('Readiness evidence basis has changed')
-        if kind in {'record_cluster_assessment','add_note','attach_signal','attach_provider','return_to_review','reopen','close'}:
+        if record_material or kind in {'record_cluster_assessment','add_note','attach_signal','attach_provider','return_to_review','reopen','close'}:
             case['readiness']=None;case['approval_basis_hash']=None
             cursor.execute('UPDATE review_approval SET valid=false WHERE case_id=%s AND valid',(case_id,))
-            if case['state']=='ready_for_external_review' and kind in {'add_note','attach_signal','attach_provider'}: state='in_review'
+            if case['state']=='ready_for_external_review' and (record_material or kind in {'add_note','attach_signal','attach_provider'}): state='in_review'
         if kind=='reopen': case['disposition']=None
         before=case['version'];case['version']+=1;case['state']=state
-        result=event(cursor,case,person.sub,body,before)
+        # Persist a digest-addressed command without duplicating uploaded bytes in audit.
+        audit_params={k:v for k,v in params.items() if k!='content_base64'} if kind=='attach_supplement' else None
+        result=event(cursor,case,person.sub,body,before,event_parameters=audit_params)
         if kind=='approve_readiness':
             cursor.execute('''INSERT INTO review_approval(approval_id,case_id,reviewer,submitter,case_version,basis_hash)
                 VALUES(%s,%s,%s,%s,%s,%s)''',(result['event_id'],case_id,person.sub,case['readiness']['submitter'],result['version'],params['basis_hash']))

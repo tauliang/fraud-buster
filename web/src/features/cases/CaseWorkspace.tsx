@@ -6,6 +6,7 @@ import {MemberReview} from '../clusters/MemberReview';
 import {ClusterWorkspace} from '../clusters/ClusterWorkspace';
 import {SignalDetail} from '../leads/SignalDetail';
 import {ProviderDossiers} from '../providers/ProviderDossiers';
+import {EvidenceRequests} from './EvidenceRequests';
 import {ExportPanel} from './ExportPanel';
 
 export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
@@ -25,14 +26,15 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  async function send(command:Command){
   setBusy(true);setError('');setPending(command);
   try{
-   const result=await request('/v1/cases/'+encodeURIComponent(caseId)+'/events',caseSchema,{method:'POST',body:JSON.stringify(command)});
+   const {type,...upload}=command;
+   const result=await request('/v1/cases/'+encodeURIComponent(caseId)+(type==='attach_supplement'?'/supplements':'/events'),caseSchema,{method:'POST',body:JSON.stringify(type==='attach_supplement'?upload:command)});
    setInvalidated(value?.state==='ready_for_external_review'&&!!value.approval_basis_hash&&!result.approval_basis_hash);setValue(result);setPending(undefined);setConflict(false);setLatestLoaded(false);setNotice('Command recorded at case version '+result.version);setAuditAttempt(n=>n+1);
    if(command.type==='add_note'&&JSON.stringify(drafts.current)===sentDraft.current){setNote('');setInterpretation('');setEvidenceRequest('');setCorrection('');}
   }catch(e){const failure=e as APIError;setError(failure.message);if(failure.status===412){setConflict(true);setLatestLoaded(false);}else if(failure.status<500)setPending(undefined);}finally{setBusy(false);}
  }
  function act(type:string,parameters:Record<string,unknown>={}){
   if(type==='add_note')sentDraft.current=JSON.stringify(drafts.current);
-  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:[...value!.signals.map(item=>item.bundle_id),...(value!.cluster_refs??[]).map(item=>item.bundle_id),...(value!.provider_refs??[]).map(item=>item.bundle_id)],parameters});
+  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:[...value!.signals.map(item=>item.bundle_id),...(value!.cluster_refs??[]).map(item=>item.bundle_id),...(value!.provider_refs??[]).map(item=>item.bundle_id),...(value!.supplements??[]).map(item=>item.supplement_id)],parameters});
  }
  if(initial.loading)return <p role="status">Loading case…</p>;
  if(initial.error&&!value)return <p role="alert">{initial.error.message}<button onClick={initial.retry}>Retry case</button></p>;
@@ -56,7 +58,8 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  {conflict&&<><p>Your draft remains unsaved. Compare the latest case and its audit before reapplying.</p><button disabled={busy} onClick={()=>void reload(true)}>Load latest case</button>{latestLoaded&&<button ref={reapply} disabled={busy} onClick={()=>void send({...pending!,command_id:crypto.randomUUID(),expected_version:value.version})}>{pending?.type==='add_note'?'Reapply review note':'Reapply command'}</button>}</>}
  {pending&&!conflict&&<button disabled={busy} onClick={()=>void send(pending)}>Retry original command</button>}
  <button disabled={busy||!!pending} onClick={()=>void reload()}>Reload case</button>
- <h2>Review notes</h2><p>Drafts stay in memory and become evidence only when saved.</p>{value.notes.map(item=><article key={item.sequence}><p>{item.note}</p><p>Event {item.sequence} · {item.actor}{item.corrects_sequence!==null&&` · corrects event ${item.corrects_sequence}`}</p></article>)}
+ <EvidenceRequests caseId={caseId} requests={value.evidence_requests??[]} supplements={value.supplements??[]} canEdit={canEdit} disabled={disabled} scopes={person?.data_scopes??[]} onCommand={act}/>
+ <h2>Review notes</h2><p>Drafts stay in memory and become evidence only when saved. The evidence request note below is legacy free text; use tracked evidence requests for status and linked responses.</p>{value.notes.map(item=><article key={item.sequence}><p>{item.note}</p><p>Event {item.sequence} · {item.actor}{item.corrects_sequence!==null&&` · corrects event ${item.corrects_sequence}`}</p></article>)}
  {canEdit&&<><label>Review note<textarea maxLength={7000} value={note} onChange={event=>setNote(event.target.value)}/></label><label>Interpretation<textarea maxLength={1500} value={interpretation} onChange={event=>setInterpretation(event.target.value)}/></label><label>Evidence request<textarea maxLength={1000} value={evidenceRequest} onChange={event=>setEvidenceRequest(event.target.value)}/></label><label>Corrects event sequence<input type="number" min="1" max={value.last_event_sequence} value={correction} onChange={event=>setCorrection(event.target.value)}/></label></>}
  {(canEdit||canApprove||canMemberReview||canManage||canClaim)&&<label>Decision rationale<textarea maxLength={10000} value={reason} onChange={event=>setReason(event.target.value)}/></label>}
  {canClaim&&<button disabled={disabled} onClick={()=>act('claim')}>Claim case</button>}

@@ -1,5 +1,6 @@
 """Authenticated case decisions and durable export request/download routes."""
 from fastapi import Request
+from fraud_scout.api.record_routes import bounded_json
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.api.catalog import public
@@ -34,7 +35,9 @@ def register_cases(app,auth):
     @app.post('/v1/cases/{case_id}/events')
     async def command(case_id:str,request:Request):
         who=auth(request).model_dump()
-        return envelope(request,apply_command(request.state.connection,case_id,who,await request.json()))
+        body=await bounded_json(request)
+        if not isinstance(body,dict) or body.get('type')=='attach_supplement':raise ValueError('Use the bounded supplemental upload endpoint')
+        return envelope(request,apply_command(request.state.connection,case_id,who,body,settings=app.state.settings))
 
     @app.post('/v1/cases/{case_id}/exports')
     async def export(case_id:str,request:Request):

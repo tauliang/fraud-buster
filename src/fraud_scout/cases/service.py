@@ -26,11 +26,20 @@ def review_role(actor):
 
 def authorize(actor, case):
     actor.require_action('read')
-    for item in case['signals']: actor.require_scope(item['scope'])
-    for item in case.get('provider_refs',[]):
-        for scope in item['required_scopes']:actor.require_scope(scope)
-    for item in case.get('cluster_refs',[]):
-        for scope in item['required_scopes']:actor.require_scope(scope)
+    scopes=[]
+    for origin in ('signals','provider_refs','cluster_refs','supplements'):
+        items=case.get(origin,[] if origin!='signals' else None)
+        if not isinstance(items,list):raise Forbidden('Case source scopes are unavailable')
+        for item in items:
+            if not isinstance(item,dict):raise Forbidden('Case source scopes are unavailable')
+            required=[item.get('scope')] if origin=='signals' else item.get('required_scopes')
+            if not isinstance(required,list) or not required:raise Forbidden('Case source scopes are unavailable')
+            for scope in required:
+                if not isinstance(scope,dict) or any(not isinstance(scope.get(k),str) or not scope[k] for k in ('dataset','program','provider_role','cohort')):
+                    raise Forbidden('Case source scopes are unavailable')
+                scopes.append(scope)
+    if not scopes:raise Forbidden('Case source scopes are unavailable')
+    for scope in scopes:actor.require_scope(scope)
 
 
 def get_case(connection, case_id, actor, lock=False):
@@ -59,12 +68,12 @@ def insert_signal(cursor,case_id,item,actor):
                    VALUES(%s,%s,%s,%s,%s,%s)''',(case_id,item['signal_id'],item['snapshot_id'],item['bundle_id'],actor,Jsonb(item)))
 
 
-def event(cursor, case, actor, body, before):
+def event(cursor, case, actor, body, before, *, event_parameters=None):
     identity=str(uuid4())
     case=case|{'last_event_sequence':case['version'],'event_id':identity}
     cursor.execute('''INSERT INTO review_event(event_id,case_id,sequence,command_id,body_hash,actor,type,before_version,after_version,reason,evidence_refs,parameters,result)
         VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
-        (identity,case['case_id'],case['version'],body['command_id'],canonical_id('case_command',body),actor,body['type'],before,case['version'],body['reason'],Jsonb(body['evidence_refs']),Jsonb(body['parameters']),Jsonb(case)))
+        (identity,case['case_id'],case['version'],body['command_id'],canonical_id('case_command',body),actor,body['type'],before,case['version'],body['reason'],Jsonb(body['evidence_refs']),Jsonb(body['parameters'] if event_parameters is None else event_parameters),Jsonb(case)))
     cursor.execute('''UPDATE review_case SET state=%s,disposition=%s,assignee=%s,version=%s,approval_basis_hash=%s,payload=%s,updated_at=now() WHERE case_id=%s''',
         (case['state'],case['disposition'],case['assignee'],case['version'],case['approval_basis_hash'],Jsonb(case),case['case_id']))
     return case

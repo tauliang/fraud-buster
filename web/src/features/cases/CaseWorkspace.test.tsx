@@ -65,3 +65,17 @@ it('claims unassigned work, records operational priority and releases ownership 
  await userEvent.selectOptions(screen.getByLabelText('Operational priority'),'urgent');await action('Set case priority');await screen.findByText('Operational priority: urgent');await action('Unassign case');await screen.findByRole('button',{name:'Claim case'});
  expect(s.calls.map((call:any)=>call.type)).toEqual(['claim','set_priority','unassign']);
 });
+it('offers structured request tracking separately from legacy note prose',async()=>{
+ fixture();render(<CaseWorkspace caseId={CASE_ID}/>);await ready();expect(screen.getByRole('heading',{name:'Tracked evidence requests'})).toBeVisible();expect(screen.getByText(/No request or referral is sent/)).toBeVisible();
+});
+it('retries the same bounded supplement endpoint command after lost acknowledgment',async()=>{
+ const s=fixture();const original=globalThis.fetch;const calls:any[]=[];let lost=true;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url.endsWith('/supplements')&&init.method==='POST'){calls.push(JSON.parse(String(init.body)));if(lost)throw new Error('lost ack');return Response.json(envelope({...s.value,version:2}));}
+  return original(url,init);
+ }));
+ render(<CaseWorkspace caseId={CASE_ID}/>);await ready();await userEvent.type(screen.getByLabelText('Decision rationale'),'Pin supplied source');
+ const file=new File(['Source context'],'context.json',{type:'application/json'});Object.defineProperty(file,'arrayBuffer',{value:async()=>new TextEncoder().encode('Source context').buffer});await userEvent.upload(screen.getByLabelText('Supplement file'),file);
+ await userEvent.type(screen.getByLabelText('Supplement title'),'Source context');await userEvent.type(screen.getByLabelText('Retrieval date'),'2026-12-11');await userEvent.type(screen.getByLabelText('Applicability and limitations'),'Unknown payer state');await userEvent.click(screen.getByLabelText([scope.dataset,scope.program,scope.provider_role,scope.cohort].join(' · ')));await userEvent.click(screen.getByRole('button',{name:'Attach supplemental record'}));
+ await screen.findByRole('button',{name:'Retry original command'});lost=false;await userEvent.click(screen.getByRole('button',{name:'Retry original command'}));await screen.findByText('Case version: 2');expect(calls).toHaveLength(2);expect(calls[0]).toEqual(calls[1]);expect(calls[0].type).toBeUndefined();expect(calls[0].expected_version).toBe(1);expect(calls[0].parameters.known_at).toBeNull();
+});
