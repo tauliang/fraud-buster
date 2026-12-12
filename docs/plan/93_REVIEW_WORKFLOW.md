@@ -1,0 +1,100 @@
+# Epic 93 review workflow implementation plan
+
+> **For agentic workers:** Use superpowers:subagent-driven-development or superpowers:executing-plans task by task. The user approved implementation of issue #93 on `feat/93`; do not pause for another planning approval.
+
+**Goal:** Make the 24 verified standalone HHS anomalies reviewable through the existing case system, with tracked investigation work and independent decisions.
+
+**Architecture:** Extend immutable case projections and authenticated commands rather than creating a second case service. Standalone provider dossiers have their own origin and verified publisher row maps. Structured requests, evidence and assessments feed the existing audit, readiness and export machinery; protected first-pass decisions live outside general case/event projections until disclosure is allowed.
+
+**Tech Stack:** Python 3.12, PostgreSQL, FastAPI, Pydantic, DuckDB/Parquet/PyArrow, existing content-addressed artifacts, React/TypeScript/Zod, Vitest and Playwright. No new application framework.
+
+**Spec:** [Epic #93](https://github.com/tauliang/fraud-scout/issues/93), copied into `docs/design/EPIC93_REVIEW_WORKFLOW.md` for offline implementation.
+
+## Global Constraints
+
+- Start at `main` commit `60b277a6b057afc7e1d3506e06282cbfba958b92`, branch `feat/93`; make one cohesive implementation commit per S1–S6 and push the branch.
+- Source datasets, extracted cells, private reports, models, credentials and recordings stay outside Git. The demo uses the actual verified December 11 data, with explicit demonstration decisions and no claim of real independent review.
+- Imported leads start unreviewed; never manufacture published signals, graphs, corroboration, fraud probabilities or loss estimates. Missing models and missing evidence remain explicit.
+- Preserve source-grain identity, original publisher coordinates, exact R001 arithmetic and all legacy signal/cluster contracts. R002 and credible-cluster activation gates remain unchanged.
+- Keep server-side data scopes, expected versions, idempotency, audit immutability and whole-packet export authorization. Different accounts alone do not prove different people.
+- Each task writes behavioral tests before production changes and records RED/GREEN results. Final Python and browser suites pass with >=80% statement/branch coverage for new/materially changed review modules; do not lower existing gates.
+
+## Review Focus
+
+- A forged count/row locator or arbitrary submitted filesystem root must not become a verified dossier (S1).
+- Two analysts claiming the same unassigned case leave exactly one owner; unauthorized counts and filtering must not leak cases (S2).
+- A received file is not a resolved evidence gap or qualified corroboration; unavailable, oversized and corrupt records fail explicitly (S3).
+- A dated NY action cannot establish the payer state or an improper payment in a national service-month aggregate (S4).
+- Pending independent decisions cannot leak through case reads, event history, retries or historical exports; edits invalidate old review bases (S5/S6).
+
+## Verification environment
+
+Set `FRAUD_SCOUT_TEST_DATABASE_URL` externally to an isolated test database (for example, `postgresql://postgres@localhost/fraud_scout_test`). Run Python from the worktree with `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src .venv/bin/python -m pytest`; integration fixtures create and drop unique test schemas. The existing local database is not seeded or replaced. The shared installed venv/node_modules are ignored symlinks. Use the bundled Node 24 runtime for frontend commands. Write detailed logs under this plan's ignored SDD workspace.
+
+### Task 1: S1 — Import and pin standalone provider dossiers
+
+**Files:** Add `evidence/provider.py`, `cases/provider_cases.py`, `api/provider_routes.py` under `src/fraud_scout/`; migration `012_provider_dossiers.sql`; `web/src/features/providers/ProviderDossiers.tsx`; corresponding unit/integration/component tests. Extend case authorization, evidence refs, app registration, case contracts/workspace and export verification as needed for a functioning new origin.
+
+**Interfaces:** `build_provider_dossier(...)`/`verify_provider_dossier(...)` package original-source calculations and row maps; `register_provider_dossier(connection, actor, bundle, settings)` admits only verified artifacts in trusted configured storage; `create_provider_case(connection, actor, key, body)` and an attach command pin `provider_refs` alongside existing `signals`/`cluster_refs`. Register bounded dossier list/detail and create/attach APIs. Case payload `provider_refs` entries expose dossier ID, bundle ID, subject/window/scope and verified bundle; public responses strip filesystem locations.
+
+- [ ] RED: isolated/no-model dossier intake, idempotent replay, tampered counts/locators/source hash, wrong scope/root, duplicate and attachment behavior fail for the missing feature.
+- [ ] Implement native dossier origin, trusted artifact verification and analyst intake/detail UI; keep raw-source verification independent of the report's asserted outcome. Original `physical_ordinal` refers to the publisher file, not the extracted subset.
+- [ ] GREEN: focused unit/API/case/frontend tests plus affected legacy case/export regressions; record coverage and actual commands.
+- [ ] Commit S1 with spec, plan and verification evidence: `feat: import verified standalone investigation dossiers (#93 S1)`.
+
+**S1 implementation verification:** Behavioral RED preceded native dossier implementation and source-semantic hardening. The initial full Python run passed 1,136 tests with five explicitly opt-in Docker acceptance skips; final affected case/API/provider/unit regressions passed 683 tests after hardening. Each new/materially changed review module separately exceeds 80% statement and branch coverage (minimums 94.44% statements and 82.14% branches). Frontend coverage passed 96 tests and all existing per-file gates; provider intake achieved 98.43% statements and 97.22% branches. TypeScript/Vite build passed. Detailed commands, JSON coverage, source verification and the coverage exception-arc reproduction are retained in the ignored task report. Worker-thread tracing is tracked alongside multiprocessing; scoped parent/child coverage source filters must match. Existing gates remain unchanged. Final full epic validation and opt-in deployment acceptance remain S6 work.
+
+### Task 2: S2 — Discover, claim and prioritize review work
+
+**Files:** Add `cases/worklist.py`, `api/worklist_routes.py`, migration `013_case_worklist.sql`, `web/src/features/cases/CaseWorklist.tsx`, and corresponding tests; extend commands/transitions/App/lead queue.
+
+**Interfaces:** `list_cases(connection, actor, filters, cursor, limit)` returns bounded authorized summaries and stable cursor; `related_cases(...)` returns scoped links. Audited `claim`, `unassign`/authorized `assign`, and `set_priority` commands reuse event/version handling. Unassigned is explicit empty assignee, with administrator-controlled reassignment and atomic analyst claiming.
+
+- [ ] RED: list/filter/cursor scope leakage, same-version concurrent claims, unauthorized reassignment and priority rationale tests.
+- [ ] Implement my/unassigned/awaiting-review views, direct case URLs, related-case links and priority UI without changing analytical ranking.
+- [ ] GREEN: API/transaction/component tests, legacy assignment regressions and >=80% changed-module coverage.
+- [ ] Commit: `feat: discover claim and prioritize review cases (#93 S2)`.
+
+### Task 3: S3 — Track requests and pin supplemental evidence
+
+**Files:** Add `cases/records.py`, `api/record_routes.py`, `web/src/features/cases/EvidenceRequests.tsx`, and tests; extend case command models/workspace/contracts and retention.
+
+**Interfaces:** `create_evidence_request`/`update_evidence_request` and `attach_supplement` command handlers update `evidence_requests`/`supplements` projections under existing event locks. Evidence requests have question/records/owner/due date/status/reason/response IDs. Supplements use bounded bytes or catalog IDs, never caller-selected readable roots, and retain provenance/applicability. Download is authorized and verifies the digest.
+
+- [ ] RED: draft/requested/received/unavailable/resolved transitions; received != resolved; wrong-scope/corrupt/oversized attachments; missing-response resolution and draft request no-send tests.
+- [ ] Implement request/response UI and supplemental source metadata; all new references remain provisional. An unavailable request needs a reason and remains an evidence gap.
+- [ ] GREEN: API/case/component/security and retention checks with >=80% coverage.
+- [ ] Commit: `feat: track investigation records and supplemental exhibits (#93 S3)`.
+
+### Task 4: S4 — Assess explanations and reconcile applicability
+
+**Files:** Add `cases/assessments.py`, `web/src/features/cases/InvestigationAssessment.tsx`, and tests; extend command schemas, scope and material-basis hashing.
+
+**Interfaces:** `record_provider_assessment` records mechanism, facts, interpretation, explanation checks with result/rationale/evidence IDs, temporal applicability/reconciliation, unresolved questions and requested records. Map explained/data_defect/unresolved/supported_concern to explicit assessment states without changing criminal or monetary conclusions.
+
+- [ ] RED: Infinity unknown-payer/adjudication remains unresolved; T1021 count/intensity units; cited contractor explanation; unlinked evidence; invalid dates; changed evidence invalidating readiness.
+- [ ] Implement structured UI and server validation using existing temporal/reference contracts; unknown stays unknown and attachments do not become independent facts.
+- [ ] GREEN: assessment unit/API/UI and existing readiness regressions with >=80% coverage.
+- [ ] Commit: `feat: record lead assessments and applicability checks (#93 S4)`.
+
+### Task 5: S5 — Independent first-pass review and resolution
+
+**Files:** Add `cases/independent.py`, migration `014_independent_reviews.sql`, `api/independent_routes.py`, `web/src/features/cases/IndependentReview.tsx`, and tests. Extend protected case/event/export projections and trusted identity service configuration.
+
+**Interfaces:** `start_independent_review`, `submit_independent_review`, `resolve_disagreement`, and `independent_review_view` bind a frozen material basis to protected first-pass records. Verified person identity is supplied by a trusted server-side operator/IdP mapping, not request fields; missing mapping blocks qualification. Decision content is separate from ordinary event parameters/results until both reviewers submit.
+
+- [ ] RED: same-person aliases, self-approval, missing person authority, stale basis, hidden decisions in read/event/retry/export paths, disagreement and adjudicator independence, reassessment after material edits.
+- [ ] Implement authenticated protocol and reviewer UI preserving both opinions and unresolved disagreement; no generated real reviewer identities or decisions.
+- [ ] GREEN: unit/API/transaction/component tests plus readiness/export regressions and >=80% coverage.
+- [ ] Commit: `feat: protect independent review and resolve disagreements (#93 S5)`.
+
+### Task 6: S6 — Frozen exports, real-data intake and recorded walkthrough
+
+**Files:** Extend cases exports/export_worker/retention; add a trusted local screening intake CLI/script and explicit loopback real-data demo launcher; update README/runbook; add browser end-to-end and export/migration/authorization tests and verification record `docs/implementation/EPIC93.md`.
+
+**Interfaces:** Existing export jobs add readable summary and machine-readable manifest for provider dossiers, requests, supplements, assessments and permissible review results. A local importer converts all 24 existing selections using original publisher data and records accepted/duplicate/failed per record. A demo launcher uses an isolated database/schema and externally configured storage, with actual data but clearly identified demonstration workflow decisions.
+
+- [ ] RED: immutable old exports after edits/rescores; missing/corrupt new-origin artifacts; whole-packet authorization; protected pending review; bounded 24-record intake and failure accounting; complete browser flow.
+- [ ] Implement readable summary and complete manifest; document identity setup and no-send behavior. Record a live browser video of real Infinity/T1021 evidence and investigation workflow; keep media outside Git and provide reproduction script and narration/transcript.
+- [ ] GREEN: full local Python coverage, per-file browser coverage, TypeScript/build, Playwright, dependency/migration checks; independently audit new modules' statement/branch coverage >=80%. Run final code review and fix material defects.
+- [ ] Commit: `feat: export and demonstrate auditable anomaly investigations (#93 S6)`; push six implementation commits; open a draft PR from `feat/93` to `main` with exact validation and remaining external-evidence limits.

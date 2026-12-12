@@ -32,15 +32,20 @@ def run_export(connection,job_id,artifact_root:Path, *, budget_bytes=MAX_EXPORT_
             if any(not verify_bundle(bundle) for bundle in bundles): raise IntegrityFailure('Pinned evidence is unavailable')
             from fraud_scout.cases.cluster_cases import verify_cluster_refs
             if not verify_cluster_refs(basis['case']):raise IntegrityFailure('Pinned cluster evidence is unavailable')
+            from fraud_scout.cases.provider_cases import verify_provider_refs
+            if not verify_provider_refs(basis['case']):raise IntegrityFailure('Pinned provider evidence is unavailable')
+            providers=[item['bundle'] for item in basis['case'].get('provider_refs',[])]
             clusters=[item['bundle'] for item in basis['case'].get('cluster_refs',[])]
             sources=[dict(bundle_id=c['bundle_id'],source=s) for c in clusters for s in c['sources']];hashes=[]
+            sources.extend(dict(bundle_id=p['bundle_id'],source=p['source']) for p in providers)
+            hashes.extend(dict(bundle_id=p['bundle_id'],path='lineage/provider-rows.parquet',sha256=p['row_map']['sha256'],bytes=p['row_map']['bytes']) for p in providers)
             for bundle in bundles:
                 source_file=next(file for file in bundle['files'] if file['path']=='inputs/source-manifests.json')
                 sources.extend({'bundle_id':bundle['bundle_id'],**item} for item in load_json(source_file['artifact']))
                 hashes.extend({'bundle_id':bundle['bundle_id'],'path':file['path'],'sha256':file['artifact']['sha256'],
                     'bytes':file['artifact']['bytes']} for file in bundle['files'])
             package=public(basis|{'basis_hash':row['basis_hash'],'bundle_manifests':bundles,
-                'source_references':sources,'file_hashes':hashes,**({'cluster_dossiers':clusters} if clusters else {})})
+                'source_references':sources,'file_hashes':hashes,**({'cluster_dossiers':clusters} if clusters else {}),**({'provider_dossiers':providers} if providers else {})})
             with TemporaryDirectory(prefix='fraud_scout-export-') as folder:
                 staged=Path(folder)/'case.json'
                 digest=write_json(staged,package,budget)

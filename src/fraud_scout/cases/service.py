@@ -26,6 +26,8 @@ def review_role(actor):
 def authorize(actor, case):
     actor.require_action('read')
     for item in case['signals']: actor.require_scope(item['scope'])
+    for item in case.get('provider_refs',[]):
+        for scope in item['required_scopes']:actor.require_scope(scope)
     for item in case.get('cluster_refs',[]):
         for scope in item['required_scopes']:actor.require_scope(scope)
 
@@ -38,13 +40,15 @@ def get_case(connection, case_id, actor, lock=False):
 
 
 def pin_signal(connection, identity, actor):
-    if len(identity)!=64 or any(c not in '0123456789abcdef' for c in identity): raise ValueError('Invalid signal ID')
+    if len(identity)!=64 or any(c not in '0123456789abcdef' for c in identity):
+        raise ValueError('Invalid signal ID')
     catalog=CatalogReads(connection)
     row=catalog.one('SELECT signal_id,snapshot_id,evidence_bundle_id,payload FROM signal WHERE signal_id=%s',(identity,))
     snapshot=catalog.snapshot(row['snapshot_id'],actor)
     scope=snapshot['context']['count_input']['ledger']['scope']
     bundle=catalog.one('SELECT payload FROM evidence_bundle WHERE bundle_id=%s',(row['evidence_bundle_id'],))['payload']
-    if not verify_bundle(bundle): raise IntegrityFailure('Pinned signal evidence is unavailable')
+    if not verify_bundle(bundle):
+        raise IntegrityFailure('Pinned signal evidence is unavailable')
     return {'signal_id':identity,'snapshot_id':row['snapshot_id'],'bundle_id':row['evidence_bundle_id'],
             'scope':scope,'signal':row['payload'],'bundle':bundle}
 
@@ -67,15 +71,20 @@ def event(cursor, case, actor, body, before):
 
 def create_case(connection, actor, key, body):
     person=principal(actor);review_role(person)
-    if not isinstance(key,str) or not 1<=len(key)<=128 or key.strip()!=key: raise ValueError('Invalid idempotency key')
+    if not isinstance(key,str) or not 1<=len(key)<=128 or key.strip()!=key:
+        raise ValueError('Invalid idempotency key')
     normalized=CreateCase.model_validate(body).model_dump()
     ids=normalized['signal_ids']
-    if len(set(ids))!=len(ids): raise ValueError('Duplicate signal')
+    if len(set(ids))!=len(ids):
+        raise ValueError('Duplicate signal')
     for identity in ids:
-        if len(identity)!=64 or any(c not in '0123456789abcdef' for c in identity): raise ValueError('Invalid signal ID')
+        if len(identity)!=64 or any(c not in '0123456789abcdef' for c in identity):
+            raise ValueError('Invalid signal ID')
     normalized['signal_ids']=sorted(ids)
-    if not normalized['title'].strip(): raise ValueError('Title is required')
-    if normalized['assignee'] and not normalized['assignee'].strip(): raise ValueError('Assignee is invalid')
+    if not normalized['title'].strip():
+        raise ValueError('Title is required')
+    if normalized['assignee'] and not normalized['assignee'].strip():
+        raise ValueError('Assignee is invalid')
     digest=canonical_id('case_creation',normalized)
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
         lock=canonical_id('case_key',{'principal':person.sub,'key':key})
@@ -84,7 +93,8 @@ def create_case(connection, actor, key, body):
         prior=cursor.fetchone()
         if prior:
             authorize(person,prior['payload'])
-            if prior['body_hash']!=digest: raise IdempotencyConflict('Creation key was already used')
+            if prior['body_hash']!=digest:
+                raise IdempotencyConflict('Creation key was already used')
             return prior['original_response']
         items=[pin_signal(connection,i,person) for i in normalized['signal_ids']]
         case={'contract_version':1,'case_id':str(uuid4()),'version':1,'state':'open','disposition':None,
@@ -99,7 +109,8 @@ def create_case(connection, actor, key, body):
 
 
 def list_events(connection,case_id,actor,after=0,limit=100):
-    if type(after) is not int or after<0 or type(limit) is not int or not 1<=limit<=100: raise ValueError('Invalid event range')
+    if type(after) is not int or after<0 or type(limit) is not int or not 1<=limit<=100:
+        raise ValueError('Invalid event range')
     get_case(connection,case_id,actor)
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SELECT * FROM review_event WHERE case_id=%s AND sequence>%s ORDER BY sequence LIMIT %s',(case_id,after,limit))

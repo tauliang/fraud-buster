@@ -11,6 +11,7 @@ from fraud_scout.features.monthly import artifact_path
 from fraud_scout.storage.artifacts import verify_artifact
 from fraud_scout.evidence.verify import verify_bundle
 from fraud_scout.cases.cluster_cases import verify_cluster_refs
+from fraud_scout.cases.provider_cases import verify_provider_refs
 from fraud_scout.cases.limits import Capacity, MAX_EXPORT_BYTES, export_budget
 
 
@@ -28,7 +29,8 @@ _EVENT_DELTA="""jsonb_build_object('event_id',event_id,'sequence',sequence,'comm
 
 
 def request_export(connection, case_id:str, actor:dict[str,object], expected_version:int, *, budget_bytes=MAX_EXPORT_BYTES)->dict[str,object]:
-    if type(expected_version) is not int or expected_version<1: raise ValueError('Invalid case version')
+    if type(expected_version) is not int or expected_version<1:
+        raise ValueError('Invalid case version')
     budget=export_budget(budget_bytes);UUID(case_id)
     person=principal(actor);review_role(person);person.require_action('read')
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
@@ -39,9 +41,13 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         scopes=cursor.fetchall()
         cursor.execute("SELECT s AS scope FROM case_cluster_pin p CROSS JOIN LATERAL jsonb_array_elements(p.pinned->'required_scopes') s WHERE case_id=%s",(case_id,))
         scopes+=cursor.fetchall()
-        if not scopes: raise IntegrityFailure('Case has no pinned evidence')
+        cursor.execute("SELECT s AS scope FROM case_provider_pin p CROSS JOIN LATERAL jsonb_array_elements(p.pinned->'required_scopes') s WHERE case_id=%s",(case_id,))
+        scopes+=cursor.fetchall()
+        if not scopes:
+            raise IntegrityFailure('Case has no pinned evidence')
         for item in scopes: person.require_scope(item['scope'])
-        if metadata['version']!=expected_version: raise StaleVersion('Case version has changed')
+        if metadata['version']!=expected_version:
+            raise StaleVersion('Case version has changed')
         cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
         existing=cursor.fetchone()
         if existing:
@@ -50,9 +56,11 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         size=cursor.fetchone()
         if metadata['bytes']+size['bytes']+4096>budget:
             raise Capacity('Case history exceeds the export input budget')
-        if size['count']!=expected_version: raise IntegrityFailure('Historical case event sequence is incomplete')
+        if size['count']!=expected_version:
+            raise IntegrityFailure('Historical case event sequence is incomplete')
         matches=catalog.one('SELECT e.result=c.payload AS matches FROM review_event e JOIN review_case c USING(case_id) WHERE e.case_id=%s AND e.sequence=%s',(case_id,expected_version))
-        if not matches['matches']: raise IntegrityFailure('Historical case events do not match current state')
+        if not matches['matches']:
+            raise IntegrityFailure('Historical case events do not match current state')
         case=get_case(connection,case_id,actor)
         cursor.execute(f'SELECT {_EVENT_DELTA} AS delta FROM review_event WHERE case_id=%s AND sequence<=%s ORDER BY sequence',(case_id,expected_version))
         events=[row['delta'] for row in cursor.fetchall()]
@@ -80,11 +88,13 @@ def get_export(connection,job_id,actor):
 def download_export(connection,job_id,actor):
     with connection.transaction():
         row=authorized_export(connection,job_id,actor)
-        if row['state']!='complete': raise IdempotencyConflict('Export is not complete')
-        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']):
+        if row['state']!='complete':
+            raise IdempotencyConflict('Export is not complete')
+        if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']) or not verify_provider_refs(row['basis']['case']):
             raise IntegrityFailure('Pinned export evidence is unavailable')
         artifact=row['artifact']
-        if artifact['bytes']>100*1024**2 or not verify_artifact(artifact): raise IntegrityFailure('Export artifact is unavailable')
+        if artifact['bytes']>100*1024**2 or not verify_artifact(artifact):
+            raise IntegrityFailure('Export artifact is unavailable')
         try: content=artifact_path(artifact).read_bytes()
         except OSError: raise IntegrityFailure('Export artifact is unavailable') from None
         # Authoritative audit records successful authenticated artifact retrieval.

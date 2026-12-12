@@ -5,6 +5,7 @@ import {caseSchema,eventsSchema,type Case,type Command} from './contracts';
 import {MemberReview} from '../clusters/MemberReview';
 import {ClusterWorkspace} from '../clusters/ClusterWorkspace';
 import {SignalDetail} from '../leads/SignalDetail';
+import {ProviderDossiers} from '../providers/ProviderDossiers';
 import {ExportPanel} from './ExportPanel';
 
 export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
@@ -31,7 +32,7 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  }
  function act(type:string,parameters:Record<string,unknown>={}){
   if(type==='add_note')sentDraft.current=JSON.stringify(drafts.current);
-  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:[...value!.signals.map(item=>item.bundle_id),...(value!.cluster_refs??[]).map(item=>item.bundle_id)],parameters});
+  void send({command_id:crypto.randomUUID(),type,expected_version:value!.version,reason,evidence_refs:[...value!.signals.map(item=>item.bundle_id),...(value!.cluster_refs??[]).map(item=>item.bundle_id),...(value!.provider_refs??[]).map(item=>item.bundle_id)],parameters});
  }
  if(initial.loading)return <p role="status">Loading case…</p>;
  if(initial.error&&!value)return <p role="alert">{initial.error.message}<button onClick={initial.retry}>Retry case</button></p>;
@@ -44,6 +45,7 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
  {value.signals.map(item=><div key={item.signal_id}><p>Pinned snapshot: {item.snapshot_id}</p><p>Pinned bundle: {item.bundle_id}</p><p>{item.scope.program} · {item.scope.provider_role} · {item.scope.dataset} · {item.signal.start_month} – {item.signal.end_month}</p><button onClick={()=>setSelected(item.signal_id)}>Inspect attached {item.signal.subject.code} through {item.signal.end_month}</button></div>)}
  {value.cluster_refs?.map(item=><div key={item.snapshot_id}><p>Pinned cluster snapshot: {item.snapshot_id}</p><ClusterWorkspace pinnedSnapshot={item.snapshot_id}/></div>)}
+ {value.provider_refs?.map(item=><ProviderDossiers key={item.dossier_id} pinnedDossier={item.dossier_id}/>)}
  {selected&&<SignalDetail key={selected} signalId={selected}/>}
  {value.state==='in_review'&&person&&value.cluster_refs?.map(item=>(canEdit||canMemberReview)&&<MemberReview key={item.snapshot_id} snapshot={item.snapshot_id} members={item.bundle.assessment.members} facts={item.bundle.assessment.member_fact_ids} disabled={disabled} onRecord={params=>act('record_cluster_assessment',params)}/>)}
  <p>Signals can be attached to multiple cases. Check related investigations before creating a duplicate.</p>
