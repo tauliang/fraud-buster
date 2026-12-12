@@ -78,12 +78,13 @@ def test_invalid_creation_and_missing_pinned_bytes_fail_explicitly(db,provider_i
     with pytest.raises(IntegrityFailure):pin_provider(db,b['dossier_id'],principal(a))
 
 
-def test_provider_material_changes_invalidate_readiness_and_corrupt_source_blocks_exports(db,provider_input):
+def test_provider_material_changes_invalidate_readiness_and_corrupt_source_blocks_exports(db,provider_input,tmp_path):
     from fraud_scout.storage.mounts import artifact_path
-    b,a,s=setup(db,provider_input);c=create_provider_case(db,a,'material',dict(dossier_id=b['dossier_id'],title='Review'))
+    from independent_fixture import authority_settings,qualified
+    b,a,s=setup(db,provider_input);s=authority_settings(s|dict(auth_mode='oidc',oidc_issuer='https://synthetic.test'),tmp_path/'authority.json');c=create_provider_case(db,a,'material',dict(dossier_id=b['dossier_id'],title='Review'))
     def command(case,actor,kind,**params):
-        return apply_command(db,case['case_id'],actor,dict(command_id=str(uuid4()),type=kind,expected_version=case['version'],reason='Verified provider evidence review',evidence_refs=[p['bundle_id'] for p in case['provider_refs']],parameters=params))
-    c=command(c,a,'triage');c=command(c,a,'start_review');c=command(c,a,'request_external_readiness',conclusion='Further evidence is needed')
+        return apply_command(db,case['case_id'],actor,dict(command_id=str(uuid4()),type=kind,expected_version=case['version'],reason='Verified provider evidence review',evidence_refs=[p['bundle_id'] for p in case['provider_refs']],parameters=params),settings=s)
+    c=command(c,a,'triage');c=command(c,a,'start_review');c=qualified(db,c,a,s);c=command(c,a,'request_external_readiness',conclusion='Further evidence is needed')
     c=command(c,a|dict(sub='reviewer',roles=['reviewer']),'approve_readiness',basis_hash=c['approval_basis_hash'])
     assert c['state']=='ready_for_external_review'
     before=request_export(db,c['case_id'],a,c['version']);assert run_export(db,before['job_id'],provider_input['artifact_root'])['state']=='complete'

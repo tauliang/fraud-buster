@@ -29,7 +29,7 @@ _EVENT_DELTA="""jsonb_build_object('event_id',event_id,'sequence',sequence,'comm
     'body_hash',body_hash,'occurred_at',occurred_at)"""
 
 
-def request_export(connection, case_id:str, actor:dict[str,object], expected_version:int, *, budget_bytes=MAX_EXPORT_BYTES)->dict[str,object]:
+def request_export(connection, case_id:str, actor:dict[str,object], expected_version:int, *, budget_bytes=MAX_EXPORT_BYTES, settings=None)->dict[str,object]:
     if type(expected_version) is not int or expected_version<1:
         raise ValueError('Invalid case version')
     budget=export_budget(budget_bytes);UUID(case_id)
@@ -44,6 +44,8 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         if not scopes:
             raise IntegrityFailure('Case has no pinned evidence scopes')
         for scope in scopes:person.require_scope(scope)
+        from fraud_scout.cases.independent import independent_preflight,independent_review_view
+        review_bytes=independent_preflight(connection,case_id,actor,budget_bytes=budget)
         if metadata['version']!=expected_version:
             raise StaleVersion('Case version has changed')
         cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
@@ -52,17 +54,25 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
             return response(existing)|{'state':'queued','artifact':None,'error_code':None}
         cursor.execute(f'SELECT COALESCE(sum(octet_length(({_EVENT_DELTA})::text)),0) AS bytes, count(*) AS count FROM review_event WHERE case_id=%s AND sequence<=%s',(case_id,expected_version))
         size=cursor.fetchone()
-        if metadata['bytes']+size['bytes']+4096>budget:
+        if metadata['bytes']+size['bytes']+review_bytes+4096>budget:
             raise Capacity('Case history exceeds the export input budget')
         if size['count']!=expected_version:
             raise IntegrityFailure('Historical case event sequence is incomplete')
         matches=catalog.one('SELECT e.result=c.payload AS matches FROM review_event e JOIN review_case c USING(case_id) WHERE e.case_id=%s AND e.sequence=%s',(case_id,expected_version))
         if not matches['matches']:
             raise IntegrityFailure('Historical case events do not match current state')
+        view=independent_review_view(connection,case_id,actor,settings=settings,budget_bytes=budget)
         case=get_case(connection,case_id,actor)
         cursor.execute(f'SELECT {_EVENT_DELTA} AS delta FROM review_event WHERE case_id=%s AND sequence<=%s ORDER BY sequence',(case_id,expected_version))
         events=[row['delta'] for row in cursor.fetchall()]
         basis={'contract_version':1,'case_version':expected_version,'last_event_sequence':expected_version,'case':case,'events':events}
+        if view['rounds'] or case.get('provider_refs'):
+            # One case-reader policy; acceptance is the immutable disclosure cutoff.
+            basis['independent_reviews']={k:v for k,v in view.items() if k!='human_identity_eligible'}
+            basis['independent_reviews']['disclosure_cutoff_case_version']=expected_version
+        import json
+        if len(json.dumps(basis,ensure_ascii=False).encode('utf-8'))+4096>budget:
+            raise Capacity('Case review history exceeds the export input budget')
         identity=str(uuid4())
         cursor.execute("""INSERT INTO export_job(job_id,case_id,principal_id,pinned_version,last_event_sequence,basis_hash,basis,state)
             VALUES(%s,%s,%s,%s,%s,%s,%s,'queued') RETURNING *""",
@@ -73,7 +83,12 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
 def authorized_export(connection,identity,actor,lock=False):
     UUID(identity)
     row=CatalogReads(connection).one('SELECT * FROM export_job WHERE job_id=%s'+(' FOR UPDATE' if lock else ''),(identity,))
-    authorize(principal(actor),row['basis']['case'])
+    person=principal(actor)
+    authorize(person,row['basis']['case'])
+    if row['basis'].get('independent_reviews'):
+        get_case(connection,str(row['case_id']),actor)
+        for review in row['basis']['independent_reviews']['rounds']:
+            for scope in review['required_scopes']:person.require_scope(scope)
     return row
 
 

@@ -40,14 +40,19 @@ def test_native_assessment_api_scopes_retry_and_immutable_origin(api_env,provide
     assert e['client'].get('/v1/cases/'+c['case_id'],headers={'Authorization':'Bearer '+e['token'](**denied)}).status_code==403
 
 
-def test_assessment_and_changed_evidence_invalidate_approval_without_closing(api_env,provider_input):
-    e=api_env;c=reviewing(e,provider_input);before=basis(c,'Same',[])
+def test_assessment_and_changed_evidence_invalidate_approval_without_closing(api_env,provider_input,tmp_path):
+    from independent_fixture import authority_settings,qualified
+    e=api_env;s=authority_settings(e['settings'],tmp_path/'authority.json');c=reviewing(e,provider_input);before=basis(c,'Same',[])
+    def readiness(c,kind,who=None,**parameters):
+        return apply_command(e['db'],c['case_id'],who or actor(e),dict(command_id=str(uuid4()),type=kind,expected_version=c['version'],reason='Synthetic readiness',evidence_refs=[],parameters=parameters),settings=s)
     c=execute(e,c,'record_provider_assessment',**params(c));assert basis(c,'Same',[])!=before
-    c=execute(e,c,'request_external_readiness',conclusion='Review this reasoning')
-    c=execute(e,c,'approve_readiness',actor(e,'reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
+    c=qualified(e['db'],c,actor(e),s)
+    c=readiness(c,'request_external_readiness',conclusion='Review this reasoning')
+    c=readiness(c,'approve_readiness',actor(e,'reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
     c=execute(e,c,'record_provider_assessment',**params(c,interpretation='Corrected material interpretation'))
     assert c['state']=='in_review' and c['readiness'] is None and c['approval_basis_hash'] is None and len(c['provider_assessments'])==2
-    c=execute(e,c,'request_external_readiness',conclusion='Updated review');c=execute(e,c,'approve_readiness',actor(e,'reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
+    c=qualified(e['db'],c,actor(e),s)
+    c=readiness(c,'request_external_readiness',conclusion='Updated review');c=readiness(c,'approve_readiness',actor(e,'reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
     c=execute(e,c,'attach_supplement',**upload(e));assert c['state']=='in_review' and c['readiness'] is None
     c=execute(e,c,'record_provider_assessment',**params(c,outcome='data_defect'))
     assert c['disposition'] is None and c['provider_assessments'][-1]['suggested_disposition']=='data_defect'

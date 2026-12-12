@@ -42,7 +42,7 @@ def register_cases(app,auth):
     @app.post('/v1/cases/{case_id}/exports')
     async def export(case_id:str,request:Request):
         who=auth(request).model_dump();body=ExportRequest.model_validate(await request.json())
-        result=request_export(request.state.connection,case_id,who,body.expected_version,budget_bytes=app.state.settings.get('case_export_limit_bytes',100*1024**2))
+        result=request_export(request.state.connection,case_id,who,body.expected_version,budget_bytes=app.state.settings.get('case_export_limit_bytes',100*1024**2),settings=app.state.settings)
         return JSONResponse(envelope(request,result),status_code=202,headers={'Location':'/v1/exports/'+result['job_id']})
 
     @app.get('/v1/exports/{job_id}')

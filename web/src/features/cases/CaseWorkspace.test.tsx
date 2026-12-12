@@ -79,3 +79,15 @@ it('retries the same bounded supplement endpoint command after lost acknowledgme
  await userEvent.type(screen.getByLabelText('Supplement title'),'Source context');await userEvent.type(screen.getByLabelText('Retrieval date'),'2026-12-11');await userEvent.type(screen.getByLabelText('Applicability and limitations'),'Unknown payer state');await userEvent.click(screen.getByLabelText([scope.dataset,scope.program,scope.provider_role,scope.cohort].join(' · ')));await userEvent.click(screen.getByRole('button',{name:'Attach supplemental record'}));
  await screen.findByRole('button',{name:'Retry original command'});lost=false;await userEvent.click(screen.getByRole('button',{name:'Retry original command'}));await screen.findByText('Case version: 2');expect(calls).toHaveLength(2);expect(calls[0]).toEqual(calls[1]);expect(calls[0].type).toBeUndefined();expect(calls[0].expected_version).toBe(1);expect(calls[0].parameters.known_at).toBeNull();
 });
+it('refreshes protected qualification on explicit canonical reload even at the same version',async()=>{
+ const s=fixture();s.value.state='in_review';s.value.version=6;s.value.last_event_sequence=6;s.value.provider_refs_version=1;
+ s.value.provider_refs=[{dossier_id:'d'.repeat(64),bundle_id:'e'.repeat(64),subject:{npi:'1234567893',role:'billing',program:'Medicaid',code:'T1021'},window:{start_month:'2018-01',end_month:'2018-09'},scope,required_scopes:[scope],bundle:{}}];
+ const original=globalThis.fetch;let qualified=true;let protectedReads=0;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url.endsWith('/independent-reviews')){protectedReads++;return Response.json(envelope({policy:'case_scope_after_both_v1',case_id:CASE_ID,case_version:s.value.version,human_identity_eligible:true,rounds:[{round_id:'22222222-2222-4222-8222-222222222222',question:'Synthetic case-wide conclusion',status:'comparison_available',qualified,stale:!qualified,block_reasons:qualified?[]:['human_identity_unqualified'],agreement:true,submissions:[]}]}));}
+  return original(url,init);
+ }));
+ render(<CaseWorkspace caseId={CASE_ID}/>);expect(await screen.findByText(/Qualified independent review/)).toBeVisible();
+ qualified=false;await userEvent.click(screen.getByRole('button',{name:'Reload case'}));
+ expect(await screen.findByText(/Historical opinions are stale/)).toBeVisible();expect(screen.getByText(/Not qualified/)).toBeVisible();expect(protectedReads).toBe(2);expect(screen.getByText('Case version: 6')).toBeVisible();
+});

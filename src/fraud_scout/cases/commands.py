@@ -12,6 +12,7 @@ from fraud_scout.cases.service import get_case, review_role, pin_signal, insert_
 from fraud_scout.cases.transitions import normalize, target
 from fraud_scout.evidence.verify import verify_bundle
 from fraud_scout.cases.cluster_cases import verify_cluster_refs
+from fraud_scout.cases.independent import material_basis, invalidate_round, standalone, require_qualification, resolve_person, identity_namespace, _round
 from fraud_scout.cases.provider_cases import pin_provider,insert_provider,verify_provider_refs
 
 
@@ -31,6 +32,18 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         administrator='administrator' in person.roles and kind in {'assign','unassign','set_priority'}
         if not administrator:
             review_role(person)
+        material_before=material_basis(case)
+        # Protected IDs cannot collide with generic events or reveal a private receipt.
+        try:private_id=str(UUID(body['command_id']))
+        except ValueError:private_id=None
+        if private_id:
+            cursor.execute('SELECT actor,namespace,round_id FROM independent_command WHERE case_id=%s AND command_id=%s',(case_id,private_id))
+            private=cursor.fetchone()
+            if private:
+                _round(cursor,case,person,str(private['round_id']))
+                if private['actor']!=person.sub or (settings and private['namespace']!=identity_namespace(settings)):
+                    raise Forbidden('Command belongs to another identity')
+                raise IdempotencyConflict('Command ID was already used')
         # Retry identity belongs to the originating actor, not a later assignee.
         cursor.execute('SELECT actor,body_hash,result FROM review_event WHERE case_id=%s AND command_id=%s',(case_id,body['command_id']))
         prior=cursor.fetchone()
@@ -48,13 +61,27 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise Forbidden('Reviewer role is required')
         if case['version']!=body['expected_version']:
             raise StaleVersion('Case version has changed')
-        state=target(case['state'],kind);record_material=False
         allowed={s['bundle_id'] for s in case['signals']}|{s['bundle_id'] for s in case.get('cluster_refs',[])}|{s['bundle_id'] for s in case.get('provider_refs',[])}
         allowed|={s['supplement_id'] for s in case.get('supplements',[])}
         if not set(body['evidence_refs'])<=allowed:
             raise ValueError('Evidence is not attached to this case')
         if kind in {'request_external_readiness','approve_readiness'} and (any(not verify_bundle(item['bundle']) for item in case['signals']) or not verify_cluster_refs(case) or not verify_provider_refs(case) or not verify_supplements(case)):
             raise IntegrityFailure('Readiness evidence is unavailable')
+        qualification=None
+        if standalone(case) and kind in {'request_external_readiness','approve_readiness'}:
+            qualification=require_qualification(connection,case,actor,settings)
+            submitter=resolve_person(settings,person.sub)
+            if kind=='approve_readiness' and case['readiness']:
+                cursor.execute('SELECT binding FROM independent_readiness_binding WHERE case_id=%s AND request_version=%s',(case_id,case['readiness'].get('request_version',0)))
+                bound=cursor.fetchone()
+                live_submitter=resolve_person(settings,case['readiness']['submitter'])
+                if not bound or bound['binding']!=live_submitter:
+                    raise Forbidden('Readiness submitter authority changed')
+                if live_submitter['person_id']==submitter['person_id']:
+                    raise Forbidden('A distinct verified person must approve readiness')
+                if case['readiness'].get('independent_review')!=qualification:
+                    raise IdempotencyConflict('Independent review round has changed')
+        state=target(case['state'],kind);record_material=False
         if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
             record_material=apply_record_command(case,person,kind,params,settings)
         elif kind=='record_provider_assessment':
@@ -99,6 +126,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         elif kind=='request_external_readiness':
             case['approval_basis_hash']=basis(case,params['conclusion'],body['evidence_refs'])
             case['readiness']={'submitter':person.sub,'conclusion':params['conclusion'],'basis_hash':case['approval_basis_hash'],'evidence_refs':body['evidence_refs']}
+            if qualification:
+                case['readiness'].update(independent_review=qualification,request_version=case['version']+1)
+                cursor.execute('INSERT INTO independent_readiness_binding(case_id,request_version,round_id,binding) VALUES(%s,%s,%s,%s)',(case_id,case['version']+1,qualification['round_id'],Jsonb(submitter)))
         elif kind=='approve_readiness':
             readiness=case['readiness']
             if readiness is None:
@@ -107,6 +137,8 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 raise Forbidden('Submitter cannot approve their own readiness request')
             if params['basis_hash']!=case['approval_basis_hash'] or basis(case,readiness['conclusion'],readiness['evidence_refs'])!=params['basis_hash']:
                 raise IdempotencyConflict('Readiness evidence basis has changed')
+        if material_before!=material_basis(case) or kind in {'return_to_review','reopen','close'}:
+            invalidate_round(cursor,case)
         if record_material or kind in {'record_cluster_assessment','add_note','attach_signal','attach_provider','return_to_review','reopen','close'}:
             case['readiness']=None;case['approval_basis_hash']=None
             cursor.execute('UPDATE review_approval SET valid=false WHERE case_id=%s AND valid',(case_id,))

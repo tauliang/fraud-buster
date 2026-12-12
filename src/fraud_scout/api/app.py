@@ -12,6 +12,11 @@ from fraud_scout.contracts.errors import FraudScoutError
 
 
 def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
+    from fraud_scout.cases.independent import FilePersonAuthority
+    if settings.get("person_authority_file"):
+        settings["person_authority"]=FilePersonAuthority(settings["person_authority_file"])
+    elif services.get("person_authority") is not None:
+        settings["person_authority"]=services["person_authority"]
     auth=Authenticator(settings,services)
     secret=services.get('cursor_secret')
     if not isinstance(secret,bytes) or len(secret)<32: raise ValueError('Cursor signing secret must contain at least 32 bytes')
@@ -36,7 +41,7 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     def error(request,code,message,status,retryable=False):
         identity=getattr(request.state,'request_id',str(uuid4()))
         return JSONResponse({'code':code,'message':message,'request_id':identity,'retryable':retryable},
-            status_code=status,headers={'X-Request-ID':identity})
+            status_code=status,headers={'X-Request-ID':identity,'Cache-Control':'no-store'})
 
     @app.exception_handler(FraudScoutError)
     async def domain(request,exc): return error(request,exc.code,str(exc),exc.http_status)
@@ -69,4 +74,6 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_clusters(app,auth)
     from fraud_scout.api.provider_routes import register_providers
     register_providers(app,auth)
+    from fraud_scout.api.independent_routes import register_independent
+    register_independent(app,auth)
     return app

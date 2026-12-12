@@ -91,10 +91,10 @@ Set `FRAUD_SCOUT_TEST_DATABASE_URL` externally to an isolated test database (for
 
 **Interfaces:** `start_independent_review`, `submit_independent_review`, `resolve_disagreement`, and `independent_review_view` bind a frozen material basis to protected first-pass records. Verified person identity is supplied by a trusted server-side operator/IdP mapping, not request fields; missing mapping blocks qualification. Decision content is separate from ordinary event parameters/results until both reviewers submit.
 
-- [ ] RED: same-person aliases, self-approval, missing person authority, stale basis, hidden decisions in read/event/retry/export paths, disagreement and adjudicator independence, reassessment after material edits.
-- [ ] Implement authenticated protocol and reviewer UI preserving both opinions and unresolved disagreement; no generated real reviewer identities or decisions.
-- [ ] GREEN: unit/API/transaction/component tests plus readiness/export regressions and >=80% coverage.
-- [ ] Commit: `feat: protect independent review and resolve disagreements (#93 S5)`.
+- [x] RED: same-person aliases, self-approval, missing person authority, stale basis, hidden decisions in read/event/retry/export paths, disagreement and adjudicator independence, reassessment after material edits.
+- [x] Implement authenticated protocol and reviewer UI preserving both opinions and unresolved disagreement; no generated real reviewer identities or decisions.
+- [x] GREEN: unit/API/transaction/component tests plus readiness/export regressions and >=80% coverage.
+- [x] Commit: `feat: protect independent review and resolve disagreements (#93 S5)`.
 
 ### Task 6: S6 — Frozen exports, real-data intake and recorded walkthrough
 
