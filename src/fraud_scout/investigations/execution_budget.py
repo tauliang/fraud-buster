@@ -79,9 +79,11 @@ class ExecutionBudget:
     def started_wall_ns(self):
         return self.record['started_wall_ns']
 
-    def check(self):
-        monotonic_now = time.monotonic()
-        wall_now = time.time_ns()
+    @property
+    def wall_deadline_ns(self):
+        return self.record['deadline_wall_ns']
+
+    def observe_wall(self, wall_now):
         previous = self.record['last_seen_wall_ns']
         if wall_now < previous:
             raise ExecutionLimit('execution_clock_regression')
@@ -91,9 +93,14 @@ class ExecutionBudget:
                 _write_record(self.path, self.record)
             except OSError as error:
                 raise ExecutionLimit('execution_allocation_integrity_failure') from error
-        remaining = (self.record['deadline_wall_ns'] - wall_now) / _NANOSECONDS
+
+    def check(self):
+        monotonic_now = time.monotonic()
+        wall_now = time.time_ns()
+        self.observe_wall(wall_now)
+        remaining = (self.wall_deadline_ns - wall_now) / _NANOSECONDS
         self.deadline = min(self.deadline, monotonic_now + remaining)
-        if time.monotonic() >= self.deadline:
+        if wall_now >= self.wall_deadline_ns or time.monotonic() >= self.deadline:
             raise ExecutionLimit('execution_deadline_exceeded')
         return self.deadline
 

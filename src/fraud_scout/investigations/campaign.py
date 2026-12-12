@@ -99,7 +99,7 @@ def _worker(function, args):
         return function(*args)
 
 
-def _supervise(function, args, root, deadline, settings=None):
+def _supervise(function, args, root, deadline, settings=None, *, wall_deadline_ns=None, on_wall_expiry=None):
     with TemporaryDirectory(prefix='investigation-campaign-stage-', dir=root) as folder:
         work = Path(folder)
         if settings is not None:
@@ -107,7 +107,8 @@ def _supervise(function, args, root, deadline, settings=None):
         metrics = {}
         error_code = None
         try:
-            return run_supervised(_worker, (function, args), deadline=deadline, work=work, metrics=metrics)
+            return run_supervised(_worker, (function, args), deadline=deadline, work=work, metrics=metrics,
+                                  wall_deadline_ns=wall_deadline_ns, on_wall_expiry=on_wall_expiry)
         except (ValueError, OSError) as error:
             error_code = str(error) if isinstance(error, ExecutionLimit) else type(error).__name__
             raise
@@ -249,6 +250,7 @@ def run_investigation(config, settings, resume_run_id=None, reviews=None):
             base = _supervise(_reviewed_base, (base_path, protocol, reviews), root, time.monotonic() + runtime.timeout_seconds)
         budget = ExecutionBudget.open(settings, protocol_id, run_id if base else protocol_id, started)
         budget.check()
+        wall_limit = dict(wall_deadline_ns=budget.wall_deadline_ns, on_wall_expiry=budget.observe_wall)
         protocol_path = root / f'protocol-{protocol_id}.json'
         if not protocol_path.exists():
             checkpoint(protocol_path, protocol, budget.check)
@@ -261,11 +263,11 @@ def run_investigation(config, settings, resume_run_id=None, reviews=None):
             retained = base.get(name)
             cached_stage = retained is not None or path.exists()
             if cached_stage:
-                value = _supervise(_verified_stage, (path, retained, name, protocol, settings), root, deadline)
+                value = _supervise(_verified_stage, (path, retained, name, protocol, settings), root, deadline, **wall_limit)
             elif name == 'scores':
-                value = function(*args, protocol, settings, deadline=deadline)
+                value = function(*args, protocol, settings, deadline=deadline, **wall_limit)
             else:
-                value = _supervise(function, (*args, protocol), root, deadline, settings)
+                value = _supervise(function, (*args, protocol), root, deadline, settings, **wall_limit)
             stages.append(value)
             # Diagnostic attempts are never consumed as completed stage checkpoints.
             checkpoint(root / f'attempt-{run_id}-{name}-{uuid4().hex}.json', value)
@@ -282,7 +284,7 @@ def run_investigation(config, settings, resume_run_id=None, reviews=None):
         active = 'finalization'
         deadline = budget.check()
         finalizer = partial(finish_campaign, elapsed=0., timing=(budget.attempt_started, budget.started_wall_ns))
-        result = _supervise(finalizer, (stages, protocol), root, deadline, settings)
+        result = _supervise(finalizer, (stages, protocol), root, deadline, settings, **wall_limit)
         checkpoint(prior_path, result, budget.check)
         return result
     except ExecutionLimit as error:
