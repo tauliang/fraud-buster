@@ -1,10 +1,11 @@
 """Acceptance pins historical state; retrieval authorizes and audits each download."""
 from fraud_scout.cases.records import verify_supplements
+import hashlib
 from uuid import UUID, uuid4
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
-from fraud_scout.api.catalog import CatalogReads, public
+from fraud_scout.api.catalog import CatalogReads, public, NotFound
 from fraud_scout.cases.service import authorize, get_case, review_role
 from fraud_scout.contracts.errors import StaleVersion, IdempotencyConflict, IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -19,7 +20,8 @@ from fraud_scout.cases.limits import Capacity, MAX_EXPORT_BYTES, export_budget
 def response(row):
     return {'contract_version':1,'job_id':str(row['job_id']),'case_id':str(row['case_id']),
         'case_version':row['pinned_version'],'last_event_sequence':row['last_event_sequence'],
-        'state':row['state'],'artifact':public(row['artifact']),'error_code':row['error_code']}
+        'state':row['state'],'artifact':public(row['artifact']),'error_code':row['error_code'],
+        **({'summary_artifact':public(row['summary_artifact'])} if row.get('summary_artifact') else {})}
 
 
 # Event deltas contain decisions once; cumulative projections stay in the audit DB.
@@ -48,10 +50,10 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         review_bytes=independent_preflight(connection,case_id,actor,budget_bytes=budget)
         if metadata['version']!=expected_version:
             raise StaleVersion('Case version has changed')
-        cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
+        cursor.execute('SELECT job_id,case_id,pinned_version,last_event_sequence,state,artifact,summary_artifact,error_code FROM export_job WHERE case_id=%s AND principal_id=%s AND pinned_version=%s',(case_id,person.sub,expected_version))
         existing=cursor.fetchone()
         if existing:
-            return response(existing)|{'state':'queued','artifact':None,'error_code':None}
+            return {k:v for k,v in response(existing).items() if k!='summary_artifact'}|{'state':'queued','artifact':None,'error_code':None}
         cursor.execute(f'SELECT COALESCE(sum(octet_length(({_EVENT_DELTA})::text)),0) AS bytes, count(*) AS count FROM review_event WHERE case_id=%s AND sequence<=%s',(case_id,expected_version))
         size=cursor.fetchone()
         if metadata['bytes']+size['bytes']+review_bytes+4096>budget:
@@ -98,18 +100,27 @@ def get_export(connection,job_id,actor):
     return response(row)|{'current_case_version':current['version']}
 
 
-def download_export(connection,job_id,actor):
+def download_export(connection,job_id,actor,*,summary=False):
     with connection.transaction():
         row=authorized_export(connection,job_id,actor)
         if row['state']!='complete':
             raise IdempotencyConflict('Export is not complete')
         if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']) or not verify_provider_refs(row['basis']['case']) or not verify_supplements(row['basis']['case']):
             raise IntegrityFailure('Pinned export evidence is unavailable')
-        artifact=row['artifact']
-        if artifact['bytes']>100*1024**2 or not verify_artifact(artifact):
+        artifacts=[row['artifact']]+([row['summary_artifact']] if row.get('summary_artifact') else [])
+        if sum(a['bytes'] for a in artifacts)>MAX_EXPORT_BYTES or any(not verify_artifact(a) for a in artifacts):
             raise IntegrityFailure('Export artifact is unavailable')
-        try: content=artifact_path(artifact).read_bytes()
+        artifact=row.get('summary_artifact') if summary else row['artifact']
+        if artifact is None:raise NotFound('This historical export has no readable summary')
+        try:
+            with artifact_path(artifact).open('rb') as stream:content=stream.read(artifact['bytes']+1)
         except OSError: raise IntegrityFailure('Export artifact is unavailable') from None
+        if len(content)!=artifact['bytes'] or hashlib.sha256(content).hexdigest()!=artifact['sha256']:
+            raise IntegrityFailure('Export artifact changed during retrieval')
         # Authoritative audit records successful authenticated artifact retrieval.
         connection.execute('INSERT INTO export_download(download_id,job_id,actor) VALUES(%s,%s,%s)',(str(uuid4()),job_id,principal(actor).sub))
         return content
+
+
+def download_summary_export(connection,job_id,actor):
+    return download_export(connection,job_id,actor,summary=True)

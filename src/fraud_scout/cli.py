@@ -16,7 +16,18 @@ def main():
     investigate=commands.add_parser('investigate')
     investigate.add_argument('--config',type=Path,required=True)
     investigate.add_argument('--resume')
+    intake=commands.add_parser('import-screen')
+    intake.add_argument('--config',type=Path,required=True)
+    intake.add_argument('--receipt',type=Path,required=True)
+    demo=commands.add_parser('review-demo')
+    demo.add_argument('--config',type=Path,required=True)
     args=parser.parse_args()
+    if args.command=='import-screen':
+        from fraud_scout.operations.screening_intake import main as import_screen
+        return import_screen(['--config',str(args.config),'--receipt',str(args.receipt)])
+    if args.command=='review-demo':
+        from fraud_scout.operations.review_demo import main as review_demo
+        return review_demo(['--config',str(args.config)])
     try:
         if args.command=='investigate':
             from fraud_scout.investigations.campaign import run_investigation

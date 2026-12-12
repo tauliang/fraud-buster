@@ -22,7 +22,7 @@ function fixture(){
 it('opens an unreviewed standalone source dossier with exact months and no invented model, then retries creation',async()=>{
  const s=fixture(),opened=vi.fn();render(<ProviderDossiers canCreate onCaseOpened={opened}/>);
  await userEvent.selectOptions(await screen.findByLabelText('Provider dossier'),id);
- await screen.findByText('Persistent growth requires investigation');expect(screen.getByText(/Model: unsupported/)).toBeVisible();expect(screen.getByText('34 / 9 / 987654')).toBeVisible();expect(screen.getByText(/preview truncated/)).toBeVisible();expect(screen.getByText('25.00')).toBeVisible();expect(screen.getByText('2018-07')).toBeVisible();
+ await screen.findByText('Persistent growth requires investigation');expect(screen.getByText(/Model: unsupported/)).toBeVisible();expect(screen.getByText('34 / 9 / 987654')).not.toBeVisible();await userEvent.click(screen.getByText('Publisher source coordinates'));expect(screen.getByText('34 / 9 / 987654')).toBeVisible();expect(screen.getByText(/preview truncated/)).toBeVisible();expect(screen.getByText('25.00')).toBeVisible();expect(screen.getByText('2018-07')).toBeVisible();
  s.writeFail=true;await userEvent.click(screen.getByRole('button',{name:'Create provider case'}));await screen.findByRole('alert');s.writeFail=false;await userEvent.click(screen.getByRole('button',{name:'Retry dossier action'}));expect(opened).toHaveBeenCalledWith(caseId);expect(s.calls[0].init.headers).toEqual(s.calls[1].init.headers);
 });
 it('attaches using the fetched case version and opens its case link',async()=>{
@@ -71,4 +71,12 @@ it('keeps a stale attachment draft when loading the latest case fails, then retr
  render(<ProviderDossiers pinnedDossier={id} canCreate/>);await userEvent.selectOptions(await screen.findByLabelText('Attach to authorized case'),caseId);await userEvent.click(screen.getByRole('button',{name:'Attach dossier to case'}));await screen.findByRole('button',{name:'Load latest attachment case'});
  readFail=true;await userEvent.click(screen.getByRole('button',{name:'Load latest attachment case'}));await screen.findByText('You do not have access to this scope or action');expect(screen.queryByRole('button',{name:'Reapply dossier attachment'})).toBeNull();readFail=false;stale=false;
  await userEvent.click(screen.getByRole('button',{name:'Load latest attachment case'}));await screen.findByText('Latest case observation');readFail=true;await userEvent.click(screen.getByRole('button',{name:'Load latest attachment case'}));await screen.findByText('You do not have access to this scope or action');expect(screen.queryByRole('button',{name:'Reapply dossier attachment'})).toBeNull();expect(screen.queryByText('Latest case observation')).toBeNull();readFail=false;await userEvent.click(screen.getByRole('button',{name:'Load latest attachment case'}));await screen.findByText('Latest case observation');lost=true;await userEvent.click(screen.getByRole('button',{name:'Reapply dossier attachment'}));await screen.findByRole('button',{name:'Retry dossier action'});lost=false;await userEvent.click(screen.getByRole('button',{name:'Retry dossier action'}));await screen.findByRole('button',{name:'Open attached case'});expect(s.calls[2].init.body).toBe(s.calls[1].init.body);
+});
+
+it('keeps the nine-month calculation and limitations visible while technical evidence is folded',async()=>{
+ fixture();render(<ProviderDossiers pinnedDossier={id}/>);await screen.findByText('Persistent growth requires investigation');
+ expect(screen.getByRole('table',{name:'Original released-line calculation'})).toBeVisible();
+ expect(screen.getByText('National aggregate does not establish payer state')).toBeVisible();
+ expect(screen.getByText('Original source SHA-256: '+id)).not.toBeVisible();
+ await userEvent.click(screen.getByText('Technical coverage and provenance'));expect(screen.getByText('Original source SHA-256: '+id)).toBeVisible();
 });

@@ -55,6 +55,25 @@ Follow the [investigation runbook](docs/runbooks/tryharder-investigation.md) to 
 
 Anomaly rankings prioritize review; they are not fraud probabilities. Unknown historical exclusions, ownership, clinical comparability, benchmark support and independent reviews stay explicit. No model is promoted and no provider is referred automatically. See the [real-source investigation record](docs/investigations/tryharder/README.md) and [December acceptance record](docs/implementation/1210_ACCEPTANCE.md) for measured results and remaining gates.
 
+## Review standalone screening leads
+
+The case workspace supports existing signal and cluster origins plus verified standalone provider dossiers. Analysts can discover authorized work, claim an unassigned case, set a reasoned priority, track records requests, attach provisional exhibits and record structured explanations and applicability checks. Imported screening leads begin open, unassigned and unreviewed. Requests record investigation work and send nothing; attachments do not automatically establish corroboration.
+
+The trusted local importer admits the fixed 24-record December 11 screening selection from pinned original publisher data:
+
+```sh
+fraud-scout import-screen --config /absolute/private/intake.json --receipt /absolute/private/intake-receipt.json
+fraud-scout review-demo --config /absolute/private/review-demo.json
+```
+
+Prepare an isolated migrated database/schema and external storage first. The [screening intake runbook](docs/runbooks/SCREENING_INTAKE.md) specifies the strict configuration, source verification and accepted/duplicate/failed accounting. The [actual-data demo runbook](docs/runbooks/REAL_DATA_DEMO.md) covers the separately enabled loopback launcher, worker lifecycle and recording reproduction. Keep publisher files, extracts, reports, CAS, credentials, configuration, receipts, exports and media outside Git. The existing Docker profile above continues to use fictional data.
+
+Qualified independent review requires two distinct verified humans through an operator/IdP authority; aliases, expiry and missing attestations are checked server-side. Both first passes stay concealed until both are submitted. Follow the [identity and disclosure guide](docs/design/INDEPENDENT_REVIEW_AUTHORITY.md) for `FRAUD_SCOUT_PERSON_AUTHORITY_FILE` or a trusted adapter. Demonstration accounts are excluded from that authority and cannot qualify as genuine independent reviewers.
+
+Exports freeze the accepted case, evidence and permissible review view into verified JSON with a complete original-row manifest and an inert readable HTML summary. Historical packets retain their accepted inputs and disclosure policy after later edits or review submissions. The [Epic 93 implementation record](docs/implementation/EPIC93.md) includes verified 24-lead admission/replay, final software checks and a recorded ten-minute actual-data walkthrough.
+
+The actual-data profile uses historical 2018–2024 source aggregates, with 2024 preliminary. It labels workflow actions as demonstrations. Released lines and provisional context do not establish current billing, payer state, adjudication, service units, fraud or loss; missing models, qualified references and independent evidence remain explicit.
+
 ## Raw source data on disk
 
 Keep downloaded datasets outside this checkout. Set `HHS_DATA_ROOT` to an

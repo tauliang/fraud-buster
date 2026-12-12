@@ -88,3 +88,28 @@ it('reopens the same related case after navigating from its workspace to Leads w
  await userEvent.click(screen.getByRole('button',{name:'Leads'}));expect(await screen.findByRole('heading',{name:'Leads'})).toBeVisible();const link=await screen.findByRole('link',{name:c.title});expect(link).toHaveAttribute('href',window.location.hash);
  await userEvent.click(link);await waitFor(()=>expect(screen.getByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page'));expect(screen.getByRole('heading',{name:/Case workspace/})).toBeVisible();expect(screen.getByLabelText('Review note')).toHaveValue('Retained case A draft');expect(window.location.hash).toBe('#cases/'+c.case_id);expect(state.urls.filter((url:string)=>url==='/v1/cases/'+c.case_id)).toHaveLength(1);
 });
+
+it('starts an actual-data demonstration in the native case worklist',async()=>{
+ mockApi({noSnapshots:true});const original=globalThis.fetch;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url==='/v1/demo/config')return Response.json(envelope({enabled:true,personas:['analyst','reviewer'],data_provenance:'actual_public_hhs',workflow_mode:'demonstration',independent_human_review:false,fictional:false,seeded:false,starting_points:null}));
+  if(url==='/v1/demo/session')return Response.json(envelope({access_token:'actual-token',expires_at:'2026-12-12T12:00:00Z'}));
+  return original(url,init);
+ }));
+ render(<App/>);await userEvent.click(await screen.findByRole('button',{name:'Try demonstration analyst'}));
+ expect(await screen.findByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page');
+ expect(await screen.findByRole('complementary',{name:'Actual public data demonstration'})).toBeVisible();
+ await screen.findByRole('heading',{name:'Case worklist'});
+ await waitFor(()=>expect(screen.queryByText('Loading authorized snapshots…')).toBeNull());
+ expect(screen.queryByText('No authorized published snapshots are available for count analysis')).toBeNull();
+ expect(screen.queryByText(/^0$/)).toBeNull();expect(screen.queryByLabelText('Analytical snapshot')).toBeNull();
+ for(const view of ['Leads','Data health','Providers','Clusters']){
+  await userEvent.click(screen.getByRole('button',{name:view}));
+  expect(screen.getByText('No authorized published snapshots are available for count analysis')).toBeVisible();
+  expect(screen.queryByText(/^0$/)).toBeNull();
+ }
+ for(const view of ['Cases','Provider dossiers','Runs','Link review']){
+  await userEvent.click(screen.getByRole('button',{name:view}));
+  expect(screen.queryByText('No authorized published snapshots are available for count analysis')).toBeNull();
+ }
+});

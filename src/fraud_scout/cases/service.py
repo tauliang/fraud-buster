@@ -125,7 +125,9 @@ def create_case(connection, actor, key, body):
 def list_events(connection,case_id,actor,after=0,limit=100):
     if type(after) is not int or after<0 or type(limit) is not int or not 1<=limit<=100:
         raise ValueError('Invalid event range')
-    get_case(connection,case_id,actor)
-    with connection.cursor(row_factory=dict_row) as cursor:
+    # Material writers take the same case lock before appending cumulative events.
+    # Keep whole-case authorization and the complete event page on that row set.
+    with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
+        get_case(connection,case_id,actor,lock=True)
         cursor.execute('SELECT * FROM review_event WHERE case_id=%s AND sequence>%s ORDER BY sequence LIMIT %s',(case_id,after,limit))
         return [{k:str(v) if k in {'event_id','case_id'} else v.isoformat() if k=='occurred_at' else v for k,v in row.items()} for row in cursor.fetchall()]
