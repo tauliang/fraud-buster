@@ -57,7 +57,9 @@ def build_investigation_features(qualified,references,protocol,settings):
                         sum(CASE WHEN coalesce({_valid_npi('servicing_npi')},false) THEN released_lines ELSE 0 END)::DOUBLE/sum(released_lines) AS known_role_fraction,
                         max(released_lines)::DOUBLE/sum(released_lines) AS counterparty_concentration,
                         count(*)::BIGINT AS original_cells FROM source_cells GROUP BY 1,2,3,4,5''')
-                    db.execute('''CREATE OR REPLACE VIEW windowed AS SELECT *,
+                    # Finish the blocking windows before the year join and sorted
+                    # export. A TEMP table retains exact list/integer types and spills.
+                    db.execute('''CREATE OR REPLACE TEMP TABLE windowed AS SELECT *,
                         count(*) OVER base AS baseline_months,median(released_lines) OVER base AS baseline_median,
                         list_sort(list(released_lines) OVER base) AS baseline_counts,
                         count(*) OVER scoring AS scoring_months,min(released_lines) OVER scoring AS minimum_scoring_lines
@@ -91,6 +93,8 @@ def build_investigation_features(qualified,references,protocol,settings):
                     n,evaluable=db.execute("SELECT count(*),count(*) FILTER(WHERE eligibility='evaluable') FROM feature_rows").fetchone()
                     total+=n;eligible+=evaluable
                     for key,path in zip(output,(feature_path,edge_path,candidate_path)):output[key].append(store(path,settings['artifact_root']))
+                    db.execute('DROP TABLE windowed')
+                    db.execute('DROP TABLE monthly')
                     completed+=1
             lineage=store_json({'qualified':qualified,'references':references,'protocol':protocol},settings)
             coverage=dict(input_rows=qualified['coverage']['input_rows'],selected_rows=count,expected_partitions=expected,completed_partitions=completed,
