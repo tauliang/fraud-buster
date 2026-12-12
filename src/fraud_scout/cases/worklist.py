@@ -1,0 +1,109 @@
+"""Bounded operational discovery with all-origin authorization inside SQL."""
+from typing import Literal
+from datetime import date
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from fraud_scout.api.auth import principal
+from fraud_scout.api.cursors import encode, decode
+from fraud_scout.contracts.identity import canonical_id
+
+
+class Filters(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    view: Literal['mine', 'unassigned', 'awaiting-review'] | None = None
+    state: Literal['open', 'triaged', 'in_review', 'ready_for_external_review', 'closed'] | None = None
+    assignee: str | None = Field(default=None, min_length=1, max_length=256)
+    priority: Literal['normal', 'low', 'high', 'urgent'] | None = None
+    disposition: Literal['no_issue', 'duplicate', 'insufficient_evidence', 'further_review', 'referred'] | None = None
+    billing_npi: str | None = Field(default=None, pattern=r'^[12][0-9]{9}$')
+    code: str | None = Field(default=None, pattern=r'^[A-Z0-9]{1,10}$')
+    end_month: str | None = Field(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$')
+
+    @model_validator(mode='after')
+    def compatible(self):
+        if self.assignee is not None and (not self.assignee.strip() or self.view in {'mine', 'unassigned'}):
+            raise ValueError('Assignee conflicts with view')
+        if self.end_month is not None:
+            date.fromisoformat(self.end_month+'-01')
+        return self
+
+
+class Related(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    signal_id: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+    dossier_id: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+
+    @model_validator(mode='after')
+    def one_origin(self):
+        if (self.signal_id is None) == (self.dossier_id is None):
+            raise ValueError('Exactly one related origin is required')
+        return self
+
+
+def _page(connection, actor, filters, cursor, limit, secret, related=None):
+    person = principal(actor)
+    person.require_action('read')
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError('Invalid worklist limit')
+    scopes = sorted((s.model_dump() for s in person.data_scopes), key=lambda s: tuple(s.values()))
+    binding = dict(actor=person.sub, scopes=canonical_id('case_scopes', dict(scopes=scopes)),
+                   filters=canonical_id('case_filters', dict(filters=filters, related=related)), sort='case_queue_ordinal_v1')
+    last = decode(secret, cursor, binding) if cursor else 0
+    # Materialization also keeps malformed unauthorized origin metadata away
+    # from the JSON filters; PostgreSQL may reorder ordinary WHERE predicates.
+    authorized = 'WITH authorized AS MATERIALIZED (SELECT * FROM review_case WHERE case_worklist_scopes(payload) IS NOT NULL AND %s::jsonb @> case_worklist_scopes(payload)) '
+    clauses = []
+    values = [Jsonb(scopes)]
+    for key in ('state', 'disposition', 'assignee'):
+        if filters.get(key) is not None:
+            clauses.append(f'c.{key}=%s')
+            values.append(filters[key])
+    if filters.get('priority'):
+        clauses.append("COALESCE(c.payload->>'priority','normal')=%s")
+        values.append(filters['priority'])
+    view = filters.get('view')
+    if view in {'mine', 'unassigned'}:
+        clauses.append('c.assignee=%s')
+        values.append(person.sub if view == 'mine' else '')
+    elif view == 'awaiting-review':
+        clauses.append("c.state='in_review' AND c.payload->'readiness'->>'submitter' IS NOT NULL")
+    # Each provider/code/window conjunction refers to the same pinned observation.
+    origin_filters = {k: filters[k] for k in ('billing_npi', 'code', 'end_month') if filters.get(k)}
+    if origin_filters:
+        tests = []
+        for key, value in origin_filters.items():
+            expression = {'billing_npi':"item->'subject'->>'npi'", 'code':"item->'subject'->>'code'", 'end_month':"item->>'end_month'"}[key]
+            tests.append(expression+'=%s')
+            values.append(value)
+        clauses.append("EXISTS (SELECT 1 FROM (SELECT value->'signal' AS item FROM jsonb_array_elements(c.payload->'signals') UNION ALL SELECT jsonb_build_object('subject',value->'subject','end_month',value->'window'->>'end_month') AS item FROM jsonb_array_elements(COALESCE(c.payload->'provider_refs','[]'::jsonb))) origins WHERE "+' AND '.join(tests)+')')
+    if related:
+        if related.get('signal_id'):
+            clauses.append("EXISTS (SELECT 1 FROM jsonb_array_elements(c.payload->'signals') item WHERE item->>'signal_id'=%s)")
+            values.append(related['signal_id'])
+        else:
+            clauses.append("EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(c.payload->'provider_refs','[]'::jsonb)) item WHERE item->>'dossier_id'=%s)")
+            values.append(related['dossier_id'])
+    where = ' AND '.join(clauses) or 'TRUE'
+    with connection.cursor(row_factory=dict_row) as db:
+        db.execute(authorized+'SELECT count(*) AS total FROM authorized c WHERE '+where, values)
+        total = db.fetchone()['total']
+        db.execute(authorized+'SELECT c.queue_ordinal,c.payload FROM authorized c WHERE '+where+' AND c.queue_ordinal>%s ORDER BY c.queue_ordinal LIMIT %s', values+[last, limit+1])
+        rows = db.fetchall()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    summaries = [{key: row['payload'][key] for key in ('case_id', 'version', 'title', 'state', 'assignee', 'disposition')} | dict(priority=row['payload'].get('priority', 'normal')) for row in rows]
+    return dict(contract_version=1, items=summaries, total=total,
+                next_cursor=encode(secret, binding | dict(last=rows[-1]['queue_ordinal'])) if more else None)
+
+
+def list_cases(connection, actor, filters=None, cursor=None, limit=50, *, secret):
+    """Return authorized summaries and total; edits do not change queue order."""
+    normalized = Filters.model_validate(filters or {}).model_dump(exclude_none=True)
+    return _page(connection, actor, normalized, cursor, limit, secret)
+
+
+def related_cases(connection, actor, filters, cursor=None, limit=50, *, secret):
+    """Return scoped case links for one pinned signal or provider dossier."""
+    normalized = Related.model_validate(filters).model_dump(exclude_none=True)
+    return _page(connection, actor, {}, cursor, limit, secret, normalized)

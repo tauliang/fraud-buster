@@ -15,6 +15,7 @@ class CreateCase(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     signal_ids: list[str] = Field(min_length=1, max_length=32)
     assignee: str = Field(default='', max_length=256)
+    unassigned: bool = False
     title: str = Field(default='Untitled case', min_length=1, max_length=256)
 
 
@@ -74,6 +75,10 @@ def create_case(connection, actor, key, body):
     if not isinstance(key,str) or not 1<=len(key)<=128 or key.strip()!=key:
         raise ValueError('Invalid idempotency key')
     normalized=CreateCase.model_validate(body).model_dump()
+    if normalized['unassigned'] and normalized['assignee']:
+        raise ValueError('Unassigned creation cannot specify an assignee')
+    if not normalized['unassigned']:
+        normalized.pop('unassigned')
     ids=normalized['signal_ids']
     if len(set(ids))!=len(ids):
         raise ValueError('Duplicate signal')
@@ -98,7 +103,7 @@ def create_case(connection, actor, key, body):
             return prior['original_response']
         items=[pin_signal(connection,i,person) for i in normalized['signal_ids']]
         case={'contract_version':1,'case_id':str(uuid4()),'version':1,'state':'open','disposition':None,
-              'assignee':normalized['assignee'] or person.sub,'title':normalized['title'],'signals':items,
+              'assignee':'' if normalized.get('unassigned') else normalized['assignee'] or person.sub,'title':normalized['title'],'signals':items,
               'notes':[],'readiness':None,'approval_basis_hash':None,'last_event_sequence':1}
         cursor.execute('''INSERT INTO review_case(case_id,principal_id,idempotency_key,body_hash,original_response,state,assignee,version,payload)
             VALUES(%s,%s,%s,%s,%s,'open',%s,1,%s)''',(case['case_id'],person.sub,key,digest,Jsonb(case),case['assignee'],Jsonb(case)))

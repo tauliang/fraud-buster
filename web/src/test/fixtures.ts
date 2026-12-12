@@ -14,6 +14,7 @@ export function mockApi(changes:Record<string,unknown>={}){
   if(url==='/v1/session'&&state.sessionError)return Response.json({code:'dependency_unavailable'},{status:503});
   if(url==='/v1/session')return state.sessionFails?Response.json({code:'unauthenticated'},{status:401}):Response.json(envelope({principal:{sub:'fictional-analyst',roles:['analyst'],data_scopes:[scope]}}));
   if(url==='/v1/snapshots')return state.snapshotsFail?Response.json({code:'dependency_unavailable'},{status:503}):Response.json(envelope({items:state.noSnapshots?[]:[{snapshot_id:SNAPSHOT,scope,channel:'pilot',rule_hash:'1'.repeat(64),config_hash:'2'.repeat(64)}]}));
+  if(url.startsWith('/v1/cases?')||url.startsWith('/v1/related-cases?'))return Response.json(envelope({items:[],total:0,next_cursor:null}));
   if(url==='/v1/cases'){state.caseRequests??=[];state.caseRequests.push(init);return state.caseCreationFails?Response.json({code:'dependency_unavailable'},{status:503}):Response.json(envelope(reviewCase()));}
   if(url.includes('/events?'))return Response.json(envelope({items:[],next_after:null}));
   if(url.startsWith('/v1/cases/'))return Response.json(envelope(reviewCase()));

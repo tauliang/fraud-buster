@@ -23,7 +23,10 @@ def basis(case, conclusion, evidence_refs):
 def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[str,object])->dict[str,object]:
     person=principal(actor);body=normalize(command);kind=body['type'];params=body['parameters']
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
-        case=deepcopy(get_case(connection,case_id,actor,lock=True));review_role(person)
+        case=deepcopy(get_case(connection,case_id,actor,lock=True))
+        administrator='administrator' in person.roles and kind in {'assign','unassign','set_priority'}
+        if not administrator:
+            review_role(person)
         # Retry identity belongs to the originating actor, not a later assignee.
         cursor.execute('SELECT actor,body_hash,result FROM review_event WHERE case_id=%s AND command_id=%s',(case_id,body['command_id']))
         prior=cursor.fetchone()
@@ -33,7 +36,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             if prior['body_hash']!=canonical_id('case_command',body):
                 raise IdempotencyConflict('Command ID was already used')
             return prior['result']
-        if kind not in {'approve_readiness','record_cluster_assessment'} and case['assignee']!=person.sub:
+        if kind=='claim' and case['assignee']:
+            raise IdempotencyConflict('Case already has an assignee')
+        if kind not in {'approve_readiness','record_cluster_assessment','claim'} and case['assignee']!=person.sub and not administrator:
             raise Forbidden('Only the assigned reviewer can edit this case')
         if kind=='approve_readiness' and 'reviewer' not in person.roles:
             raise Forbidden('Reviewer role is required')
@@ -56,6 +61,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 raise ValueError('Correction event is unavailable')
             case['notes'].append({'note':params['note'],'corrects_sequence':correction,'actor':person.sub,'sequence':case['version']+1})
         elif kind=='assign': case['assignee']=params['assignee']
+        elif kind=='claim': case['assignee']=person.sub
+        elif kind=='unassign': case['assignee']=''
+        elif kind=='set_priority': case['priority']=params['priority']
         elif kind=='attach_signal':
             if params['signal_id'] in {s['signal_id'] for s in case['signals']}:
                 raise IdempotencyConflict('Signal is already attached')

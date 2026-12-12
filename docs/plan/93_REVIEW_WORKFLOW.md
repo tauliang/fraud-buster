@@ -50,16 +50,18 @@ Set `FRAUD_SCOUT_TEST_DATABASE_URL` externally to an isolated test database (for
 
 **Interfaces:** `list_cases(connection, actor, filters, cursor, limit)` returns bounded authorized summaries and stable cursor; `related_cases(...)` returns scoped links. Audited `claim`, `unassign`/authorized `assign`, and `set_priority` commands reuse event/version handling. Unassigned is explicit empty assignee, with administrator-controlled reassignment and atomic analyst claiming.
 
-- [ ] RED: list/filter/cursor scope leakage, same-version concurrent claims, unauthorized reassignment and priority rationale tests.
-- [ ] Implement my/unassigned/awaiting-review views, direct case URLs, related-case links and priority UI without changing analytical ranking.
-- [ ] GREEN: API/transaction/component tests, legacy assignment regressions and >=80% changed-module coverage.
-- [ ] Commit: `feat: discover claim and prioritize review cases (#93 S2)`.
+- [x] RED: list/filter/cursor scope leakage, same-version concurrent claims, unauthorized reassignment and priority rationale tests.
+- [x] Implement my/unassigned/awaiting-review views, direct case URLs, related-case links and priority UI without changing analytical ranking.
+- [x] GREEN: API/transaction/component tests, legacy assignment regressions and >=80% changed-module coverage.
+- [x] Commit: `feat: discover claim and prioritize review cases (#93 S2)`.
+
+**S2 implementation verification:** RED captured missing worklist discovery and the stale provider-attachment reapply regression before implementation. Final affected Python case/API/provider/unit coverage passed 714 tests; all seven measured new/material modules separately exceed 80% statement and branch coverage (minimums 94.74% statements and 84.38% branches; new worklist/routes are 100% for both). Frontend coverage passed 107 tests and every existing per-file gate; worklist reached 100% statements/95.45% branches and provider dossiers 98.07%/93.69%. Final TypeScript/Vite build and diff checks passed. A final focused PostgreSQL regression plus three worklist UI tests verify the explicitly labelled individual-lead provider/code/window semantics: cluster-only cases remain discoverable through general queues without invented subject tuples. Discovery authorizes every origin scope inside a materialized SQL predicate before filtering/counts/pagination, with immutable queue ordinals and actor/scope/filter-bound cursors. Atomic claims, scoped administrative reassignment, priority rationale, legacy creation hashes, actual related links/authenticated deep links and explicit stale-attachment reload/reapply have behavioral regressions. Review fixes add same-hash case-link reopening with native modified-link behavior and clear prior attachment versions before every latest-case reload. Detailed commands and JSON coverage remain in the ignored task report. Final full epic/deployment validation remains S6 work.
 
 ### Task 3: S3 — Track requests and pin supplemental evidence
 
-**Files:** Add `cases/records.py`, `api/record_routes.py`, `web/src/features/cases/EvidenceRequests.tsx`, and tests; extend case command models/workspace/contracts and retention.
+**Files:** Add `cases/records.py`, migration `014_evidence_scopes.sql`, `api/record_routes.py`, `web/src/features/cases/EvidenceRequests.tsx`, and tests; extend case command models/workspace/contracts and retention.
 
-**Interfaces:** `create_evidence_request`/`update_evidence_request` and `attach_supplement` command handlers update `evidence_requests`/`supplements` projections under existing event locks. Evidence requests have question/records/owner/due date/status/reason/response IDs. Supplements use bounded bytes or catalog IDs, never caller-selected readable roots, and retain provenance/applicability. Download is authorized and verifies the digest.
+**Interfaces:** `create_evidence_request`/`update_evidence_request` and `attach_supplement` command handlers update `evidence_requests`/`supplements` projections under existing event locks. Evidence requests have question/records/owner/due date/status/reason/response IDs. Supplements use bounded bytes or catalog IDs, never caller-selected readable roots, and retain provenance/applicability. Download is authorized and verifies the digest. Migration 014 must extend the centralized `case_worklist_scopes(document jsonb)` function to require every `supplements[].required_scopes` entry before worklist/related filtering, counts and pagination; leave applied migration 013 unchanged.
 
 - [ ] RED: draft/requested/received/unavailable/resolved transitions; received != resolved; wrong-scope/corrupt/oversized attachments; missing-response resolution and draft request no-send tests.
 - [ ] Implement request/response UI and supplemental source metadata; all new references remain provisional. An unavailable request needs a reason and remains an evidence gap.
@@ -79,7 +81,7 @@ Set `FRAUD_SCOUT_TEST_DATABASE_URL` externally to an isolated test database (for
 
 ### Task 5: S5 — Independent first-pass review and resolution
 
-**Files:** Add `cases/independent.py`, migration `014_independent_reviews.sql`, `api/independent_routes.py`, `web/src/features/cases/IndependentReview.tsx`, and tests. Extend protected case/event/export projections and trusted identity service configuration.
+**Files:** Add `cases/independent.py`, migration `015_independent_reviews.sql`, `api/independent_routes.py`, `web/src/features/cases/IndependentReview.tsx`, and tests. Extend protected case/event/export projections and trusted identity service configuration.
 
 **Interfaces:** `start_independent_review`, `submit_independent_review`, `resolve_disagreement`, and `independent_review_view` bind a frozen material basis to protected first-pass records. Verified person identity is supplied by a trusted server-side operator/IdP mapping, not request fields; missing mapping blocks qualification. Decision content is separate from ordinary event parameters/results until both reviewers submit.
 

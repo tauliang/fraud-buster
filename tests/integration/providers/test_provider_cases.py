@@ -109,3 +109,20 @@ def test_invalid_provider_commands_leave_case_and_audit_unchanged(db,provider_in
     with pytest.raises(ValueError):apply_command(db,c['case_id'],a,body)
     assert get_case(db,c['case_id'],a)==c
     assert db.execute('SELECT count(*) FROM review_event WHERE case_id=%s',(c['case_id'],)).fetchone()[0]==1
+
+
+def test_explicit_unassigned_creation_legacy_hash_and_scoped_provider_discovery(db,provider_input):
+    from fraud_scout.cases.worklist import list_cases,related_cases
+    from fraud_scout.contracts.identity import canonical_id
+    b,a,s=setup(db,provider_input);body=dict(dossier_id=b['dossier_id'],title='Review')
+    legacy=create_provider_case(db,a,'legacy',body)
+    assert create_provider_case(db,a,'legacy',body|dict(unassigned=False))==legacy
+    assert db.execute('SELECT body_hash FROM review_case WHERE case_id=%s',(legacy['case_id'],)).fetchone()[0]==canonical_id('provider_case_creation',body)
+    queued=create_provider_case(db,a,'unassigned',body|dict(unassigned=True));assert queued['assignee']==''
+    kwargs=dict(secret=b'provider-worklist-fixture-32bytes!')
+    page=list_cases(db,a,dict(billing_npi=b['subject']['npi'],code=b['subject']['code'],end_month=b['window']['end_month']),None,1,**kwargs)
+    assert page['total']==2 and page['items'][0]['case_id']==legacy['case_id']
+    assert related_cases(db,a,dict(dossier_id=b['dossier_id']),None,50,**kwargs)['total']==2
+    assert related_cases(db,a|dict(data_scopes=[]),dict(dossier_id=b['dossier_id']),None,50,**kwargs)['total']==0
+    owned=apply_command(db,queued['case_id'],a,dict(command_id=str(uuid4()),type='claim',expected_version=1,reason='Investigate this provider',parameters={}))
+    assert owned['assignee']==a['sub'] and owned['provider_refs']==queued['provider_refs']

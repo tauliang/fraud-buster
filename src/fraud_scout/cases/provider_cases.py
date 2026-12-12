@@ -15,6 +15,7 @@ class ProviderCase(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
     dossier_id:str=Field(pattern=r'^[0-9a-f]{64}$')
     title:str=Field(min_length=1,max_length=256)
+    unassigned:bool=False
 
 
 def register_provider_dossier(connection,actor,bundle,settings):
@@ -57,6 +58,8 @@ def insert_provider(cursor,case_id,item,actor):
 def create_provider_case(connection,actor,key,body):
     person=principal(actor);review_role(person);normalized=ProviderCase.model_validate(body).model_dump()
     if not isinstance(key,str) or not 1<=len(key)<=128 or key.strip()!=key or not normalized['title'].strip():raise ValueError('Invalid provider case creation')
+    if not normalized['unassigned']:
+        normalized.pop('unassigned')
     digest=canonical_id('provider_case_creation',normalized)
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         lock=canonical_id('case_key',dict(principal=person.sub,key=key));cursor.execute('SELECT pg_advisory_xact_lock(%s)',(int(lock[:15],16),))
@@ -66,8 +69,8 @@ def create_provider_case(connection,actor,key,body):
             if prior['body_hash']!=digest:raise IdempotencyConflict('Creation key was already used')
             return prior['original_response']
         item=pin_provider(connection,normalized['dossier_id'],person)
-        case=dict(contract_version=1,case_id=str(uuid4()),version=1,state='open',disposition=None,assignee=person.sub,title=normalized['title'],signals=[],provider_refs_version=1,provider_refs=[item],notes=[],readiness=None,approval_basis_hash=None,last_event_sequence=1)
-        cursor.execute("INSERT INTO review_case(case_id,principal_id,idempotency_key,body_hash,original_response,state,assignee,version,payload) VALUES(%s,%s,%s,%s,%s,'open',%s,1,%s)",(case['case_id'],person.sub,key,digest,Jsonb(case),person.sub,Jsonb(case)))
+        case=dict(contract_version=1,case_id=str(uuid4()),version=1,state='open',disposition=None,assignee='' if normalized.get('unassigned') else person.sub,title=normalized['title'],signals=[],provider_refs_version=1,provider_refs=[item],notes=[],readiness=None,approval_basis_hash=None,last_event_sequence=1)
+        cursor.execute("INSERT INTO review_case(case_id,principal_id,idempotency_key,body_hash,original_response,state,assignee,version,payload) VALUES(%s,%s,%s,%s,%s,'open',%s,1,%s)",(case['case_id'],person.sub,key,digest,Jsonb(case),case['assignee'],Jsonb(case)))
         insert_provider(cursor,case['case_id'],item,person.sub)
         result=event(cursor,case,person.sub,dict(command_id='creation',type='create',reason='Standalone provider case created unreviewed',evidence_refs=[item['bundle_id']],parameters=normalized),0)
         cursor.execute('UPDATE review_case SET original_response=%s WHERE case_id=%s',(Jsonb(result),case['case_id']))

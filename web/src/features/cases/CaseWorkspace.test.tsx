@@ -55,3 +55,13 @@ it('allows an independent cluster reviewer to enter rationale before readiness i
  const s=fixture({roles:['reviewer'],sub:'second-reviewer'});s.value.state='in_review';s.value.assignee='first-reviewer';s.value.signals=[];s.value.cluster_refs_version=1;s.value.cluster_refs=[{snapshot_id:'a'.repeat(64),cluster_id:'b'.repeat(64),bundle_id:'c'.repeat(64),bundle:{assessment:{members:['1234567893'],member_fact_ids:{}}}}];
  render(<CaseWorkspace caseId={CASE_ID}/>);await screen.findByRole('heading',{name:/Case workspace/});expect(await screen.findByLabelText('Decision rationale')).toBeVisible();
 });
+it('claims unassigned work, records operational priority and releases ownership with rationale',async()=>{
+ const s=fixture();s.value.assignee='';const original=globalThis.fetch;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url.endsWith('/events')&&init.method==='POST'){const command=JSON.parse(String(init.body));if(command.type==='claim')s.value.assignee=s.sub;if(command.type==='unassign')s.value.assignee='';if(command.type==='set_priority')s.value.priority=command.parameters.priority;}
+  return original(url,init);
+ }));
+ render(<CaseWorkspace caseId={CASE_ID}/>);await ready();expect(await screen.findByRole('button',{name:'Claim case'})).toBeDisabled();await action('Claim case');await screen.findByText('Assignee: fictional-analyst');
+ await userEvent.selectOptions(screen.getByLabelText('Operational priority'),'urgent');await action('Set case priority');await screen.findByText('Operational priority: urgent');await action('Unassign case');await screen.findByRole('button',{name:'Claim case'});
+ expect(s.calls.map((call:any)=>call.type)).toEqual(['claim','set_priority','unassign']);
+});

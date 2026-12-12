@@ -38,8 +38,8 @@ describe('snapshot-pinned analyst queue',()=>{
   await userEvent.click(await screen.findByRole('button',{name:'Next page'}));
   await waitFor(()=>expect(api.urls.some((u:string)=>u.includes('cursor=signed-page'))).toBe(true));
   await userEvent.selectOptions(screen.getByLabelText('Rule'), 'R001');
-  await waitFor(()=>expect(api.urls.at(-1)).toContain('rule=R001'));
-  expect(api.urls.at(-1)).not.toContain('cursor=');
+  await waitFor(()=>expect(api.urls.filter((url:string)=>url.startsWith('/v1/signals?')).at(-1)).toContain('rule=R001'));
+  expect(api.urls.filter((url:string)=>url.startsWith('/v1/signals?')).at(-1)).not.toContain('cursor=');
  });
  it('groups windows without replacing signal identities',async()=>{
   mockApi({leads:[lead(),lead({signal_id:'c'.repeat(64),end_month:'2018-10'})]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
@@ -79,7 +79,7 @@ it('makes reference limits explicit and resets provider filtering and paging',as
  await userEvent.click(screen.getByRole('button',{name:'Next page'}));
  await userEvent.click(await screen.findByRole('button',{name:'First page'}));
  await userEvent.type(screen.getByLabelText('Provider NPI'),'1234567893');
- await waitFor(()=>expect(state.urls.at(-1)).toContain('subject=1234567893'));
+ await waitFor(()=>expect(state.urls.filter((url:string)=>url.startsWith('/v1/signals?')).at(-1)).toContain('subject=1234567893'));
 });
 it.each(['failed','not_evaluable'])('keeps %s separate from clean scans',async(outcome)=>{
  mockApi({health:health({outcome}),leads:[]});render(<LeadQueue snapshotId={SNAPSHOT}/>);
@@ -112,4 +112,11 @@ it('labels absent preview metadata rather than inventing row counts',async()=>{
  const item=lead();const detail={...item,snapshot_id:SNAPSHOT,evidence_status:'available',evidence:{bundle_id:'3'.repeat(64),preview_limit:0,files:[],scope:item.scope},trigger:{...item.trigger,baseline_median:null,scoring_ratios:[],scoring_counts:[null,null,null]}};
  mockApi({detail});render(<LeadQueue snapshotId={SNAPSHOT}/>);await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));
  expect(await screen.findByText(/Preview: Unavailable of Unavailable/)).toBeVisible();
+});
+it('replaces related-case placeholders with authorized case links',async()=>{
+ mockApi();const original=globalThis.fetch;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url.startsWith('/v1/related-cases?'))return Response.json({contract_version:1,request_id:'fixture',items:[{case_id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',version:2,title:'Actual count review',state:'open',assignee:'analyst',priority:'high',disposition:null}],total:1,next_cursor:null});
+  return original(url,init);
+ }));render(<LeadQueue snapshotId={SNAPSHOT}/>);expect(await screen.findByText('1 related authorized cases')).toBeVisible();expect(screen.getByRole('link',{name:'Actual count review'})).toHaveAttribute('href','#cases/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');expect(screen.queryByText('Related case count: Not evaluated')).toBeNull();
 });
