@@ -11,8 +11,18 @@ from fraud_scout.catalog.publication import publish_snapshot
 from fraud_scout.features.monthly import artifact_path
 
 
-def test_browser_server(api_env,tmp_path,investigation_chain):
+def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     e=api_env;app=e['app']
+    # These are synthetic source cells and attestation fixtures, never live people.
+    from fraud_scout.evidence.provider import build_provider_dossier
+    from fraud_scout.cases.provider_cases import register_provider_dossier
+    from independent_fixture import authority_settings
+    native_input=provider_input|dict(artifact_root=e['settings']['artifact_root'])
+    e['settings'].update(authority_settings(e['settings'],tmp_path/'synthetic-review-authority.json'))
+    e['settings']['provider_source_roots']=[provider_input['source']['root']]
+    native_bundle=build_provider_dossier(**native_input)
+    native_actor=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[provider_input['scope']])
+    register_provider_dossier(e['db'],native_actor,native_bundle,e['settings'])
     from test_status_context import reference,publish
     status_exhibit=publish(e,tmp_path,reference(e,tmp_path,effective='2018-09-15'))
     publish(e,tmp_path,reference(e,tmp_path,effective='2026-01-01'))
@@ -34,7 +44,9 @@ def test_browser_server(api_env,tmp_path,investigation_chain):
     @app.get('/__test__/bootstrap')
     def bootstrap():
         return {'cluster_snapshot':cluster_snapshot,'cluster_analyst':e['token'](data_scopes=cluster_actor['data_scopes']),'cluster_reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer'],data_scopes=cluster_actor['data_scopes']),'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
-                'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id']}
+                'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id'],
+                'native_dossier':native_bundle['dossier_id'],
+                'native_reviewers':{name:e['token'](sub=name,roles=['reviewer']) for name in ('r1','r2','r3')}}
 
     @app.post('/__test__/compete/{case_id}')
     def compete(case_id:str,request:Request):

@@ -23,3 +23,19 @@ it('shows bounded fictional starting points for a signed-in demo',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(envelope({enabled:true,starting_points:{proposal_id:'a'.repeat(64),snapshot_id:'b'.repeat(64)}}))));
  render(<DemoScenario/>);expect(await screen.findByText('Proposal ID: '+'a'.repeat(64))).toBeVisible();
 });
+
+it('distinguishes actual historical public data from demonstration identities and blocked independent review',async()=>{
+ const config={enabled:true,personas:['analyst','reviewer'],data_provenance:'actual_public_hhs',workflow_mode:'demonstration',independent_human_review:false,fictional:false,seeded:false,starting_points:null};
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>Response.json(envelope(url.endsWith('config')?config:{access_token:'actual-token',expires_at:'2026-12-12T12:00:00Z'}))));
+ const signIn=vi.fn();render(<DemoSignIn onToken={signIn}/>);
+ expect(await screen.findByRole('region',{name:'Actual public data demonstration sign-in'})).toHaveTextContent('Historical service-month data');
+ expect(screen.getByText(/No qualified independent human review/)).toBeVisible();
+ expect(screen.queryByText(/Fictional data/)).toBeNull();
+ await userEvent.click(screen.getByRole('button',{name:'Try demonstration analyst'}));expect(signIn).toHaveBeenCalledWith('actual-token','actual_public_hhs');
+ const {DemoScenario}=await import('./DemoSignIn');render(<DemoScenario/>);
+ expect(await screen.findByRole('complementary',{name:'Actual public data demonstration'})).toHaveTextContent('Payer state, adjudication, service units and current billing remain unknown');
+});
+it('rejects a contradictory actual-data profile and does not offer sign-in',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json(envelope({enabled:true,personas:['analyst','reviewer'],data_provenance:'actual_public_hhs',workflow_mode:'demonstration',independent_human_review:true}))));
+ render(<DemoSignIn onToken={vi.fn()}/>);await new Promise(resolve=>setTimeout(resolve,20));expect(screen.queryByRole('button')).toBeNull();
+});

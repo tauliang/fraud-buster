@@ -31,3 +31,43 @@ def test_liveness_does_not_connect_and_readiness_fails_visibly(tmp_path):
     assert client.get('/health/live').status_code==200
     response=client.get('/health/ready')
     assert response.status_code==503 and 'private detail' not in response.text
+
+
+def test_optional_person_authority_file_survives_strict_environment_filter(tmp_path):
+    import json
+    from fraud_scout.api.app import create_app
+    from fraud_scout.api.catalog import CatalogReads
+    env=environment(tmp_path);registry=tmp_path/'operator-people.json'
+    registry.write_text(json.dumps(dict(contract_version=1,bindings=[])))
+    settings,secret=load_settings(env|{'FRAUD_SCOUT_PERSON_AUTHORITY_FILE':str(registry)})
+    assert settings['person_authority_file']==str(registry)
+    app=create_app(settings,dict(catalog=CatalogReads(None),cursor_secret=secret,connection_factory=lambda:None))
+    assert app.state.settings['person_authority'].resolve(settings['oidc_issuer'],'demonstrator') is None
+    registry.write_text('invalid')
+    with pytest.raises(ValueError):create_app(settings,dict(catalog=CatalogReads(None),cursor_secret=secret))
+
+
+def test_optional_secret_file_and_invalid_host_attestation_fail_before_connect(tmp_path):
+    env=environment(tmp_path);database=tmp_path/'database-secret';database.write_text(env['DATABASE_URL'])
+    settings,_=load_settings(env|{'DATABASE_URL_FILE':str(database)})
+    assert settings['database_url'].get_secret_value()==env['DATABASE_URL']
+    with pytest.raises(ValueError):load_settings(env|{'FRAUD_SCOUT_LOCAL_DEMO':'true'})
+    with pytest.raises(ValueError):load_settings(env|{'FRAUD_SCOUT_HOST_ROOTS_JSON':'{}'})
+
+
+def test_shared_application_readiness_connects_lazily(tmp_path,monkeypatch):
+    from contextlib import contextmanager
+    from fastapi.testclient import TestClient
+    import fraud_scout.operations.startup as module
+    env=environment(tmp_path)
+    for key,value in env.items():monkeypatch.setenv(key,value)
+    calls=[]
+    class Connection:
+        def execute(self,sql):calls.append(sql)
+    @contextmanager
+    def connect(dsn,autocommit):
+        assert dsn==env['DATABASE_URL'] and autocommit
+        yield Connection()
+    monkeypatch.setattr(module.psycopg,'connect',connect)
+    app=module.application();assert not calls
+    assert TestClient(app).get('/health/ready').status_code==200 and calls

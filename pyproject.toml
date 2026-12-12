@@ -47,7 +47,7 @@ pythonpath = ["src"]
 
 [tool.coverage.run]
 branch = true
-concurrency = ["multiprocessing"]
+concurrency = ["multiprocessing", "thread"]
 parallel = true
 source = ["fraud_scout"]
 

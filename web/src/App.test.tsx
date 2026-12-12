@@ -73,3 +73,43 @@ it('retains an uncertain link command across primary navigation',async()=>{
  render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:'Link review'}));await userEvent.type(screen.getByLabelText('Proposal ID'),id);await userEvent.click(screen.getByRole('button',{name:'Open proposal'}));await screen.findByText('Fictional d');await userEvent.type(screen.getByLabelText('Review reason'),'Original reason');await userEvent.click(screen.getByRole('button',{name:'Accept link'}));await screen.findByRole('button',{name:'Retry decision'});
  await userEvent.click(screen.getByRole('button',{name:'Runs'}));await userEvent.click(screen.getByRole('button',{name:'Link review'}));await userEvent.click(screen.getByRole('button',{name:'Retry decision'}));await screen.findByText(/Recorded accept at identity view version 1/);expect(calls[1]).toBe(calls[0]);
 });
+it('opens a direct case hash only after authentication and follows later related links',async()=>{
+ const s=mockApi();window.location.hash='#cases/'+reviewCase().case_id;render(<App/>);
+ expect(s.urls.some((url:string)=>url.startsWith('/v1/cases/'))).toBe(false);
+ await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await screen.findByTestId('case-id');
+ expect(screen.getByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page');
+ await userEvent.click(screen.getByRole('button',{name:'Leads'}));window.location.hash='#cases/bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';window.dispatchEvent(new HashChangeEvent('hashchange'));
+ await screen.findByTestId('case-id');expect(s.urls.some((url:string)=>url.includes('/v1/cases/bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb'))).toBe(true);
+});
+it('reopens the same related case after navigating from its workspace to Leads without reloading the page',async()=>{
+ const state=mockApi(),original=globalThis.fetch,c=reviewCase();window.history.replaceState(null,'','#cases/'+c.case_id);
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>url.startsWith('/v1/related-cases?')?Response.json(envelope({items:[{...c,priority:'normal'}],total:1,next_cursor:null})):original(url,init)));
+ render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await screen.findByRole('heading',{name:/Case workspace/});await userEvent.type(screen.getByLabelText('Review note'),'Retained case A draft');
+ await userEvent.click(screen.getByRole('button',{name:'Leads'}));expect(await screen.findByRole('heading',{name:'Leads'})).toBeVisible();const link=await screen.findByRole('link',{name:c.title});expect(link).toHaveAttribute('href',window.location.hash);
+ await userEvent.click(link);await waitFor(()=>expect(screen.getByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page'));expect(screen.getByRole('heading',{name:/Case workspace/})).toBeVisible();expect(screen.getByLabelText('Review note')).toHaveValue('Retained case A draft');expect(window.location.hash).toBe('#cases/'+c.case_id);expect(state.urls.filter((url:string)=>url==='/v1/cases/'+c.case_id)).toHaveLength(1);
+});
+
+it('starts an actual-data demonstration in the native case worklist',async()=>{
+ mockApi({noSnapshots:true});const original=globalThis.fetch;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
+  if(url==='/v1/demo/config')return Response.json(envelope({enabled:true,personas:['analyst','reviewer'],data_provenance:'actual_public_hhs',workflow_mode:'demonstration',independent_human_review:false,fictional:false,seeded:false,starting_points:null}));
+  if(url==='/v1/demo/session')return Response.json(envelope({access_token:'actual-token',expires_at:'2026-12-12T12:00:00Z'}));
+  return original(url,init);
+ }));
+ render(<App/>);await userEvent.click(await screen.findByRole('button',{name:'Try demonstration analyst'}));
+ expect(await screen.findByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page');
+ expect(await screen.findByRole('complementary',{name:'Actual public data demonstration'})).toBeVisible();
+ await screen.findByRole('heading',{name:'Case worklist'});
+ await waitFor(()=>expect(screen.queryByText('Loading authorized snapshots…')).toBeNull());
+ expect(screen.queryByText('No authorized published snapshots are available for count analysis')).toBeNull();
+ expect(screen.queryByText(/^0$/)).toBeNull();expect(screen.queryByLabelText('Analytical snapshot')).toBeNull();
+ for(const view of ['Leads','Data health','Providers','Clusters']){
+  await userEvent.click(screen.getByRole('button',{name:view}));
+  expect(screen.getByText('No authorized published snapshots are available for count analysis')).toBeVisible();
+  expect(screen.queryByText(/^0$/)).toBeNull();
+ }
+ for(const view of ['Cases','Provider dossiers','Runs','Link review']){
+  await userEvent.click(screen.getByRole('button',{name:view}));
+  expect(screen.queryByText('No authorized published snapshots are available for count analysis')).toBeNull();
+ }
+});

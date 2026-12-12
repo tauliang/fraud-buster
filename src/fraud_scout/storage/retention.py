@@ -12,11 +12,13 @@ from fraud_scout.references.adapters import Strict,Hash,Text
 
 # Completed catalog objects are retained indefinitely. No evidence deletion policy
 # is implied by the seven-day failed-staging grace period.
+# Nested supplemental artifact descriptors/hashes in review_case, review_event
+# and frozen export_job JSON are scanned recursively by these existing holds.
 REFERENCES=('artifact','dataset_revision','revision_observation','snapshot','snapshot_manifest',
  'snapshot_dependency','artifact_dependency','evidence_bundle','signal','snapshot_signal','rule_evaluation',
  'quality_result','capability_result','analysis_request','query_job','case_signal','review_case','review_event',
- 'export_job','status_context','relationship_snapshot','link_proposal','link_decision',
- 'identity_view_version','link_invalidation','investigation_run','investigation_snapshot','investigation_dependency','case_cluster_pin')
+ 'export_job','independent_round','independent_submission','independent_resolution','independent_command','independent_readiness_binding','status_context','relationship_snapshot','link_proposal','link_decision',
+ 'identity_view_version','link_invalidation','investigation_run','investigation_snapshot','investigation_dependency','case_cluster_pin','provider_dossier','case_provider_pin')
 
 
 class Item(Strict):

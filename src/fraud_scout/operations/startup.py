@@ -20,6 +20,8 @@ def load_settings(env):
     if env.get('DATABASE_URL_FILE'):
         values['DATABASE_URL']=Path(env['DATABASE_URL_FILE']).read_text().strip()
     settings=validate_settings(values)
+    if env.get('FRAUD_SCOUT_PERSON_AUTHORITY_FILE'):
+        settings['person_authority_file']=env['FRAUD_SCOUT_PERSON_AUTHORITY_FILE']
     if settings['auth_mode']!='oidc':raise ValueError('Shared service entrypoint requires OIDC')
     secret=Path(env['FRAUD_SCOUT_CURSOR_SECRET_FILE']).read_bytes()
     if len(secret)<32:raise ValueError('Cursor signing secret must contain at least 32 bytes')
