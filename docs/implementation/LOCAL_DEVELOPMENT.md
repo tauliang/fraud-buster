@@ -37,7 +37,7 @@ Unknown names, nonstring values, missing roots, unsupported modes, nonpositive l
 
 ## PostgreSQL integration tests
 
-Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FRAUD_SCOUT_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
+Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FRAUD_SCOUT_TEST_DATABASE_URL` to a PostgreSQL URI for a disposable database. Use the `postgresql://` form so the intake settings can validate it. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
 
 Use the migration procedure for the intended environment. [Local Compose](../runbooks/local-compose.md) initializes a fictional catalog. The [historical-data demo](../runbooks/REAL_DATA_DEMO.md#prepare-and-launch) applies the complete migration set without seeding. Do not edit previously applied migrations.
 
