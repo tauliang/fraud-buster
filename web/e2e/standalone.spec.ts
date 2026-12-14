@@ -34,6 +34,12 @@ test('standalone source to scoped evidence, independent disagreement, reassessme
  await page.getByRole('button',{name:'Create provider case',exact:true}).click();
  await expect(pane(page).getByRole('heading',{name:/Case workspace/})).toBeFocused();
  const id=(await pane(page).getByTestId('case-id').innerText()).replace('Case ID: ','');
+ const desktop = page.viewportSize()!;
+ await page.setViewportSize({width: 390, height: 844});
+ await expect(pane(page).getByRole('table',{name:'Original released-line calculation',exact:true})).toBeVisible();
+ await expect(pane(page).getByRole('region',{name:'Evidence tracking',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+ await page.setViewportSize(desktop);
  await change(page,'Claim case');await change(page,'Triage case');await change(page,'Start review');
 
  const records=pane(page).getByRole('region',{name:'Evidence tracking',exact:true});

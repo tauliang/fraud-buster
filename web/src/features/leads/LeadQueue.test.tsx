@@ -118,5 +118,5 @@ it('replaces related-case placeholders with authorized case links',async()=>{
  vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>{
   if(url.startsWith('/v1/related-cases?'))return Response.json({contract_version:1,request_id:'fixture',items:[{case_id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',version:2,title:'Actual count review',state:'open',assignee:'analyst',priority:'high',disposition:null}],total:1,next_cursor:null});
   return original(url,init);
- }));render(<LeadQueue snapshotId={SNAPSHOT}/>);expect(await screen.findByText('1 related authorized cases')).toBeVisible();expect(screen.getByRole('link',{name:'Actual count review'})).toHaveAttribute('href','#cases/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');expect(screen.queryByText('Related case count: Not evaluated')).toBeNull();
+ }));render(<LeadQueue snapshotId={SNAPSHOT}/>);expect(await screen.findByText('1 related authorized case')).toBeVisible();expect(screen.getByRole('link',{name:'Actual count review'})).toHaveAttribute('href','#cases/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');expect(screen.queryByText('Related case count: Not evaluated')).toBeNull();
 });

@@ -11,7 +11,7 @@ import {InvestigationAssessment} from './InvestigationAssessment';
 import {IndependentReview} from './IndependentReview';
 import {ExportPanel} from './ExportPanel';
 
-export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
+export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdated?:()=>void}):ReactElement{
  const initial=useResource(caseId,signal=>request('/v1/cases/'+encodeURIComponent(caseId),caseSchema,{signal}));
  const identity=useResource('identity',signal=>api.session(signal));
  const [value,setValue]=useState<Case>();const [after,setAfter]=useState(0);const [auditAttempt,setAuditAttempt]=useState(0);
@@ -23,14 +23,14 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  const sentDraft=useRef('');
  useEffect(()=>{if(initial.data){setValue(initial.data);}},[initial.data]);
  useEffect(()=>{if(value)heading.current?.focus();},[value===undefined]);
- async function reload(isConflict=false){setBusy(true);setError('');try{const latest=await request('/v1/cases/'+encodeURIComponent(caseId),caseSchema);setValue(latest);setAuditAttempt(n=>n+1);setLatestLoaded(isConflict);setNotice('Latest case version '+latest.version+' loaded; compare the notes and audit before reapplying.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function reload(isConflict=false){setBusy(true);setError('');try{const latest=await request('/v1/cases/'+encodeURIComponent(caseId),caseSchema);setValue(latest);onCaseUpdated?.();setAuditAttempt(n=>n+1);setLatestLoaded(isConflict);setNotice('Latest case version '+latest.version+' loaded; compare the notes and audit before reapplying.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  useEffect(()=>{if(latestLoaded)reapply.current?.focus();},[latestLoaded]);
  async function send(command:Command){
   setBusy(true);setError('');setPending(command);
   try{
    const {type,...upload}=command;
    const result=await request('/v1/cases/'+encodeURIComponent(caseId)+(type==='attach_supplement'?'/supplements':'/events'),caseSchema,{method:'POST',body:JSON.stringify(type==='attach_supplement'?upload:command)});
-   setInvalidated(value?.state==='ready_for_external_review'&&!!value.approval_basis_hash&&!result.approval_basis_hash);setValue(result);setPending(undefined);setConflict(false);setLatestLoaded(false);setNotice('Command recorded at case version '+result.version);setAuditAttempt(n=>n+1);
+   setInvalidated(value?.state==='ready_for_external_review'&&!!value.approval_basis_hash&&!result.approval_basis_hash);setValue(result);onCaseUpdated?.();setPending(undefined);setConflict(false);setLatestLoaded(false);setNotice('Command recorded at case version '+result.version);setAuditAttempt(n=>n+1);
    if(command.type==='add_note'&&JSON.stringify(drafts.current)===sentDraft.current){setNote('');setInterpretation('');setEvidenceRequest('');setCorrection('');}
   }catch(e){const failure=e as APIError;setError(failure.message);if(failure.status===412){setConflict(true);setLatestLoaded(false);}else if(failure.status<500)setPending(undefined);}finally{setBusy(false);}
  }
@@ -48,7 +48,7 @@ export function CaseWorkspace({caseId}:{caseId:string}):ReactElement{
  const canMemberReview=!!person?.roles.includes('reviewer')&&value.state==='in_review'&&!!value.cluster_refs?.length;
  const disabled=busy||!!pending||!reason.trim();
  const noteText=[note.trim()?'Factual observation: '+note:'',interpretation.trim()?'Interpretation: '+interpretation:'',evidenceRequest.trim()?'Evidence request: '+evidenceRequest:''].filter(Boolean).join('\n');
- return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee}</p><p>Operational priority: {value.priority??'normal'}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
+ return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee||'Unassigned'}</p><p>Operational priority: {value.priority??'normal'}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
  {value.signals.map(item=><div key={item.signal_id}><p>Pinned snapshot: {item.snapshot_id}</p><p>Pinned bundle: {item.bundle_id}</p><p>{item.scope.program} · {item.scope.provider_role} · {item.scope.dataset} · {item.signal.start_month} – {item.signal.end_month}</p><button onClick={()=>setSelected(item.signal_id)}>Inspect attached {item.signal.subject.code} through {item.signal.end_month}</button></div>)}
  {value.cluster_refs?.map(item=><div key={item.snapshot_id}><p>Pinned cluster snapshot: {item.snapshot_id}</p><ClusterWorkspace pinnedSnapshot={item.snapshot_id}/></div>)}
  {value.provider_refs?.map(item=><ProviderDossiers key={item.dossier_id} pinnedDossier={item.dossier_id}/>)}
