@@ -1,17 +1,17 @@
 # Local development
 
-Use Python 3.12.14 and uv 0.12.22. The project supports the Python 3.12 minor series, and `.python-version` pins the runtime used for qualification. Install uv using its documented installation method, then run:
+For a quick demonstration, use [Docker Compose](../runbooks/local-compose.md). For development, install uv 0.12.22 and [PostgreSQL 14](#postgresql-integration-tests). The standard test suite runs with synthetic data and requires no HHS downloads. Use the same Python and model dependency locks as [CI](../../.github/workflows/ci.yml).
 
 ```sh
 uv python install 3.12.14
 uv sync --locked --python 3.12.14
+uv pip install --require-hashes -r requirements/models.lock
 uv pip check
-uv run --locked python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
+export DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
+uv run --locked --no-sync python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
 ```
 
-`uv.lock` records exact versions and distribution hashes for the complete dependency graph. CI installs this lock, including development dependencies, and requires at least 80% branch-aware coverage. GitHub Actions are pinned by commit. `deploy/runtime-image.txt` records the official Python 3.12.14 slim-bookworm image by manifest digest for later container work; CI qualifies the Linux runtime with uv, not a deployment image build.
-
-The integration fixture writes synthetic Parquet, runs a dbt table model inside a Dagster asset, closes the writer and reads the persisted result through DuckDB. It needs no HHS downloads, PostgreSQL server or live network service. Set `DO_NOT_TRACK=1` and `DBT_SEND_ANONYMOUS_USAGE_STATS=false` to disable dependency telemetry while testing.
+Keep `--no-sync` on this command so uv preserves the separately locked model dependencies. Repeat the model installation after a fresh sync. CI runs the Docker lifecycle tests in a separate job and checks the [browser workspace](../../web/README.md) with Node 24.19.0.
 
 ## Settings
 
@@ -19,9 +19,9 @@ The integration fixture writes synthetic Parquet, runs a dbt table model inside 
 
 Required settings are `HHS_DATA_ROOT`, `FRAUD_SCOUT_BUILD_ROOT`, `FRAUD_SCOUT_ARTIFACT_ROOT`, `DATABASE_URL`, `FRAUD_SCOUT_AUTH_MODE`, `FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT` and `FRAUD_SCOUT_SPILL_LIMIT`.
 
-All three roots must be existing absolute local directories, with no overlap after symlink resolution. Create directories before validation. Object-storage roots will be added with the storage adapter in iteration 15. Memory and spill quantities are positive whole numbers with `KiB`, `MiB` or `GiB` suffixes. Validation requires each budget to leave measured memory/disk headroom at startup; workers will enforce the actual execution budgets in later iterations.
+All three roots must be existing absolute local directories, with no overlap after symlink resolution. Create directories before validation. Memory and spill quantities are positive whole numbers with `KiB`, `MiB` or `GiB` suffixes. Validation requires each budget to leave measured memory/disk headroom at startup.
 
-Local mode accepts literal loopback addresses and `localhost`. Shared mode uses `FRAUD_SCOUT_AUTH_MODE=oidc`, with an HTTPS issuer, audience and HTTPS JWKS URL. The later API must validate tokens; the shared deployment must provide TLS. Configuration validation alone does not authenticate requests.
+Local mode accepts literal loopback addresses and `localhost`. Shared mode uses `FRAUD_SCOUT_AUTH_MODE=oidc`, with an HTTPS issuer, audience and HTTPS JWKS URL. The API checks tokens and the shared deployment requires TLS. Configuration validation alone does not authenticate requests.
 
 Defaults: four analytics threads, one build, 60-second query timeout, 10,000 result rows and 100 MiB query output. Query settings can lower those ceilings. Catalog polling defaults to disabled with a 604800-second interval; an enabled setting is still configuration, not an active scheduler. OIDC key-cache duration defaults to 3600 seconds and can only be lowered.
 
@@ -39,9 +39,7 @@ Unknown names, nonstring values, missing roots, unsupported modes, nonpositive l
 
 Install PostgreSQL 14 binaries (`initdb`, `pg_ctl`) on PATH, then run the normal test command. Catalog tests create and stop a private temporary cluster using a Unix socket and apply the migration in an isolated schema per test. If binaries are unavailable, explicitly set `FRAUD_SCOUT_TEST_DATABASE_URL` to a disposable PostgreSQL database. Never point it at a real case database. Missing database prerequisites fail the tests rather than skip them. CI provisions a digest-pinned PostgreSQL 14.23 service.
 
-Apply `migrations/001_catalog.sql` once in a transaction, in the application schema. These are forward migrations, not an idempotent startup script. Schema migration privileges belong to the operator; application writes use the repository interfaces.
-
-Apply `migrations/002_quality_payloads.sql` after 001 for versioned quality artifacts and capability payloads. Integration fixtures apply all migrations in lexical order. Legacy rows are retained, but quality rows without a verified assessment artifact remain unavailable through the new repository reader.
+Use the migration procedure for the intended environment. [Local Compose](../runbooks/local-compose.md) initializes a fictional catalog. The [historical-data demo](../runbooks/REAL_DATA_DEMO.md#prepare-and-launch) applies the complete migration set without seeding. Do not edit previously applied migrations.
 
 ## Local artifact publication
 
