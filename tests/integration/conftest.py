@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from urllib.parse import quote
 from uuid import uuid4
 
 import psycopg
@@ -27,7 +28,9 @@ def postgres_url():
         subprocess.run(["pg_ctl", "-D", str(data), "-l", str(root / "server.log"), "-o", f"-h '' -k {root}", "-w", "start"],
                        check=True, capture_output=True, text=True)
         try:
-            yield f"host={root} dbname=postgres user=postgres"
+            # The intake settings require a URI. libpq decodes the socket
+            # directory in the host field, keeping this cluster off TCP.
+            yield f"postgresql://postgres@{quote(str(root), safe='')}/postgres"
         finally:
             subprocess.run(["pg_ctl", "-D", str(data), "-m", "fast", "-w", "stop"], check=True, capture_output=True)
 

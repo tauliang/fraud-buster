@@ -1,27 +1,39 @@
-# Actual public HHS data demonstration
+# Review historical HHS screening leads
 
-The `review-demo` launcher displays native provider dossiers admitted by the
-bounded screening importer. Data provenance is `actual_public_hhs`; workflow
-mode is `demonstration`; `independent_human_review` is always `false`. Historical
-service-month aggregates do not establish current billing, fraud, improper
-payments, loss, service units, payer state or adjudication. Unavailable models,
-peer qualification and external records remain explicit gaps.
+Use this walkthrough to show how an analyst can trace a change in released claim
+lines to the publisher's data, document an alternative explanation and preserve
+the evidence for follow-up. The 24 selected records are leads. The aggregates
+cannot establish current billing, service units, adjudication, payer state,
+fraud, improper payments or loss.
 
-The launcher never imports, migrates, resets or seeds data. Prepare the isolated
-runtime first, complete [screening intake](SCREENING_INTAKE.md), and retain its
-native receipt outside Git. No HTTP registration or test routes are installed.
-The unchanged fictional local profile remains a separate evaluation option.
+**Before you start**, confirm you have the original Medicaid spending Parquet,
+the seven frozen [screening inputs and their trusted digests](SCREENING_INTAKE.md),
+and the matching selection metadata. The repository alone cannot reconstruct
+this intake. For a rehearsal without those files, use the
+[fictional local demo](local-compose.md).
 
 ## Operator configuration
 
-Keep configuration, source files, CAS artifacts, receipts, database credentials,
-exports and recordings outside the checkout. Use canonical absolute nonsymlink
-paths and existing disjoint raw/build/artifact directories. Database and cursor
-secret files must have mode `0600`; the cursor secret needs at least 32 bytes.
-The server generates its RSA token key in memory at startup; it never reads,
-writes or prints a JWT signing key. Tokens expire after 30 minutes. Restarting invalidates previous demo tokens.
+Use a dedicated local PostgreSQL database. As the role that will run the demo,
+create an empty schema once in that database.
 
-Create a private JSON configuration like this, substituting operator-owned paths:
+```sql
+CREATE SCHEMA screening_demo;
+```
+
+Keep operator files outside the checkout. Replace `/private/operator` in both
+JSON files and the shell commands with the same canonical absolute directory.
+Replace `/absolute/checkout` with the checkout's absolute path. Avoid symlinks.
+Create disjoint directories for readable `raw`, writable `build` and writable
+`artifacts`. Prepare two private files with mode `0600` under `secrets/`.
+
+- `database_url` holds the PostgreSQL URI for the isolated database. Use literal
+  host `127.0.0.1`, with no query parameters or fragment.
+- `cursor_secret` holds at least 32 random bytes. The server generates a separate
+  RSA signing key in memory. Demo tokens expire after 30 minutes or a restart.
+
+Save the [intake configuration](SCREENING_INTAKE.md#operator-configuration) as
+`intake.json` and the following as `review-demo.json` in the operator directory.
 
 ```json
 {
@@ -36,112 +48,152 @@ Create a private JSON configuration like this, substituting operator-owned paths
   },
   "database_url_file": "/private/operator/secrets/database_url",
   "cursor_secret_file": "/private/operator/secrets/cursor_secret",
-  "owner_file": "/private/operator/runtime/owner.json",
+  "schema": "screening_demo",
   "receipt_path": "/private/operator/intake-receipt.json",
   "provider_source_roots": ["/private/operator/raw"],
   "cohort": "hhs-screen-2026-12-11",
   "port": 8093,
-  "frontend_root": "/absolute/checkout/web/dist",
-  "data_scopes": [
-    {"dataset":"hcpcs","program":"Medicaid","provider_role":"billing","cohort":"hhs-screen-2026-12-11"},
-    {"dataset":"enrollment","program":"Medicaid","provider_role":"provider","cohort":"hhs-screen-2026-12-11"},
-    {"dataset":"revoked","program":"Medicare","provider_role":"provider","cohort":"hhs-screen-2026-12-11"}
-  ]
+  "frontend_root": "/absolute/checkout/web/dist"
 }
 ```
 
-The primary `hcpcs/Medicaid/billing` scope is required. The other two scopes are
-optional and needed only for separately attached enrollment/revocation context.
-All scopes use the explicit cohort above; extra scopes and request-supplied
-roles, scopes or person IDs are refused. Both personas and readiness use the same
-bounded server configuration. Without `data_scopes`, only the primary scope is
-minted; a case with additional context then correctly fails whole-case access.
+Both configurations default to the primary `hcpcs/Medicaid/billing` scope.
+For separately attached reference evidence, add the same approved
+[`data_scopes` entries](SCREENING_INTAKE.md#operator-configuration) to both.
+Readiness and both personas require access to the entire case. HTTP requests
+cannot add roles, scopes or verified person identities. The launcher fixes
+authentication and bind settings and disables person-authority mappings.
 
-The adopted database must have literal host `127.0.0.1`, port `55493`, database
-`fraud_scout_epic93`, and matching owner metadata with purpose
-`epic93-owned-isolated-ui-demo` and the current operator UID. Database URI query
-parameters are refused. Alternatively specify `schema` with a dedicated safe
-identifier, omit `owner_file`, and use an explicit loopback database URI. Never
-reuse `public` or an arbitrary nonempty schema. Bootstrap refuses unknown schema
-contents. The same connection factory pins the selected schema on every API and
-worker acquisition.
-
-Configuration fields are strict. Only resource limits and the three storage
-roots belong in `settings`; authentication and bind settings are fixed by the
-launcher. `person_authority_file`, `person_authority`, and environment authority
-mappings cannot enable human qualification. The factory also removes authority
-adapters from injected settings/services without modifying the original app's
-configuration. The two demonstration accounts are never represented as two
-verified people.
+The alternative `owner_file` mode is separate from this procedure. It requires
+the current operator UID, purpose `epic93-owned-isolated-ui-demo` and the owned
+database `fraud_scout_epic93` at `127.0.0.1:55493`. Keep the dedicated
+`screening_demo` schema throughout this walkthrough.
 
 ## Prepare and launch
 
-From the checkout, with the project Python environment active, prepare only the
-owned database/schema using `load_demo_config`, its `connection_factory`, and
-`bootstrap_local(connection, settings)`. The loader supplies the repository's
-migration directory. Applied migration checksums must remain intact. Set up the
-source intake using the same roots, schema and fixed operator subject; its
-receipt must account for every one of the 24 accepted/duplicate records with no
-failures. Replaying intake preserves case work and reports duplicates.
-
-Build the frontend once, then launch the app:
+**1. Build the UI first.** From the checkout root, use uv and a Node.js version
+supported by [web/package.json](../../web/package.json). The demo configuration
+loader checks the frontend directory before opening a database connection.
 
 ```sh
-cd web
-npm ci
-npm run build
-cd ..
-fraud-scout import-screen --config /private/operator/intake.json --receipt /private/operator/intake-receipt.json
-fraud-scout review-demo --config /private/operator/review-demo.json
+export SCOUT_DEMO_DIR=/private/operator
+uv sync --locked --python 3.12.14
+npm --prefix web ci
+npm --prefix web run build
 ```
 
-Use a supported Node runtime from `web/package.json`. The optional
-`frontend_root` serves compiled assets after API/demo/health routes. Omitting it
-leaves an API-only app. The CLI always binds literal `127.0.0.1`; proxy-header
-trust is disabled. Host validation and peer-address loopback checks protect the
-unauthenticated demo configuration/token routes. Port `8080` is refused to avoid
-replacing an ordinary local service; choose a confirmed-free dedicated port.
+**2. Check both configurations and apply migrations.** Run this in the same
+shell. It checks the selected schema before applying checksum-pinned migrations.
+Stop on any error. The general local bootstrap command seeds fictional data,
+so this procedure calls only the migration functions.
 
-The CLI manages one existing query/export worker in its application lifespan,
-with the exact validated settings and connection factory. Do not start a second
-worker for this runtime. Press Ctrl-C in this launcher to stop the API and its
-owned worker; do not kill unrelated PostgreSQL or application processes.
+```sh
+.venv/bin/python - <<'PY'
+from os import environ
+from pathlib import Path
+from fraud_scout.operations.bootstrap import bootstrap_local, verify_migrations
+from fraud_scout.operations.review_demo import connection_factory, load_demo_config
+from fraud_scout.operations.screening_intake import load_intake_config
 
-`/health/ready` returns 503 unless migrations, the native receipt, all ordered
-case/dossier pins and bounded artifacts, current case scopes, external raw-root
-access, and worker heartbeat pass. It never trusts a receipt count alone or falls
-back to fictional data. Full original-source verification happens at admission
-and material export. Legitimate claim, triage, assessment and reopen actions do
-not invalidate the original intake identity.
+root = Path(environ["SCOUT_DEMO_DIR"])
+demo, _ = load_demo_config(root / "review-demo.json")
+intake = load_intake_config(root / "intake.json")
+for key in ("database_url", "schema", "raw_root", "build_root", "artifact_root"):
+    if demo[key] != intake["settings"].get(key):
+        raise SystemExit(f"Configurations disagree on {key}")
+if demo["schema"] != "screening_demo" or demo["cohort"] != intake["cohort"]:
+    raise SystemExit("Check the dedicated schema and cohort")
+if demo["provider_source_roots"] != list(map(Path, intake["provider_source_roots"])):
+    raise SystemExit("Check source read permissions")
+
+def scope_set(scopes):
+    return {frozenset(scope.items()) for scope in scopes}
+
+if scope_set(demo["demo_data_scopes"]) != scope_set(intake["actor"]["data_scopes"]):
+    raise SystemExit("Check the approved scopes for each configuration")
+if demo["intake_receipt"] != root / "intake-receipt.json":
+    raise SystemExit("Check the intake receipt path")
+if not (demo["frontend_root"] / "index.html").is_file():
+    raise SystemExit("Build the frontend first")
+
+connect = connection_factory(demo)
+with connect() as db:
+    if db.execute("SELECT current_schema()").fetchone()[0] != "screening_demo":
+        raise SystemExit("Check schema existence and permissions")
+    result = bootstrap_local(db, demo)
+    verify_migrations(db, demo)
+    print(result)
+PY
+```
+
+**3. Admit the selection once.** The importer checks the full original source.
+Allow time for this step before the meeting. On an empty schema expect 24
+accepted records and zero failures. Stop if the command fails. For an existing
+intake use the [separate replay receipt](SCREENING_INTAKE.md#run-and-replay)
+to preserve the successful readiness receipt.
+
+```sh
+.venv/bin/fraud-scout import-screen --config "$SCOUT_DEMO_DIR/intake.json" --receipt "$SCOUT_DEMO_DIR/intake-receipt.json"
+```
+
+**4. Start the server.** On subsequent runs with a prepared intake, set
+`SCOUT_DEMO_DIR` in the current shell and start here. The launcher serves the
+built UI and runs one query/export worker. It never migrates, imports, seeds
+or resets cases. Press Ctrl-C in this terminal to stop both services.
+
+```sh
+.venv/bin/fraud-scout review-demo --config "$SCOUT_DEMO_DIR/review-demo.json"
+```
+
+Check readiness in a second terminal. Use the configured port if you changed it.
+
+```sh
+curl --fail --show-error http://127.0.0.1:8093/health/ready
+```
+
+Wait for HTTP 200 and confirm `data_provenance` is `actual_public_hhs`,
+`workflow_mode` is `demonstration` and `independent_human_review` is `false`.
+A 503 can indicate a missing worker heartbeat, unavailable
+raw data, migration or receipt mismatch, damaged artifacts, mismatched case
+or dossier identities, or insufficient scope. Health checks inspect all 24
+cases. Full source verification occurs at intake and material export. The
+launcher binds only to `127.0.0.1`, rejects port `8080` and checks the host and
+peer address. Keep the unauthenticated demo sign-in local.
 
 ## Browser walkthrough and recording
 
-Open `http://127.0.0.1:8093`, choose a demonstration persona, and begin at Cases.
-Claim an unassigned intake case, inspect the pinned provider dossier, draft a
-records request, attach an independently reproduced provisional context exhibit,
-and record an assessment with a reason prefixed `Demonstration:`. Draft requests
-send nothing. No automatic provider contact or report-URL fetch occurs.
+1. Open [the local app](http://127.0.0.1:8093), verify the **Actual public HHS
+   data** label and choose **Try demonstration analyst**. **Cases** opens on
+   **All authorized cases**. A fresh intake shows 24 unassigned cases.
+2. Enter `T1021` in **HCPCS code** and `2022-05` in **Window end month**.
+   Choose **Apply case filters** and open the matching case. Compare the three
+   scoring months with the previous six months. Expand **Publisher source
+   coordinates** to show where the released lines came from.
+3. On an unassigned case, enter a **Decision rationale** beginning with
+   `Demonstration:` before each action. Choose **Claim case**, **Triage case**
+   and **Start review** in sequence. If the case is already in review, show its
+   history. Intake replay preserves earlier work.
+4. Under **Tracked evidence requests**, ask whether billing or reporting
+   practices changed. Enter the records needed, a demonstration owner and a
+   new decision rationale. Choose **Save request draft**. Drafts send nothing.
+5. Under **Investigation assessments**, separate observed counts from your
+   interpretation. Record alternative explanations, evidence gaps and what
+   would resolve them. Keep the outcome `unresolved` and use **Record provider
+   assessment** with a demonstration rationale. Show the verified-person
+   requirement. Switching accounts cannot qualify a second reviewer.
+6. Choose **Request pinned export**, then **Refresh export** until complete.
+   Use **Download verified readable summary** when available or **Download
+   verified export** for the packet. Check the pinned case version and the
+   limits on what the evidence supports.
 
-Keep the original nine-month released-line calculation and limitations visible.
-Expand **Publisher source coordinates** or **Technical coverage and provenance**
-when needed; the bounded source preview does not replace the full pinned row map.
-Infinity's original U0003 window precedes the dated action; a later post-action
-exhibit has its own scope/window and does not rewrite that origin. T1021 peer
-intensity is a provisional within-cell lines/beneficiary ratio, not hours, visits,
-units or a sum of unique beneficiaries. Native row-map cells contain released
-lines and do not supply that beneficiary denominator.
+If you have independently reproduced supplemental exhibits, attach them as
+provisional records before the assessment and explain their limits. The T1021 peer
+ratio uses lines per beneficiary within a cell. It cannot establish visits,
+hours or unique beneficiaries across months. For U0003, the original window
+precedes the dated action. Keep any later activity in a separate exhibit with
+its own dates and scope.
 
-Use the independent-review controls to show the missing verified-person mapping
-gate candidly. Successful qualified two-person agreement/disagreement belongs in
-isolated behavioral fixtures with explicit synthetic attestations. The actual
-runtime cannot complete qualified independent human review, regardless of account
-switching. Freeze/download an unresolved investigation packet and read its
-acceptance-time qualification and evidence gaps without claiming a finding.
-
-Record only the viewport and narration after sign-in. Keep tokens, developer
-tools, session responses and secrets out of the recording. Store video,
-transcript/narration, native receipts and resulting exports in the private demo
-directory. Record the exact code commit, configuration identity and reproduction
-commands alongside private media. A post-recording code fix requires revalidation
-and refreshed media as appropriate; do not commit private source or recording
-contents to establish provenance.
+Record only the signed-in viewport and narration. Keep tokens, session
+responses, developer tools and secrets off screen. Store exports, recordings,
+transcripts, receipts, commit and reproduction steps outside Git. Recheck the
+walkthrough and refresh affected media after changes.

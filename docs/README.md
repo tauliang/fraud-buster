@@ -1,13 +1,25 @@
 # Fraud Scout documentation
 
-Start with the [software architecture](architecture/ARCHITECTURE.md), then use the [detailed design specifications](design/README.md) for module contracts and acceptance criteria.
+[Executive brief](EXECUTIVE_BRIEF.md) · [10-minute case review](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) · [Project overview](../README.md)
 
-- [Implementation plans](plan/README.md): 18 iterations from source foundation to a qualified analyst pilot and conditional extensions.
-- [Data pipelines](architecture/DATA_PIPELINES.md): ingestion, quality gates, lineage, retries, publication and backfills.
-- [Detection and analyst review](architecture/DETECTION_AND_REVIEW.md): rules, model prerequisites, evidence and case workflow.
-- [Open source tools](architecture/OPEN_SOURCE_TOOLS.md): recommended stack and alternatives.
-- [Initial HHS data review](evidence/hhs-initial-review.md): source coverage and observed quality limitations.
-- [Investigation plan](evidence/INVESTIGATION_PLAN.md): hypotheses, analysis prerequisites and review approach.
-- [Source manifest](evidence/hhs-source-manifest.json): pinned release URLs, sizes and verified hashes.
+## Choose a starting point
 
-These documents describe a proposed application. Source datasets and runtime artifacts remain outside Git. The source manifest’s relative `local_path` values refer to the original HHS data workspace, not files bundled in this repository.
+| I want to… | Start here |
+| --- | --- |
+| Evaluate the case for a pilot | [Decision and evidence](EXECUTIVE_BRIEF.md) · [Investigator evaluation](runbooks/pilot.md) · [Outstanding acceptance criteria](implementation/1210_ACCEPTANCE.md#remaining-outcome-gates) |
+| Walk through a case without source files | [Local fictional demo](runbooks/local-compose.md) · [Docker verification](implementation/EPIC19.md) |
+| Rehearse the 24 historical cases | [Required private inputs](runbooks/SCREENING_INTAKE.md) · [Setup and walkthrough](runbooks/REAL_DATA_DEMO.md) · [Intake and replay results](implementation/EPIC93.md) |
+| Check what a reviewer can see or approve | [Review workflow](design/EPIC93_REVIEW_WORKFLOW.md) · [Independent identities and disclosure](design/INDEPENDENT_REVIEW_AUTHORITY.md) |
+| Trace a screening result | [HHS source manifest](evidence/hhs-source-manifest.json) · [Initial data review](evidence/hhs-initial-review.md) · [Recorded investigation](investigations/tryharder/README.md) |
+| Assess models and networks | [Investigation protocol](design/TRYHARDER_INVESTIGATION.md) · [Campaign runbook](runbooks/tryharder-investigation.md) · [Measured limits](implementation/1210_ACCEPTANCE.md#current-full-data-attempt) |
+
+## Build and operate
+
+The React workspace calls a FastAPI service. PostgreSQL holds application state. Dagster, DuckDB, Parquet and dbt support batch processing. See the [architecture](architecture/ARCHITECTURE.md), [data pipelines](architecture/DATA_PIPELINES.md), [detection and analyst review](architecture/DETECTION_AND_REVIEW.md) and [tool decisions](architecture/OPEN_SOURCE_TOOLS.md).
+
+- [Python setup](implementation/LOCAL_DEVELOPMENT.md) · [Browser setup](../web/README.md) · [Automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml)
+- [Shared deployment and recovery](runbooks/deployment.md) · [Analysis dispatcher](runbooks/shared-analysis.md) · [Deployment configuration](../deploy/compose.yaml)
+- [Monetary analysis](runbooks/monetary.md) · [Model evaluation](runbooks/models.md) · [Provider linkage](runbooks/linkage.md)
+- [Detailed designs](design/README.md) · [19 implementation iterations and subsequent work](plan/README.md) · [Initial investigation plan](evidence/INVESTIGATION_PLAN.md)
+
+Designs describe intended behavior. Dated verification reports record what ran and what remains open. Keep source data, recordings, review packets and runtime artifacts outside the checkout. The manifest’s `local_path` values refer to the original external workspace.

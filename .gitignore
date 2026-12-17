@@ -38,3 +38,11 @@ pilot-results/
 *.arrow
 *.feather
 *.tsv
+
+# Review recordings can contain case data and private workspace details.
+*.mp4
+*.mov
+*.webm
+*.m4a
+*.wav
+*.aiff

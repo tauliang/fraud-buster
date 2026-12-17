@@ -113,3 +113,108 @@ it('starts an actual-data demonstration in the native case worklist',async()=>{
   expect(screen.queryByText('No authorized published snapshots are available for count analysis')).toBeNull();
  }
 });
+
+it('opens every authorized demo case, pages through claims and restores normal sign-in defaults', async () => {
+  mockApi({noSnapshots: true});
+  const original = globalThis.fetch;
+  const worklistRequests: URLSearchParams[] = [];
+  const unassigned = {...reviewCase(), title: 'Unassigned screening lead', priority: 'normal', assignee: ''};
+  const claimed = {...reviewCase(), case_id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb', title: 'Claimed screening lead', priority: 'high', assignee: 'other-analyst'};
+  let actualDemo = true;
+
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/v1/demo/config') {
+      const personas = ['analyst', 'reviewer'];
+      return Response.json(envelope(actualDemo ? {
+        enabled: true, personas, data_provenance: 'actual_public_hhs',
+        workflow_mode: 'demonstration', independent_human_review: false,
+        fictional: false, seeded: false, starting_points: null,
+      } : {enabled: true, personas, fictional: true}));
+    }
+    if (url === '/v1/demo/session') {
+      return Response.json(envelope({access_token: 'demo-token', expires_at: '2026-12-12T12:00:00Z'}));
+    }
+    if (url.startsWith('/v1/cases?')) {
+      const params = new URL(url, 'http://localhost').searchParams;
+      worklistRequests.push(params);
+      if (params.get('view') === 'mine') {
+        return Response.json(envelope({items: [], total: 0, next_cursor: null}));
+      }
+      if (params.get('view') === 'unassigned') {
+        return Response.json(envelope({items: [unassigned], total: 1, next_cursor: null}));
+      }
+      const next = params.get('cursor') === 'next';
+      return Response.json(envelope({items: [next ? claimed : unassigned], total: 2, next_cursor: next ? null : 'next'}));
+    }
+    return original(url, init);
+  }));
+
+  render(<App/>);
+  await userEvent.click(await screen.findByRole('button', {name: 'Try demonstration analyst'}));
+  expect(await screen.findByRole('link', {name: unassigned.title})).toBeVisible();
+  expect(screen.getByLabelText('Worklist view')).toHaveDisplayValue('All authorized cases');
+  expect(worklistRequests[0].has('view')).toBe(false);
+  expect(screen.getByRole('table', {name: 'Authorized cases'})).toBeVisible();
+  expect(screen.getByRole('columnheader', {name: 'Assignee'})).toBeVisible();
+  expect(screen.getByRole('cell', {name: 'Unassigned'})).toBeVisible();
+  await userEvent.click(screen.getByRole('button', {name: 'Next case page'}));
+  expect(await screen.findByRole('link', {name: claimed.title})).toBeVisible();
+  expect(worklistRequests.at(-1)?.get('cursor')).toBe('next');
+  expect(screen.getByRole('cell', {name: 'other-analyst'})).toBeVisible();
+  await userEvent.selectOptions(screen.getByLabelText('Worklist view'), 'unassigned');
+  await userEvent.click(screen.getByRole('button', {name: 'Apply case filters'}));
+  expect(await screen.findByRole('link', {name: unassigned.title})).toBeVisible();
+  expect(worklistRequests.at(-1)?.get('view')).toBe('unassigned');
+  expect(worklistRequests.at(-1)?.has('cursor')).toBe(false);
+  expect(screen.getByText('1 authorized case')).toBeVisible();
+
+  actualDemo = false;
+  await userEvent.click(screen.getByRole('button', {name: 'Sign out'}));
+  await userEvent.click(await screen.findByRole('button', {name: 'Try fictional analyst'}));
+  await userEvent.click(await screen.findByRole('button', {name: 'Cases'}));
+  expect(await screen.findByText('No authorized cases match these filters.')).toBeVisible();
+  expect(screen.getByLabelText('Worklist view')).toHaveDisplayValue('Assigned to me');
+  expect(worklistRequests.at(-1)?.get('view')).toBe('mine');
+});
+
+it('updates the filtered worklist after a claim without losing the open case', async () => {
+  mockApi({noSnapshots: true});
+  const original = globalThis.fetch;
+  let item = {...reviewCase(), assignee: '', priority: 'normal'};
+  const path = '/v1/cases/' + item.case_id;
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (url.startsWith('/v1/cases?')) {
+      const view = new URL(url, 'http://localhost').searchParams.get('view');
+      const visible = view === 'mine' ? !!item.assignee : view === 'unassigned' ? !item.assignee : true;
+      return Response.json(envelope({items: visible ? [item] : [], total: visible ? 1 : 0, next_cursor: null}));
+    }
+    if (url === path) return Response.json(envelope(item));
+    if (url === path + '/events' && init.method === 'POST') {
+      if (JSON.parse(String(init.body)).type === 'claim') {
+        item = {...item, assignee: 'fictional-analyst', version: item.version + 1};
+      }
+      return Response.json(envelope(item));
+    }
+    return original(url, init);
+  }));
+
+  render(<App/>);
+  await userEvent.click(screen.getByRole('button', {name: 'Use configured local identity'}));
+  await userEvent.click(await screen.findByRole('button', {name: 'Cases'}));
+  expect(screen.getByLabelText('Worklist view')).toHaveDisplayValue('Assigned to me');
+  await userEvent.selectOptions(screen.getByLabelText('Worklist view'), 'unassigned');
+  await userEvent.click(screen.getByRole('button', {name: 'Apply case filters'}));
+  await userEvent.click(await screen.findByRole('link', {name: item.title}));
+  expect(await screen.findByText('Assignee: Unassigned')).toBeVisible();
+  await userEvent.type(await screen.findByLabelText('Decision rationale'), 'Demo review');
+  await userEvent.click(screen.getByRole('button', {name: 'Claim case'}));
+
+  expect(await screen.findByText('Assignee: fictional-analyst')).toBeVisible();
+  expect(await screen.findByText('No authorized cases match these filters.')).toBeVisible();
+  expect(screen.getByLabelText('Worklist view')).toHaveDisplayValue('Unassigned');
+  expect(screen.queryByRole('link', {name: item.title})).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Worklist view'), 'mine');
+  await userEvent.click(screen.getByRole('button', {name: 'Apply case filters'}));
+  expect(await screen.findByRole('cell', {name: 'fictional-analyst'})).toBeVisible();
+  expect(screen.getByRole('cell', {name: '2'})).toBeVisible();
+});

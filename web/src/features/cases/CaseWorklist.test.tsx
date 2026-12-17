@@ -9,7 +9,7 @@ function fixture(){
 }
 it('filters assigned work, paginates stably and follows an actual case link',async()=>{
  const s=fixture(),open=vi.fn();render(<CaseWorklist onCaseOpened={open}/>);
- await screen.findByText('2 authorized cases');expect(screen.getByText(/Individual lead provider\/code\/window filters/)).toBeVisible();expect(s.urls[0]).toContain('view=mine');
+ await screen.findByText('2 authorized cases');expect(screen.getByText(/Provider, code and month filters/)).toBeVisible();expect(s.urls[0]).toContain('view=mine');
  await userEvent.click(screen.getByRole('button',{name:'Next case page'}));expect(s.urls.at(-1)).toContain('cursor=signed-cursor');
  await userEvent.click(screen.getByRole('button',{name:'First case page'}));
  await userEvent.selectOptions(screen.getByLabelText('Worklist view'),'unassigned');await userEvent.selectOptions(screen.getByLabelText('Case state'),'closed');await userEvent.selectOptions(screen.getByLabelText('Work priority'),'high');await userEvent.selectOptions(screen.getByLabelText('Case disposition'),'no_issue');

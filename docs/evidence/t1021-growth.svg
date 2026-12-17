@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="972" height="332" viewBox="0 0 972 332" role="img" aria-labelledby="title description">
+  <title id="title">Monthly released Medicaid claim lines for one billing provider, T1021</title>
+  <desc id="description">The median of the six baseline months was 13,921.5. Counts for March, April and May 2022 were 85,687, 99,371 and 95,899. Each exceeded the screening threshold of 55,686. The vertical scale starts at zero.</desc>
+  <rect width="972" height="332" fill="#f5f8fa" rx="12"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#102e46">
+    <text x="32" y="37" font-size="21" font-weight="bold">Released claim lines per month</text>
+    <text x="940" y="37" text-anchor="end" font-size="16" fill="#405c71">Medicaid  /  T1021  /  One billing provider</text>
+    <path d="M32 160.2H940" fill="none" stroke="#8c501c" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="40" y="148.8" fill="#784117" font-size="17" font-weight="bold">Screening threshold  ·  4 × median = 55,686</text>
+    <g text-anchor="middle" font-size="17">
+      <rect x="57" y="238.0" width="58" height="23.0" fill="#708b9e"/>
+      <text x="86" y="229.0" font-weight="bold">12,722</text>
+      <text x="86" y="284" fill="#354f62">Sep</text>
+      <rect x="157" y="233.9" width="58" height="27.1" fill="#708b9e"/>
+      <text x="186" y="224.9" font-weight="bold">14,964</text>
+      <text x="186" y="284" fill="#354f62">Oct</text>
+      <rect x="257" y="233.8" width="58" height="27.2" fill="#708b9e"/>
+      <text x="286" y="224.8" font-weight="bold">15,016</text>
+      <text x="286" y="284" fill="#354f62">Nov</text>
+      <rect x="357" y="232.7" width="58" height="28.3" fill="#708b9e"/>
+      <text x="386" y="223.7" font-weight="bold">15,616</text>
+      <text x="386" y="284" fill="#354f62">Dec</text>
+      <rect x="457" y="237.7" width="58" height="23.3" fill="#708b9e"/>
+      <text x="486" y="228.7" font-weight="bold">12,879</text>
+      <text x="486" y="284" fill="#354f62">Jan</text>
+      <rect x="557" y="238.8" width="58" height="22.2" fill="#708b9e"/>
+      <text x="586" y="229.8" font-weight="bold">12,269</text>
+      <text x="586" y="284" fill="#354f62">Feb</text>
+      <rect x="657" y="105.9" width="58" height="155.1" fill="#007568"/>
+      <text x="686" y="96.9" font-weight="bold">85,687</text>
+      <text x="686" y="284" fill="#354f62">Mar</text>
+      <rect x="757" y="81.1" width="58" height="179.9" fill="#007568"/>
+      <text x="786" y="72.1" font-weight="bold">99,371</text>
+      <text x="786" y="284" fill="#354f62">Apr</text>
+      <rect x="857" y="87.4" width="58" height="173.6" fill="#007568"/>
+      <text x="886" y="78.4" font-weight="bold">95,899</text>
+      <text x="886" y="284" fill="#354f62">May</text>
+      <path d="M32 261H940" stroke="#708b9e"/>
+      <path d="M42 295H630" stroke="#708b9e" stroke-width="2"/>
+      <path d="M644 295H930" stroke="#007568" stroke-width="2"/>
+      <text x="336" y="317" fill="#354f62" font-weight="bold" font-size="16">Baseline · September 2021 to February 2022</text>
+      <text x="786" y="317" fill="#006258" font-weight="bold" font-size="16">Review · March to May 2022</text>
+    </g>
+  </g>
+</svg>

@@ -51,21 +51,14 @@ Intake full-hashes the publisher source and independently rebuilds/verifies ever
 
 ## Reproduction
 
-1. Install locked Python/browser dependencies using the linked setup guides. Prepare only the intended isolated database/schema with the normal migration/bootstrap helper described in the demo runbook.
-2. Populate the strict intake/demo templates with independently pinned external sources, reports, secrets and final storage roots. Keep one dedicated `operator_subject` and stable roots across retries.
-3. Run intake and replay; require 24 accepted/duplicate outcomes, zero failures and no changed case/event history on exact replay. Use a separate replay receipt to preserve the successful runtime health receipt. Retain native receipts outside Git.
-4. Build `web/dist`, launch the managed demo, open the configured loopback URL and follow the [browser walkthrough](../runbooks/REAL_DATA_DEMO.md#browser-walkthrough-and-recording). Claim a case, inspect native evidence, draft a request, attach reproduced provisional context and record a `Demonstration:` assessment. Show the blocked human-identity gate and export an unresolved packet.
-5. Retain viewport video, narration/transcript, exact code/configuration identities, commands and verified exports in the private demo directory. Exclude sign-in, tokens and developer tools from recordings. Revalidate after material code changes and refresh media as needed.
-
-```sh
-fraud-scout import-screen --config /absolute/private/intake.json --receipt /absolute/private/intake-receipt.json
-# Repeat the same command for idempotent replay.
-fraud-scout review-demo --config /absolute/private/review-demo.json
-```
+1. Follow [operator setup](../runbooks/REAL_DATA_DEMO.md#operator-configuration). Keep the publisher file, the [frozen intake inputs](../runbooks/SCREENING_INTAKE.md#operator-configuration), private configuration and artifact storage outside Git. Use one dedicated operator, database, schema and set of roots throughout.
+2. [Build the browser application](../runbooks/REAL_DATA_DEMO.md#prepare-and-launch) before loading either configuration. Check both configurations and apply the migrations to the isolated schema without seeding fictional cases.
+3. Import once. Expect 24 accepted cases and zero failures on an empty schema. Keep the original readiness receipt. Write any [exact replay](../runbooks/SCREENING_INTAKE.md#run-and-replay) to a **different receipt path** and verify 24 duplicates with unchanged case and event history.
+4. Start the loopback server, check readiness and follow the [walkthrough](../runbooks/REAL_DATA_DEMO.md#browser-walkthrough-and-recording). Keep recordings and exports private. Exclude sign-in, credentials and developer tools from recordings.
 
 ## Verification status
 
-S1–S5 are implemented, independently reviewed and recorded in the plan. S6 actual admission, completed recording and post-investigation replay passed on the frozen implementation. The final full Python suite and separate changed-module audit passed on the frozen source after the scope/history corrections, with zero drift across the 288-file source/config/test manifest. Runtime receipts accurately identify base HEAD `0cb0ed4`, `worktree_dirty=true` and the executing importer digest beginning `86870afb`; the full digest and source/config/test manifest are retained with verification records. These receipts do not claim a clean final commit. Actual receipts, configuration, exports, recording and reproduction assets remain outside Git.
+S1–S5 are implemented, independently reviewed and recorded in the plan. S6 actual admission, completed recording and post-investigation replay passed on the frozen implementation. The final full Python suite and separate changed-module audit passed on the frozen source after the scope/history corrections, with zero drift across the 288-file source/config/test manifest. The initial recording and working-tree replay preceded the final commit. A further replay on the clean implementation commit `3da48dc` before the [PR #94 merge](https://github.com/tauliang/fraud-scout/pull/94) retained the same importer digest beginning `86870afb` and the same case and event history. Actual receipts, configuration, exports, recording and reproduction assets remain outside Git.
 
 | Check | Recorded result |
 |---|---|
@@ -84,7 +77,7 @@ S1–S5 are implemented, independently reviewed and recorded in the plan. S6 act
 | Actual compiled UI readiness and worklist | Passed; healthy runtime with all 24 cases discoverable |
 | Actual investigation packets | Native JSON and HTML digests verified; re-download after a later note returned byte-identical artifacts, with all nine original Infinity rows in the machine manifest |
 | Final post-investigation exact replay | Zero accepted / 24 duplicate / zero failed; all 24 case hashes and 42-event history hashes unchanged, with zero rows in all five independent-review tables; separate receipt preserves runtime health |
-| Completed actual-data video and supporting assets | 600.000 s, 1600×1000, H.264/AAC 48 kHz mono, ten chapters, approximately 27.8 MB; transcript, offline voice, browser reproduction script and assembly script retained privately |
+| Original locally assembled video and supporting assets | 600.000 s, 1600×1000, H.264/AAC 48 kHz mono, ten chapters, approximately 27.8 MB; transcript, offline voice, browser reproduction script and assembly script retained privately |
 | Recording quality and evidence limits | First/middle/final frames checked without authentication secrets; audio mean −18.2 dB / maximum −2.4 dB; both leads remain unresolved, with no genuine human review or outreach |
 | Independent integration review and scoped correction review | Passed after the single history-race correction; no additional findings or deferred minors in the fix range; formal whole-branch acceptance reviews the committed package before publication |
 

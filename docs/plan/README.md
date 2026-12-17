@@ -1,8 +1,8 @@
 # Fraud Scout implementation iterations
 
-For the proposed real-data investigation, ML and cluster work under issue #77, see the [Tryharder implementation plans](tryharder/README.md).
+The original roadmap covers **19 iterations**. The first 18 defined 36 deliverables. Iteration 19 added six tasks for local Docker deployment. The ledger records the checks at the time of each iteration. Use [current automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml) for the latest build status.
 
-Plan baseline: October 2, 2026. **19 iterations**. The original 18 contain 36 task-sized deliverables; iteration 19 adds six local Docker deployment tasks. The roadmap records task interfaces, failing-first assertions, verification commands and exit gates. The ledger links implemented iterations to their actual evidence; it is not a time estimate.
+Later work includes the [population screening and cluster investigation](tryharder/README.md) and the [case review workflow](93_REVIEW_WORKFLOW.md). See [measured campaign results](../implementation/1210_ACCEPTANCE.md) and [case review verification](../implementation/EPIC93.md) for completed work and open questions.
 
 Start with the [shared execution contract](EXECUTION_CONTRACT.md) and the [detailed designs](../design/README.md). Plans describe the required checks; implementation reports record which checks actually ran.
 
@@ -30,7 +30,6 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 | 16 | [Conditional monetary cohorts](16_MONETARY_QUALIFICATION.md) | 15 | Conditional extension | Implemented in [PR #70](https://github.com/tauliang/fraud-scout/pull/70) on `feat/epic16`; story commits `0e879d1`/`9788d9f`; [verification](../implementation/EPIC16.md). Live payment interpretation, comparable denominators and approval authority remain gated. |
 | 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Implemented in [PR #71](https://github.com/tauliang/fraud-scout/pull/71) on `feat/epic17`; [verification](../implementation/EPIC17.md). Live experiments and promotion remain blocked pending qualification and independent reviews. |
 | 18 | [Conditional enriched entity linkage](18_ENTITY_LINKAGE.md) | 15 | Conditional extension | [Implemented fixture boundary; live enrichment blocked](../implementation/EPIC18.md) |
-
 | 19 | [One-command local Compose](19_LOCAL_COMPOSE.md) | 1–18 | Local evaluation | [Container/browser verification](../implementation/EPIC19.md); [December native Linux and macOS refresh passed](../implementation/1210_OPERATIONS.md) |
 
 Status changes during execution must add commit IDs, the actual verification commands/results and links to a qualification report. “Planned” is not acceptance. Use in progress, verified, blocked or deferred as appropriate; do not mark live capability verified because only its blocked-state test passed.

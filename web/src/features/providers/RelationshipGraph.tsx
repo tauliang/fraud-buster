@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import cytoscape from 'cytoscape';
+import type {Core} from 'cytoscape';
 import {z} from 'zod';
 import {request,scopeSchema} from '../../api/client';
 import {useResource} from '../../api/useResource';
@@ -12,9 +12,35 @@ const snapshotsSchema=z.object({items:z.array(z.object({snapshot_id:hash,scope:s
 type Graph=z.infer<typeof graphSchema>;
 type Query={snapshot:string,npi:string,role:string,raw_ndc:string,start_month:string,end_month:string,nodes:string,edges:string};
 function Canvas({graph}:{graph:Graph}){
- const container=useRef<HTMLDivElement>(null);const [failed,setFailed]=useState(false);
- useEffect(()=>{try{const cy=cytoscape({container:container.current!,elements:[...graph.nodes.map(n=>({data:{id:n.node_id,label:n.label}})),...graph.edges.map(e=>({data:{id:e.edge_id,source:e.source,target:e.target,label:e.raw_ndc+' · '+e.month+' · '+e.released_lines}}))],layout:{name:'grid'},style:[{selector:'node',style:{label:'data(label)','background-color':'#346b8a',width:100,height:35,'font-size':9}},{selector:'edge',style:{label:'data(label)','font-size':8,width:2,'curve-style':'bezier','line-color':'#7c8790'}}]});return()=>cy.destroy();}catch{setFailed(true);}},[graph]);
- return <>{failed&&<p role="alert">Graph rendering unavailable; use the relationship table.</p>}<div ref={container} role="img" aria-label="Bounded observed role co-occurrence graph" style={{height:360,width:'100%'}}/></>;
+ const container=useRef<HTMLDivElement>(null);
+ const [status,setStatus]=useState<'loading'|'ready'|'failed'>('loading');
+ useEffect(()=>{
+  let active=true;
+  let cy:Core|undefined;
+  setStatus('loading');
+  void import('cytoscape').then(({default:cytoscape})=>{
+   if(!active||!container.current)return;
+   cy=cytoscape({
+    container:container.current,
+    elements:[
+     ...graph.nodes.map(n=>({data:{id:n.node_id,label:n.label}})),
+     ...graph.edges.map(e=>({data:{id:e.edge_id,source:e.source,target:e.target,label:e.raw_ndc+' · '+e.month+' · '+e.released_lines}})),
+    ],
+    layout:{name:'grid'},
+    style:[
+     {selector:'node',style:{label:'data(label)','background-color':'#346b8a',width:100,height:35,'font-size':9}},
+     {selector:'edge',style:{label:'data(label)','font-size':8,width:2,'curve-style':'bezier','line-color':'#7c8790'}},
+    ],
+   });
+   setStatus('ready');
+  }).catch(()=>{if(active)setStatus('failed');});
+  return ()=>{active=false;cy?.destroy();};
+ },[graph]);
+ return <>
+  {status==='loading'&&<p role="status">Loading graph. The relationship table is available below.</p>}
+  {status==='failed'&&<p role="alert">Graph rendering unavailable. Use the relationship table below.</p>}
+  <div ref={container} hidden={status==='failed'} role="img" aria-label="Bounded observed role co-occurrence graph" style={{height:360,width:'100%'}}/>
+ </>;
 }
 export function RelationshipGraph(){
  const releases=useResource('relationship-snapshots',signal=>request('/v1/relationship-snapshots',snapshotsSchema,{signal}));
