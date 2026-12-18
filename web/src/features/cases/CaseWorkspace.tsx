@@ -9,6 +9,7 @@ import {ProviderDossiers} from '../providers/ProviderDossiers';
 import {EvidenceRequests} from './EvidenceRequests';
 import {InvestigationAssessment} from './InvestigationAssessment';
 import {IndependentReview} from './IndependentReview';
+import {DraftTrial} from '../playbook/DraftTrial';
 import {ExportPanel} from './ExportPanel';
 
 export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdated?:()=>void}):ReactElement{
@@ -63,6 +64,8 @@ export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdate
  <EvidenceRequests caseId={caseId} requests={value.evidence_requests??[]} supplements={value.supplements??[]} canEdit={canEdit} disabled={disabled} scopes={person?.data_scopes??[]} onCommand={act}/>
  <InvestigationAssessment value={value} canEdit={canEdit&&['in_review','ready_for_external_review'].includes(value.state)} disabled={disabled} onCommand={act}/>
  {!!value.provider_refs?.length&&<IndependentReview key={caseId} value={value} person={person} onReload={()=>reload()} refreshKey={auditAttempt}/>}
+ {identity.data?.draft_trial&&canEdit&&value.state==='in_review'&&!!value.provider_refs?.length&&
+    <DraftTrial key={value.case_id+':'+value.version} caseId={value.case_id} version={value.version}/>}
  <h2>Review notes</h2><p>Drafts stay in memory and become evidence only when saved. The evidence request note below is legacy free text; use tracked evidence requests for status and linked responses.</p>{value.notes.map(item=><article key={item.sequence}><p>{item.note}</p><p>Event {item.sequence} · {item.actor}{item.corrects_sequence!==null&&` · corrects event ${item.corrects_sequence}`}</p></article>)}
  {canEdit&&<><label>Review note<textarea maxLength={7000} value={note} onChange={event=>setNote(event.target.value)}/></label><label>Interpretation<textarea maxLength={1500} value={interpretation} onChange={event=>setInterpretation(event.target.value)}/></label><label>Evidence request<textarea maxLength={1000} value={evidenceRequest} onChange={event=>setEvidenceRequest(event.target.value)}/></label><label>Corrects event sequence<input type="number" min="1" max={value.last_event_sequence} value={correction} onChange={event=>setCorrection(event.target.value)}/></label></>}
  {(canEdit||canApprove||canMemberReview||canManage||canClaim)&&<label>Decision rationale<textarea maxLength={10000} value={reason} onChange={event=>setReason(event.target.value)}/></label>}

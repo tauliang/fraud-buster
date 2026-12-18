@@ -40,7 +40,7 @@ export async function request<T>(path:string,schema:z.ZodType<T>,init:RequestIni
  try{const value=await response.json();envelopeSchema.parse(value);if(expectedSnapshot&&value.snapshot_id!==expectedSnapshot)throw new Error('Wrong snapshot');return schema.parse(value);}catch{throw new APIError('invalid_response',503);}
 }
 export const api={
- session:(signal?:AbortSignal)=>request('/v1/session',z.object({principal:principalSchema}),{signal}),
+ session:(signal?:AbortSignal)=>request('/v1/session',z.object({principal:principalSchema,draft_trial:z.boolean().optional()}),{signal}),
  snapshots:(signal?:AbortSignal)=>request('/v1/snapshots',snapshotsSchema,{signal}),
  health:(id:string,signal?:AbortSignal)=>request(`/v1/snapshots/${encodeURIComponent(id)}/quality`,healthSchema,{signal},id),
  datasets:(signal?:AbortSignal)=>request('/v1/datasets',datasetsSchema,{signal}),

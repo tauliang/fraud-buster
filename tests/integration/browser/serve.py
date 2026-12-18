@@ -21,6 +21,8 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     e['settings'].update(authority_settings(e['settings'],tmp_path/'synthetic-review-authority.json'))
     e['settings']['provider_source_roots']=[provider_input['source']['root']]
     native_bundle=build_provider_dossier(**native_input,include_exhibits=True)
+    from fraud_scout.playbook.drafts import Trial
+    e['services']['draft_trial'] = Trial({native_bundle['bundle_id']: 'synthetic'})
     native_actor=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[provider_input['scope']])
     register_provider_dossier(e['db'],native_actor,native_bundle,e['settings'])
     from test_status_context import reference,publish
