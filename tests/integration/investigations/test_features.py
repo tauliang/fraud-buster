@@ -118,3 +118,18 @@ def test_feature_failure_distinguishes_resource_stops(investigation_env,monkeypa
     monkeypatch.setattr(module,'copy_table',stopped)
     result=module.build_investigation_features(q,r,p,s)
     assert result['state']=='failed' and result['reasons']==[reason]
+
+
+def test_counterparty_shares_exclude_missing_roles_without_altering_v1(investigation_env):
+    e=investigation_env
+    rows=deepcopy(e['rows'])
+    rows[0]['TOTAL_CLAIM_LINES']=50
+    rows.extend([rows[0] | dict(SERVICING_PROVIDER_NPI_NUM=partner,TOTAL_CLAIM_LINES=lines)
+                 for partner,lines in [(None,900),('1000000004',50)]])
+    result=build(e,rows)
+    month=next(r for r in data(result,'feature_partitions')
+               if r['billing_npi']==rows[0]['BILLING_PROVIDER_NPI_NUM'] and r['service_month']=='2018-01')
+    assert month['known_role_fraction']==.1
+    assert month['largest_cell_share']==month['counterparty_concentration']==.9
+    assert month['known_provider_concentration']==.5
+    assert month['concentration_version']==2

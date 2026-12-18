@@ -40,6 +40,7 @@ def machine_manifest(basis, basis_hash, budget):
             manifest_artifact=bundle['manifest_artifact'],row_map=bundle['row_map'],
             row_count=bundle['rows'],original_rows=rows,selection_provenance=bundle['coverage'],
             rule=bundle['rule'],calculation=bundle['calculation'],limitations=bundle['limitations'],
+            **({'episode':bundle['episode']} if 'episode' in bundle else {}),
             model_context=bundle['model_context'],peer_context=bundle['peer_context'],review_status=bundle['review_status']))
     case=basis['case']
     return public(dict(contract_version=1,basis_hash=basis_hash,
@@ -104,7 +105,8 @@ def readable_summary(package, budget=MAX_EXPORT_BYTES):
         parts.extend(['</tbody></table>',details('Exact median, ratios and trigger',calc),
             '<p>Complete original source cells in machine manifest: '+_text(item['row_count'])+'. Dataset revision: '+_text(item['source']['revision_id'])+'. Source SHA-256: '+_text(item['source']['sha256'])+'.</p>',
             details('Selection and source provenance',dict(selection=item['selection_provenance'],source=item['source'],row_map=item['row_map'],manifest=item['manifest_artifact'],rule=item['rule'])),
-            details('Source limitations and missing model / peer context',dict(limitations=item['limitations'],model=item['model_context'],peer=item['peer_context'])),'</section>'])
+            details('Growth episode', item['episode']) if 'episode' in item else '',
+            details('Source limitations and model / peer context',dict(limitations=item['limitations'],model=item['model_context'],peer=item['peer_context'])),'</section>'])
     parts.append('<h2>Investigation work</h2><p>Draft record requests send nothing. Receiving a file does not resolve an evidence gap or qualify corroboration. Supplemental contents are not promoted to source facts.</p>')
     for label,key in [('Analyst notes','notes'),('Tracked record requests','evidence_requests'),('Provisional supplemental record metadata and hashes','supplements'),('Provider assessments and temporal reconciliation','provider_assessments'),('Cluster assessments','cluster_assessments')]:
         parts.append(details(label,case.get(key,[])))

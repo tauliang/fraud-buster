@@ -106,3 +106,9 @@ def test_original_source_cannot_be_relabelled_or_reinterpreted(provider_input,pa
     for loc in p['locators']:
         loc['source_revision_id']=revision;loc['source_row_id']=canonical_id('source_row',dict(revision_id=revision,row_group=loc['row_group'],row_in_group=loc['row_in_group']))
     with pytest.raises((IntegrityFailure,ValueError)):build_provider_dossier(**p)
+
+
+def test_resigned_comparison_does_not_override_observed_peers(provider_input):
+    bundle=build_provider_dossier(**provider_input,include_exhibits=True)
+    bundle['peer_context']['complete']=25
+    assert not verify_provider_dossier(reseal(bundle,provider_input['artifact_root']))

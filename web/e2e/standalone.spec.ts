@@ -30,6 +30,9 @@ test('standalone source to scoped evidence, independent disagreement, reassessme
  await login(page,identity.analyst);await page.getByRole('button',{name:'Provider dossiers',exact:true}).click();
  await page.getByRole('combobox',{name:'Provider dossier',exact:true}).selectOption(identity.native_dossier);
  await expect(page.getByRole('table',{name:'Original released-line calculation',exact:true})).toBeVisible();
+ await page.getByText('Growth episode (1 window)',{exact:true}).click();
+ await page.getByRole('link',{name:'Inspect source for 2018-09'}).click();
+ await expect(page.getByText(/First cell at ordinal 1,/)).toBeFocused();
  await page.getByRole('checkbox',{name:'Create unassigned case',exact:true}).check();
  await page.getByRole('button',{name:'Create provider case',exact:true}).click();
  await expect(pane(page).getByRole('heading',{name:/Case workspace/})).toBeFocused();

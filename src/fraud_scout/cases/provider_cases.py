@@ -18,7 +18,7 @@ class ProviderCase(BaseModel):
     unassigned:bool=False
 
 
-def register_provider_dossier(connection,actor,bundle,settings):
+def _authorize_bundle(actor, bundle, settings):
     """Operator-only API: roots come from trusted deployment configuration.
 
     No HTTP registration endpoint exists. Retained original sources must remain
@@ -30,6 +30,12 @@ def register_provider_dossier(connection,actor,bundle,settings):
     if any(a['root']!=allowed for a in (bundle['manifest_artifact'],bundle['row_map'])):raise Forbidden('Dossier artifacts are outside configured storage')
     roots={str(Path(p)) for p in settings.get('provider_source_roots',[])}
     if bundle['source']['root'] not in roots:raise Forbidden('Original source is outside configured read roots')
+    return person
+
+
+def register_provider_dossier(connection,actor,bundle,settings):
+    """Register a fully verified operator dossier under the trusted storage roots."""
+    person = _authorize_bundle(actor, bundle, settings)
     # Mounted physical storage is checked by artifact/source verification; the
     # logical identity and original source digest remain frozen in the bundle.
     if not verify_provider_dossier(bundle):raise IntegrityFailure('Provider dossier failed original source verification')
@@ -79,3 +85,29 @@ def create_provider_case(connection,actor,key,body):
 
 def verify_provider_refs(case):
     return all(verify_provider_dossier(item['bundle']) for item in case.get('provider_refs',[]))
+
+
+def register_growth_exhibits(connection, actor, dossier_id, settings):
+    """Rebuild a v1 observation as a separate v2 dossier. Never rewrite a case."""
+    import pyarrow.parquet as pq
+    from fraud_scout.evidence.provider import build_provider_dossier, _LOCATORS
+    from fraud_scout.storage.mounts import artifact_path
+
+    original = pin_provider(connection, dossier_id, principal(actor))['bundle']
+    _authorize_bundle(actor, original, settings)
+    if original['contract_version'] != 1 or original['origin'] != 'standalone_provider':
+        raise ValueError('A legacy standalone provider dossier is required')
+    if not verify_provider_dossier(original):
+        raise IntegrityFailure('Original provider dossier is unavailable')
+    with pq.ParquetFile(artifact_path(original['row_map'])) as data:
+        locators = data.read(columns=list(_LOCATORS)).to_pylist()
+    calc = original['calculation']
+    counts = {month: count for phase in ('baseline', 'scoring')
+              for month, count in zip(calc[phase+'_months'], calc[phase+'_counts'], strict=True)
+              if count is not None}
+    fields = ('source','subject','scope','rule','hypothesis','coverage','limitations')
+    enriched = build_provider_dossier(
+        **{key: original[key] for key in fields}, locators=locators,
+        end_month=original['window']['end_month'], monthly_counts=counts,
+        artifact_root=settings['artifact_root'], include_exhibits=True)
+    return register_provider_dossier(connection, actor, enriched, settings)
