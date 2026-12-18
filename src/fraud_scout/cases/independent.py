@@ -59,6 +59,7 @@ class Start(PrivateCommand):
 
 
 class Submission(PrivateCommand):
+    review_seconds:int | None=Field(default=None,ge=1,le=86400)
     outcome:Literal['supported_concern','explained','data_defect','unresolved']
     rationale:str=Field(min_length=1,max_length=10000)
     evidence_refs:list[str]=Field(min_length=1,max_length=100)
@@ -294,7 +295,7 @@ def _decision(connection,case_id,round_id,actor,command,settings,resolution):
     person=principal(actor)
     if 'reviewer' not in person.roles:
         raise Forbidden('Reviewer role is required')
-    body=(Resolution if resolution else Submission).model_validate(command).model_dump();operation='resolution' if resolution else 'submission'
+    body=(Resolution if resolution else Submission).model_validate(command).model_dump(exclude_none=True);operation='resolution' if resolution else 'submission'
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         case=deepcopy(get_case(connection,case_id,actor,lock=True));row=_round(cursor,case,person,round_id)
         prior=_retry(cursor,case,person,body,settings,operation,round_id)
@@ -304,6 +305,13 @@ def _decision(connection,case_id,round_id,actor,command,settings,resolution):
         allowed={i['bundle_id'] for origin in ('signals','provider_refs','cluster_refs') for i in case.get(origin,[])}|{i['supplement_id'] for i in case.get('supplements',[])}
         if len(set(body['evidence_refs']))!=len(body['evidence_refs']) or not set(body['evidence_refs'])<=allowed:
             raise ValueError('Evidence is not attached to this case')
+        for item in case.get('provider_refs', []):
+            if item['bundle'].get('origin') == 'review_observation':
+                from fraud_scout.playbook.review_packets import verify_review_packet
+                if not body.get('review_seconds') or item['bundle_id'] not in body['evidence_refs']:
+                    raise ValueError('Cite the selected observation and supply active review time')
+                if not verify_review_packet(item['bundle']):
+                    raise IdempotencyConflict('Frozen review evidence is unavailable')
         opinion={k:v for k,v in body.items() if k not in {'command_id','expected_version'}};identity=str(uuid4())
         submissions,resolutions=_opinions(cursor,row)
         if resolution:

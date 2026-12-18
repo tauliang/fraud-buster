@@ -64,3 +64,15 @@ it('refreshes on explicit same-version parent reload and retains the private dra
  expect(await screen.findByLabelText('Private independent rationale')).toHaveValue('PRIVATE-DRAFT-CANARY');
  expect(screen.getByLabelText('Independent outcome')).toHaveValue('explained');expect(screen.getByLabelText('Independent evidence: 1234567893 T1021')).toBeChecked();
 });
+
+it('requires active review time for a neutral packet and keeps the selection concealed',async()=>{
+ const packet={...value,provider_refs:[{...value.provider_refs[0],bundle:{origin:'review_observation'}}]};
+ mount({value:packet});await draft();
+ const button=screen.getByRole('button',{name:'Submit concealed first pass'});
+ expect(button).toBeDisabled();
+ const seconds=screen.getByLabelText('Active review time in seconds');
+ await userEvent.type(seconds,'0');expect(button).toBeDisabled();
+ await userEvent.clear(seconds);await userEvent.type(seconds,'125');await userEvent.click(button);
+ await waitFor(()=>expect(post).toHaveBeenCalledWith(expect.stringContaining('/submissions'),expect.objectContaining({review_seconds:125})));
+ expect(screen.queryByText(/model-only|borderline|unflagged|selection rank|PRIVATE-DRAFT-CANARY/i)).toBeNull();
+});

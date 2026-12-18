@@ -95,14 +95,17 @@ def readable_summary(package, budget=MAX_EXPORT_BYTES):
         '<p>Counts are released claim lines. Service units: unknown. Hours, visits, payer state and improper payment are not established by national aggregates. Beneficiary denominators are unavailable in the native row map.</p>'])
     for item in manifest['provider_dossiers']:
         subject=item['subject'];calc=item['calculation']
+        neutral=calc.get('outcome')=='unclassified'
+        question='Review question' if neutral else 'Screening hypothesis'
+        measurement='Monthly counts and median' if neutral else 'Exact median, ratios and trigger'
         parts.extend(['<section><h2>Provider '+_text(subject['npi'])+' / '+_text(subject['code'])+'</h2>',
-            '<p>Screening hypothesis: '+_text(item['hypothesis'])+'</p>',
+            '<p>'+question+': '+_text(item['hypothesis'])+'</p>',
             '<p>Original dossier window: '+_text(item['window']['start_month'])+' to '+_text(item['window']['end_month'])+'. Intake status: '+_text(item['review_status'])+'.</p>',
             '<table><caption>Exact nine-month released-line calculation</caption><thead><tr><th>Month</th><th>Window</th><th>Released lines</th></tr></thead><tbody>'])
         for phase in ('baseline','scoring'):
             for month,count in zip(calc[phase+'_months'],calc[phase+'_counts']):
                 parts.append('<tr><td>'+_text(month)+'</td><td>'+phase+'</td><td>'+_text(count)+'</td></tr>')
-        parts.extend(['</tbody></table>',details('Exact median, ratios and trigger',calc),
+        parts.extend(['</tbody></table>',details(measurement,calc),
             '<p>Complete original source cells in machine manifest: '+_text(item['row_count'])+'. Dataset revision: '+_text(item['source']['revision_id'])+'. Source SHA-256: '+_text(item['source']['sha256'])+'.</p>',
             details('Selection and source provenance',dict(selection=item['selection_provenance'],source=item['source'],row_map=item['row_map'],manifest=item['manifest_artifact'],rule=item['rule'])),
             details('Growth episode', item['episode']) if 'episode' in item else '',

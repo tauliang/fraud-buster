@@ -142,6 +142,9 @@ def verify_provider_dossier(bundle,*,full=True):
     """Full verification at admission/material export; bounded pinned read checks."""
     try:
         if not isinstance(bundle, dict):return False
+        if bundle.get('origin') == 'review_observation':
+            from fraud_scout.playbook.review_packets import verify_review_packet
+            return verify_review_packet(bundle, full=full)
         version = bundle['contract_version']
         keys = _KEYS | {'episode'} if version == 2 else _KEYS
         if set(bundle)!=keys|{'bundle_id','dossier_id','manifest_artifact'}:return False

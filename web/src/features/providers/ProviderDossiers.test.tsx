@@ -80,3 +80,12 @@ it('keeps the nine-month calculation and limitations visible while technical evi
  expect(screen.getByText('Original source SHA-256: '+id)).not.toBeVisible();
  await userEvent.click(screen.getByText('Technical coverage and provenance'));expect(screen.getByText('Original source SHA-256: '+id)).toBeVisible();
 });
+it('presents a neutral observation without implying a trigger or a model selection',async()=>{
+ const s=fixture();
+ s.dossier.calculation.outcome='unclassified';
+ s.dossier.hypothesis='Inspect nine released counts';
+ render(<ProviderDossiers pinnedDossier={id}/>);
+ await screen.findByText('Inspect nine released counts');
+ expect(screen.queryByText(/Rule evaluation|anomaly is a lead/i)).toBeNull();
+ expect(screen.getByText('Selection details are withheld during independent review.')).toBeVisible();
+});
