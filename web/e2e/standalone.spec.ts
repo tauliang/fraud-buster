@@ -115,3 +115,42 @@ test('standalone source to scoped evidence, independent disagreement, reassessme
  expect(await packet(request,frozenJob,identity.analyst)).toEqual(jsonBytes);expect(await packet(request,frozenJob,identity.analyst,true)).toEqual(htmlBytes);
  expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
 });
+
+test('a neutral observation requires two timed reviews and keeps the first opinion out of exports',async({page,request})=>{
+ const identity=await (await request.get(apiRoot+'/__test__/bootstrap')).json();
+ const id=identity.observation_case;
+ await login(page,identity.analyst,id);
+ const workspace=pane(page);
+ await expect(workspace.getByText('Selection details are withheld during independent review.')).toBeVisible();
+ await expect(workspace).not.toContainText(/R001|anomaly percentile|growth episode|model.only/i);
+ await change(page,'Triage case');
+ await change(page,'Start review');
+ const review=workspace.getByRole('region',{name:'Independent first-pass review',exact:true});
+ await review.getByLabel('First reviewer account').fill('r1');
+ await review.getByLabel('Second reviewer account').fill('r2');
+ await privateChange(page,'Start fresh independent round');
+ const first='First concealed explanation';
+ for(const sub of ['r1','r2']){
+   await page.getByRole('button',{name:'Sign out',exact:true}).click();
+   await login(page,identity.native_reviewers[sub],id);
+   await review.getByLabel('Independent outcome').selectOption('explained');
+   await expect(workspace).not.toContainText(first);
+   await review.getByLabel('Private independent rationale').fill(sub==='r1'?first:'Independent second explanation');
+   await review.getByRole('checkbox',{name:'Independent evidence: 1000000004 A0001',exact:true}).check();
+   await expect(review.getByRole('button',{name:'Submit concealed first pass'})).toBeDisabled();
+   await review.getByLabel('Active review time in seconds').fill('65');
+   await privateChange(page,'Submit concealed first pass');
+   if(sub==='r1'){
+     await workspace.getByRole('button',{name:'Request pinned export',exact:true}).click();
+     await expect(workspace.getByText('Export queued',{exact:true})).toBeVisible();
+     const job=await exportId(page);
+     await build(request,identity.native_reviewers.r1);
+     for(const html of [true,false]){
+       const contents=(await packet(request,job,identity.native_reviewers.r1,html)).toString();
+       expect(contents).not.toMatch(/First concealed explanation|review_seconds|anomaly_percentile|R001/);
+     }
+   }
+ }
+ await expect(review.getByText(first,{exact:true})).toBeVisible();
+ await expect(review.getByText(/Qualified independent review/)).toBeVisible();
+});

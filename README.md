@@ -48,6 +48,10 @@ Use `docker compose down` to stop. Named volumes retain your work. Set `FRAUD_SC
 
 **For the historical HHS demo**, operators need the original publisher file, frozen screening inputs and a separate local database. Follow the [intake guide](docs/runbooks/SCREENING_INTAKE.md) and [launch instructions](docs/runbooks/REAL_DATA_DEMO.md). The public source files alone are insufficient to recreate the 24-case intake.
 
+## Verify the Fraud Playbook
+
+The [Fraud Playbook runbook](docs/playbook/README.md) walks through a synthetic example and an optional replay of the saved Medicaid screen. The replay groups **73,466 overlapping windows into 37,694 episodes**. It also shows why turnover alone is a weak reason to escalate a lead. The alternate ranking awaits independent review and the drafting trial is disabled by default.
+
 ## Build and verify
 
 - [Python setup and tests](docs/implementation/LOCAL_DEVELOPMENT.md) · [React workspace and browser tests](web/README.md) · [Automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml)
