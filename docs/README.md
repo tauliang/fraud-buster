@@ -6,6 +6,7 @@
 
 | I want to… | Start here |
 | --- | --- |
+| Review the 97530 billing lead and the proposed investigation | [Six-page memo (PDF)](SIX_PAGER.pdf) · [Editable Word copy](SIX_PAGER.docx) · [Read on GitHub](SIX_PAGER.md) |
 | Evaluate the case for a pilot | [Decision and evidence](EXECUTIVE_BRIEF.md) · [Investigator evaluation](runbooks/pilot.md) · [Outstanding acceptance criteria](implementation/1210_ACCEPTANCE.md#remaining-outcome-gates) |
 | Verify the Fraud Playbook | [Reproduce the evidence and inspect decisions](playbook/README.md) · [Compare review queues](playbook/REVIEW.md) · [Test cited drafts](playbook/DRAFTS.md) |
 | Walk through a case without source files | [Local fictional demo](runbooks/local-compose.md) · [Docker verification](implementation/EPIC19.md) |
@@ -13,6 +14,14 @@
 | Check what a reviewer can see or approve | [Review workflow](design/EPIC93_REVIEW_WORKFLOW.md) · [Independent identities and disclosure](design/INDEPENDENT_REVIEW_AUTHORITY.md) |
 | Trace a screening result | [HHS source manifest](evidence/hhs-source-manifest.json) · [Initial data review](evidence/hhs-initial-review.md) · [Recorded investigation](investigations/tryharder/README.md) |
 | Assess models and networks | [Investigation protocol](design/TRYHARDER_INVESTIGATION.md) · [Campaign runbook](runbooks/tryharder-investigation.md) · [Measured limits](implementation/1210_ACCEPTANCE.md#current-full-data-attempt) |
+
+## Reviewing the six-page memo
+
+The [decision memo](SIX_PAGER.md) follows the [Six Pager Memo guide](https://www.sixpagermemo.com/blog/how-to-write-a-six-pager) and [narrative template](https://www.sixpagermemo.com/blog/amazon-six-pager-template). It opens with the 2018–2023 Medicaid findings and proposes a 30-day review of the 97530 lead. The review would trace the loss of servicing identifiers and establish which claims and treatment records investigators can examine. The PDF fixes the pagination. The Word copy supports comments.
+
+Before a decision meeting, ask an investigator, a data steward and a clinical reviewer to challenge the assumptions. Revise the memo, share it with the sponsor and affected teams several days ahead, and resolve factual questions in the text. Keep case details out of repository comments.
+
+Allow 15–20 minutes of quiet reading. Discuss who can trace the original submissions, what would establish whether the services occurred and what the team can complete in the proposed 40 hours. Record the sponsor’s decision, rationale, owner and next review date.
 
 ## Build and operate
 
