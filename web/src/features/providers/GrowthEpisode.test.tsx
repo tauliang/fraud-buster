@@ -12,6 +12,7 @@ it('opens a window and follows the source coordinates, even with missing roles',
  render(<GrowthEpisode episode={{windows:[entry,{...entry,end_month:'2020-11',known_concentration:.25,coverage:.5}]}} id="demo"/>);
  await user.click(screen.getByText('Growth episode (2 windows)'));
  expect(screen.getByText('Unavailable')).toBeVisible();
+ expect(screen.getAllByText(/Monthly servicing ID coverage is unavailable/)).toHaveLength(2);
  expect(screen.getAllByText(/4.73×, 4.82×, 4.91×/)).toHaveLength(2);
  expect(screen.getAllByText(/above 4× the median and at least 100/)).toHaveLength(2);
  expect(screen.getByText('25%')).toBeVisible();

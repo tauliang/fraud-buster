@@ -51,6 +51,8 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     e['services']['draft_trial'] = Trial({native_bundle['bundle_id']: 'synthetic'})
     native_actor=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[provider_input['scope']])
     register_provider_dossier(e['db'],native_actor,native_bundle,e['settings'])
+    from tests.integration.browser.attribution_fixture import attribution_dossiers
+    attribution = attribution_dossiers(e, native_input, native_actor)
     from test_status_context import reference,publish
     status_exhibit=publish(e,tmp_path,reference(e,tmp_path,effective='2018-09-15'))
     publish(e,tmp_path,reference(e,tmp_path,effective='2026-01-01'))
@@ -74,6 +76,7 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     def bootstrap():
         return {'cluster_snapshot':cluster_snapshot,'cluster_analyst':e['token'](data_scopes=cluster_actor['data_scopes']),'cluster_reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer'],data_scopes=cluster_actor['data_scopes']),'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
                 'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id'],
+                'attribution':attribution,'restricted':e['token'](data_scopes=[full_scopes[1]]),
                 'native_dossier':native_bundle['dossier_id'],'observation_case':observation_case,
                 'native_reviewers':{name:e['token'](sub=name,roles=['reviewer']) for name in ('r1','r2','r3')}}
 

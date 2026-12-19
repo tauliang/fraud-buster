@@ -6,7 +6,7 @@ import {MemberReview} from '../clusters/MemberReview';
 import {ClusterWorkspace} from '../clusters/ClusterWorkspace';
 import {SignalDetail} from '../leads/SignalDetail';
 import {ProviderDossiers} from '../providers/ProviderDossiers';
-import {EvidenceRequests} from './EvidenceRequests';
+import {EvidenceRequests,type RequestEditor} from './EvidenceRequests';
 import {InvestigationAssessment} from './InvestigationAssessment';
 import {IndependentReview} from './IndependentReview';
 import {DraftTrial} from '../playbook/DraftTrial';
@@ -22,6 +22,7 @@ export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdate
  const [pending,setPending]=useState<Command>();const heading=useRef<HTMLHeadingElement>(null);const reapply=useRef<HTMLButtonElement>(null);
  const drafts=useRef({note,interpretation,evidenceRequest,correction});drafts.current={note,interpretation,evidenceRequest,correction};
  const sentDraft=useRef('');
+ const requestEditor=useRef<RequestEditor>(null);
  useEffect(()=>{if(initial.data){setValue(initial.data);}},[initial.data]);
  useEffect(()=>{if(value)heading.current?.focus();},[value===undefined]);
  async function reload(isConflict=false){setBusy(true);setError('');try{const latest=await request('/v1/cases/'+encodeURIComponent(caseId),caseSchema);setValue(latest);onCaseUpdated?.();setAuditAttempt(n=>n+1);setLatestLoaded(isConflict);setNotice('Latest case version '+latest.version+' loaded; compare the notes and audit before reapplying.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
@@ -52,7 +53,8 @@ export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdate
  return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee||'Unassigned'}</p><p>Operational priority: {value.priority??'normal'}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
  {value.signals.map(item=><div key={item.signal_id}><p>Pinned snapshot: {item.snapshot_id}</p><p>Pinned bundle: {item.bundle_id}</p><p>{item.scope.program} · {item.scope.provider_role} · {item.scope.dataset} · {item.signal.start_month} – {item.signal.end_month}</p><button onClick={()=>setSelected(item.signal_id)}>Inspect attached {item.signal.subject.code} through {item.signal.end_month}</button></div>)}
  {value.cluster_refs?.map(item=><div key={item.snapshot_id}><p>Pinned cluster snapshot: {item.snapshot_id}</p><ClusterWorkspace pinnedSnapshot={item.snapshot_id}/></div>)}
- {value.provider_refs?.map(item=><ProviderDossiers key={item.dossier_id} pinnedDossier={item.dossier_id}/>)}
+ {value.provider_refs?.map(item=><ProviderDossiers key={item.dossier_id} pinnedDossier={item.dossier_id}
+   onPrepareRequest={canEdit&&!busy&&!pending&&value.state!=='closed'?suggestion=>requestEditor.current?.prepare(suggestion):undefined}/>)}
  {selected&&<SignalDetail key={selected} signalId={selected}/>}
  {value.state==='in_review'&&person&&value.cluster_refs?.map(item=>(canEdit||canMemberReview)&&<MemberReview key={item.snapshot_id} snapshot={item.snapshot_id} members={item.bundle.assessment.members} facts={item.bundle.assessment.member_fact_ids} disabled={disabled} onRecord={params=>act('record_cluster_assessment',params)}/>)}
  <p>Signals can be attached to multiple cases. Check related investigations before creating a duplicate.</p>
@@ -61,7 +63,7 @@ export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdate
  {conflict&&<><p>Your draft remains unsaved. Compare the latest case and its audit before reapplying.</p><button disabled={busy} onClick={()=>void reload(true)}>Load latest case</button>{latestLoaded&&<button ref={reapply} disabled={busy} onClick={()=>void send({...pending!,command_id:crypto.randomUUID(),expected_version:value.version})}>{pending?.type==='add_note'?'Reapply review note':'Reapply command'}</button>}</>}
  {pending&&!conflict&&<button disabled={busy} onClick={()=>void send(pending)}>Retry original command</button>}
  <button disabled={busy||!!pending} onClick={()=>void reload()}>Reload case</button>
- <EvidenceRequests caseId={caseId} requests={value.evidence_requests??[]} supplements={value.supplements??[]} canEdit={canEdit} disabled={disabled} scopes={person?.data_scopes??[]} onCommand={act}/>
+ <EvidenceRequests editor={requestEditor} caseId={caseId} requests={value.evidence_requests??[]} supplements={value.supplements??[]} canEdit={canEdit} disabled={disabled} scopes={person?.data_scopes??[]} onCommand={act}/>
  <InvestigationAssessment value={value} canEdit={canEdit&&['in_review','ready_for_external_review'].includes(value.state)} disabled={disabled} onCommand={act}/>
  {!!value.provider_refs?.length&&<IndependentReview key={caseId} value={value} person={person} onReload={()=>reload()} refreshKey={auditAttempt}/>}
  {identity.data?.draft_trial&&canEdit&&value.state==='in_review'&&!!value.provider_refs?.length&&

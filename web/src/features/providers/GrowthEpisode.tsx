@@ -1,7 +1,9 @@
 import {z} from 'zod';
+import {AttributionHistory,attributionSchema,type PrepareRequest} from './AttributionHistory';
 
 const share = z.number().min(0).max(1).nullable();
-export const episodeSchema = z.object({windows:z.array(z.object({
+export const episodeSchema = z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),windows:z.array(z.object({
+  attribution:attributionSchema.optional(),
   start_month:z.string(),end_month:z.string(),counts:z.array(z.number()).length(9),
   baseline:z.string(),rows:z.number(),rows_hash:z.string(),
   calculation:z.object({
@@ -16,12 +18,14 @@ function percent(value:number|null) {
   return value===null?'Unavailable':value.toLocaleString('en-US',{style:'percent',maximumFractionDigits:2});
 }
 
-export function GrowthEpisode({episode,id}:{episode:z.infer<typeof episodeSchema>,id:string}) {
+export function GrowthEpisode({episode,id,code='',onPrepareRequest}:{
+  episode:z.infer<typeof episodeSchema>,id:string,code?:string,onPrepareRequest?:PrepareRequest,
+}) {
   if(!episode.windows.length) return null;
   const count=episode.windows.length;
   return <details className="growth-episode">
     <summary>Growth episode ({count} {count===1?'window':'windows'})</summary>
-    <p>Each window uses six baseline months and three scoring months. Shares describe the final month only.</p>
+    <p>Each window uses six baseline months and three scoring months.</p>
     {episode.windows.map(row=>{
       const anchor='source-'+id+'-'+row.end_month;
       return <section key={row.end_month} aria-label={'Window ending '+row.end_month}>
@@ -31,6 +35,10 @@ export function GrowthEpisode({episode,id}:{episode:z.infer<typeof episodeSchema
         <p>Each scoring month must be above {row.calculation.trigger.ratio_multiplier}× the median and at least {row.calculation.trigger.minimum_lines} lines.
           {' '}The three ratios were {row.calculation.scoring_ratios.map(r=>r.display+'×').join(', ')}.</p>
         <p>Released lines alone cannot establish visits, payment or intent.</p>
+        {row.attribution?
+          <AttributionHistory history={row.attribution} code={code} onPrepareRequest={onPrepareRequest}/>:
+          <p>Monthly servicing ID coverage is unavailable for this dossier.</p>}
+        <h4>Final month summary</h4>
         <dl>
           <dt>Largest source cell</dt><dd>{percent(row.largest_cell_share)}</dd>
           <dt>Lines with usable servicing IDs</dt><dd>{percent(row.coverage)}</dd>
