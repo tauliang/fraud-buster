@@ -1,5 +1,11 @@
 # Fraud Scout | The Fraud Playbook in practice
 
+**[Watch Fraud Playbook II](Case-Worklist-Demo_20261219.mp4)** · 6:17 · [Chapters, evidence and transcript](Case-Worklist-Demo_20261219.md)
+
+In the follow-up demo, a biller’s monthly line count jumps from 147 to 569 as servicing ID coverage falls to zero. Follow the investigator from that change to a records request, a threshold comparison and a blinded review.
+
+## Fraud Playbook I
+
 **5 minutes 13 seconds · 16 chapters · Public HHS Medicaid data**
 
 [![Fraud Scout groups 73,466 flagged windows into 37,694 episodes](Case-Worklist-Demo_20261218.png)](Case-Worklist-Demo_20261218.mp4)
