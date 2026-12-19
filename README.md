@@ -2,7 +2,20 @@
 
 **Which changes in Medicaid billing deserve a closer look, and what evidence would resolve them?** Fraud Scout helps program integrity analysts trace unusual billing patterns to the public HHS records behind them, test alternative explanations and document what to request next.
 
-[Read the executive brief](docs/EXECUTIVE_BRIEF.md) · [Watch the 10-minute case review](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
+[Read the executive brief](docs/EXECUTIVE_BRIEF.md) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
+
+## Watch a case review
+
+Both demos use historical HHS Medicaid data and simulated analyst actions. You can watch either one without running Fraud Scout.
+
+| Demo | Length | What you'll see |
+| --- | ---: | --- |
+| [Fraud Playbook](docs/playbook/demo/Case-Worklist-Demo_20261218.mp4) | 5:13 | See [what the Playbook adds](#what-the-fraud-playbook-adds). Investigators can review overlapping alerts together, compare peers and check for missing provider IDs. |
+| [Original case worklist](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) | 10 min | Open a case, trace the monthly counts, draft a records request and export the evidence and outstanding questions. |
+
+[Explore the five flagged windows offline](docs/playbook/demo/Case-Worklist-Demo_20261218.html) · [Read the transcript and evidence](docs/playbook/demo/README.md) · [Find a scene in the original demo](#original-case-worklist-chapters)
+
+On GitHub, choose **Download raw file** on the MP4 or HTML page. Open the HTML in a browser and select **Explore data**. Raise the threshold from 4× to 6× to see why the May T1021 alert still qualifies while June falls below the threshold.
 
 ## One lead an analyst can check
 
@@ -22,9 +35,23 @@ For one billing provider, the median monthly count of released claim lines for s
 
 **Proposed next step** — sponsor a controlled retrospective evaluation. No independent human review rounds have been completed for the demonstration cases. The sample cannot establish a detection rate, financial loss or savings. The [separate network analysis](docs/implementation/1210_ACCEPTANCE.md#current-full-data-attempt) stopped at its graph limit. No fraud ring has been established. Fraud Scout is an independent project. No HHS or CMS endorsement is implied.
 
-## Watch a case review
+## What the Fraud Playbook adds
 
-The [recording in PR #94](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) uses real historical HHS data and simulated analyst actions. Repository access is required. The current demo opens directly on **All authorized cases**.
+The May and June 2022 alerts for the T1021 biller above share eight of nine months. The Playbook groups them into one episode and keeps both calculations available. Across the [2018–2023 replay](docs/playbook/replay.json), **73,466 flagged windows became 37,694 episodes**. That gives investigators **48.7% fewer timeline entries** while preserving every flag.
+
+| Time | Investigator's question | What the new view shows |
+| --- | --- | --- |
+| 01:33 | Did other billers see the same jump? | For the same code and dates, none of 87 billers with complete histories exceeded four times their own median in all three months. The view counts 98 incomplete histories separately. |
+| 01:57 | Can I verify the calculation? | The first T1021 window covers 139 source cells. An analyst can locate the first row in the HHS file and draft a request for the billing rules in effect before and after the jump. |
+| 02:29 | Does a 100% share mean one provider delivered all the care? | In the J0131 example, one cell holds all 227 lines for March 2023. None has a usable servicing provider ID, so the app shows provider concentration as unavailable. |
+| 03:07 | Should a change in servicing providers raise a lead's priority? | Across 6,264 eligible episodes, complete turnover occurred 42 times during the baseline and 16 times when billing surged. That finding gives little reason to raise priority on turnover alone. |
+| 04:13 | Can reviewers reach their own conclusions? | Both reviewers see the same counts. The app hides how the case was selected and keeps each opinion private until both reviewers submit. |
+
+The [review study](docs/playbook/REVIEW.md) will compare independently supported concerns per investigator-hour. No investigator pairs have completed the study, so time savings and detection gains remain unmeasured.
+
+## Original case worklist chapters
+
+The [original recording in PR #94](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) requires repository access. The current demo opens directly on **All authorized cases**.
 
 | Time | What to look for |
 | --- | --- |
@@ -50,7 +77,7 @@ Use `docker compose down` to stop. Named volumes retain your work. Set `FRAUD_SC
 
 ## Verify the Fraud Playbook
 
-The [Fraud Playbook runbook](docs/playbook/README.md) walks through a synthetic example and an optional replay of the saved Medicaid screen. The replay groups **73,466 overlapping windows into 37,694 episodes**. It also shows why turnover alone is a weak reason to escalate a lead. The alternate ranking awaits independent review and the drafting trial is disabled by default.
+The [Fraud Playbook runbook](docs/playbook/README.md) walks through a synthetic example and an optional replay of the saved Medicaid screen. It explains why a change in servicing providers alone offers little reason to escalate a lead. The alternate ranking awaits independent review and the drafting trial is disabled by default.
 
 ## Build and verify
 
@@ -67,6 +94,6 @@ export HHS_DATA_ROOT=/absolute/path/to/hhs/raw
 .venv/bin/python scripts/qualify_sources.py --memory-mb 8192 --spill-mb 20480 --output pilot-results/full-source.json
 ```
 
-Use `--raw-root` for a single override. Keep extracts, private configuration, receipts, case exports and recordings out of Git and container builds. Point shared deployments at the external data root through `scripts/deploy_pilot.py` for a read-only mount. See [deployment and restore](docs/runbooks/deployment.md) before moving a catalog or evidence store.
+Use `--raw-root` for a single override. Keep extracts, private configuration, receipts, case exports and private review recordings out of Git and container builds. Point shared deployments at the external data root through `scripts/deploy_pilot.py` for a read-only mount. See [deployment and restore](docs/runbooks/deployment.md) before moving a catalog or evidence store.
 
 The CLI and distribution use `fraud-scout`, Python imports use `fraud_scout` and settings use `FRAUD_SCOUT_` alongside `HHS_DATA_ROOT`. The default local Compose project is `fraud-scout-local`. Changing the project name leaves existing volumes and credentials in place.
