@@ -12,6 +12,19 @@
 | [#100](https://github.com/tauliang/fraud-scout/issues/100) | [Run a controlled comparison of the template and assisted draft](DRAFTS.md) |
 | [#101](https://github.com/tauliang/fraud-scout/issues/101) | [Repeat the checks and inspect decisions](#what-the-data-supports) |
 
+## Fraud Playbook II
+
+[Epic #103](https://github.com/tauliang/fraud-scout/issues/103) extends the review workflow. Leave R001 at 4×. The historical replay measures lead volume. Evidence on investigator time and the quality of decisions still requires authorized human review.
+
+| Story | Where to start | Availability |
+| --- | --- | --- |
+| #104 and #105 | [Coverage in each of nine months](ATTRIBUTION_UI.md) | Expand a new growth exhibit. Older exhibits disclose missing history. |
+| #106 | [Replay 4×, 5×, 6× and 8×](THRESHOLDS.md) | Offline, with a verified archive |
+| #107 | [Inspect lost, retained and split episodes](COMPARISON.md) | Runs, with operator configuration and a separate scope |
+| #108 | [Compare the two queues with blinded evidence](THRESHOLD_STUDY.md) | Study intake and reporting are available. No demonstrated benefit yet. |
+| #109 | [Record independent evidence at 90 and 180 days](FOLLOWUP.md) | Apply migration 018. An operator must approve each source finding. |
+| #110 | [Investigate changes in alert rates](ALERT_RESEARCH.md) | Fixed checklist available offline. Optional assistance remains disabled pending a controlled trial. |
+
 ## Reproduce the checks without HHS data
 
 Start at the root of a clean checkout of the revision under review. Use uv 0.12.22, Python 3.12.14, Node 24, npm and PostgreSQL 14 tools including `initdb` and `pg_ctl` on the path. The [development guide](../implementation/LOCAL_DEVELOPMENT.md) and [browser guide](../../web/README.md) cover platform setup. The tests use temporary storage, synthetic identities and a local test responder. They need no investigator accounts, live inference service or private files.
