@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {request,APIError,type Principal} from '../../api/client';
 import {useResource} from '../../api/useResource';
 import type {Case} from './contracts';
+import {Followup} from '../playbook/Followup';
 const outcome=z.enum(['supported_concern','explained','data_defect','unresolved']);
 const opinion=z.object({record_id:z.string().uuid(),outcome,rationale:z.string(),evidence_refs:z.array(z.string())});
 const round=z.object({round_id:z.string().uuid(),question:z.string(),status:z.string(),qualified:z.boolean(),stale:z.boolean(),block_reasons:z.array(z.string()),agreement:z.boolean().optional(),submissions:z.array(opinion.extend({slot:z.number()})).optional(),resolutions:z.array(opinion.extend({status:z.enum(['resolved','unresolved'])})).optional()});
@@ -43,5 +44,7 @@ export function IndependentReview({value,person,onReload,refreshKey=0}:{value:Ca
  {!active.submissions&&<button disabled={disabled||invalidTime||!rationale.trim()||!evidence.length} onClick={()=>act(base+'/'+active.round_id+'/submissions',{outcome:conclusion,rationale,evidence_refs:evidence,...timing})}>Submit concealed first pass</button>}
  {active.agreement===false&&<><label>Adjudication status<select value={resolution} onChange={e=>setResolution(e.target.value)}><option>unresolved</option><option>resolved</option></select></label><button disabled={disabled||invalidTime||!rationale.trim()||!evidence.length||(resolution==='resolved'&&conclusion==='unresolved')} onClick={()=>act(base+'/'+active.round_id+'/resolutions',{status:resolution,outcome:conclusion,rationale,evidence_refs:evidence,...timing})}>Record third-person adjudication</button></>}
  </>}
+ {view.data?.human_identity_eligible&&active?.submissions&&!active.stale&&(reviewer||person?.roles.includes('analyst'))&&
+   <Followup key={JSON.stringify([person,active.round_id,value.version,refreshKey])} base={base+'/'+active.round_id+'/followup'}/>}
  </section>;
 }

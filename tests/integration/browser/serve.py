@@ -80,6 +80,22 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
                 'native_dossier':native_bundle['dossier_id'],'observation_case':observation_case,
                 'native_reviewers':{name:e['token'](sub=name,roles=['reviewer']) for name in ('r1','r2','r3')}}
 
+    @app.post('/__test__/followup/{case_id}/{round_id}')
+    def followup(case_id: str, round_id: str, request: Request):
+        """Simulate an operator publishing an independent record after disclosure."""
+        import json
+        actor = app.state.auth(request).model_dump()
+        case = get_case(request.state.connection, case_id, actor)
+        assert case['independent_review']['round_id'] == round_id
+        finding = dict(classification='synthetic', authority='payer', finding_id='remittance-11',
+                       case_id=case_id, round_id=round_id, question_id='case', version='1',
+                       source_record='payer-ledger-7', effective_start='2018-01-01', effective_end='2018-12-31',
+                       available_at='2019-02-01T00:00:00Z', scope=full_scopes[0], outcome='explained')
+        path = tmp_path / 'followup.json'
+        path.write_text(json.dumps(dict(contract_version=1, findings=[finding])))
+        e['settings']['followup_file'] = path
+        return {'published': True}
+
     @app.post('/__test__/compete/{case_id}')
     def compete(case_id:str,request:Request):
         actor=app.state.auth(request).model_dump();connection=request.state.connection
