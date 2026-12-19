@@ -1,6 +1,6 @@
 # Fraud Playbook verification and decisions
 
-[Fraud Playbook #96](https://github.com/tauliang/fraud-scout/issues/96) · [Verification story #101](https://github.com/tauliang/fraud-scout/issues/101) · [Aggregate replay](replay.json)
+[Fraud Playbook #96](https://github.com/tauliang/fraud-scout/issues/96) · [Verification story #101](https://github.com/tauliang/fraud-scout/issues/101) · [Aggregate replay](replay.json) · [Watch the five-minute demo and explore the data](demo/README.md)
 
 **Use the growth timeline and peer comparison to decide what to check next.** Keep the alternative rankings out of the live queue and leave assisted drafting disabled. A reviewer still needs independent evidence to establish what caused a billing change. The software checks below cannot establish intent, improper payment, loss or savings.
 
