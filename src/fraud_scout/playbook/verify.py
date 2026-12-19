@@ -17,7 +17,6 @@ from fraud_scout.investigations.contracts import validate_manifest
 from fraud_scout.investigations.hypotheses import GROWTH
 from fraud_scout.playbook import drafts, review_metrics
 from fraud_scout.playbook.holdout import holdout
-from fraud_scout.playbook.ranks import compare_ranks, paired_cohort
 
 FEATURE_ID = '582b562e7d04101fd74cde3126b106045d3890ef7dd67c00d3fdcf24dd576772'
 PROTOCOL = 'e9af82f52eef7ba7a3b6e2d4fce5a6a533734f943c4fa02dd5c6ad33834f65ae'
@@ -132,6 +131,9 @@ def _episodes(db, candidates):
 
 
 def _comparison(db):
+    # Threshold evaluation and blinded review run in the base API image.
+    from fraud_scout.playbook.ranks import compare_ranks, paired_cohort
+
     # The known example is the unique flagged T1021 biller in this month.
     subject = db.sql("""SELECT billing_npi FROM growth WHERE hcpcs='T1021'
                         AND service_month='2022-05'""").fetchall()

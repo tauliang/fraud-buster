@@ -97,8 +97,47 @@ def plan(investigation_env):
     return args, freeze_workload(**args)
 
 
+def threshold_fixture(args, original):
+    """120 lines is exactly 6× a 20-line baseline. Every original is lost."""
+    import hashlib
+    from fraud_scout.playbook.thresholds import Replay, Run
+    from fraud_scout.playbook.comparison import compare
+    from fraud_scout.playbook.threshold_study import _freeze
+
+    cfg = args['protocol']['payload']['config']
+    parts = args['features']['payload']['feature_partitions']
+    paths = tuple(str(artifact_path(p)) for p in parts)
+    rows = [row for path in paths for row in pq.read_table(path).to_pylist()
+            if row['eligibility'] == 'evaluable' and row['minimum_scoring_lines'] >= 100]
+    baseline = tuple(Run(r['billing_npi'], r['hcpcs'], (r['service_month'],), (r['observation_id'],))
+                     for r in rows)
+    assert len(baseline) == 22
+    versions = {i: resolve_rule('R001', dict(implementation_commit=cfg['transform_commit'],
+                ratio_multiplier=str(i)))['config_hash'] for i in (4, 6)}
+    source = Replay(original['source']['sha256'], versions, {4: baseline, 6: ()},
+                    dict(as_of=cfg['as_of'], release_date=args['release_date'],
+                         feature_hash=hashlib.sha256(b''.join(bytes.fromhex(p['sha256']) for p in parts)).hexdigest()),
+                    paths)
+    options = dict(synthetic=True, seed=77, max_seconds=7200, queue_size=2, diagnostic_size=1,
+                   minimum_entities=1, selection_date=cfg['as_of'],
+                   showcase_receipt=None)
+    changes = compare(source, 6, {})
+    def build(**overrides):
+        return _freeze(source, changes, 6, args['settings'],
+                       {k: args[k] for k in ('protocol', 'features', 'qualified', 'references')},
+                       **(options | overrides))
+    with pytest.raises(ValueError):
+        build(max_seconds=0)
+    with pytest.raises(IntegrityFailure):
+        build(selection_date='2020-01-01')
+    study = build()
+    assert study['sample_id'] != original['sample_id']
+    assert len(original['observations']) == 60
+    return study
+
+
 @pytest.fixture
-def trial(api_env, plan, tmp_path):
+def trial(api_env, plan, tmp_path, request):
     e = api_env
     args, study = plan
     s = e['settings']
@@ -106,7 +145,11 @@ def trial(api_env, plan, tmp_path):
     s['artifact_root'] = Path(args['settings']['artifact_root'])
     s['provider_source_roots'] = [args['settings']['raw_root']]
     actor = dict(sub='fictional-analyst', roles=['analyst'], data_scopes=[e['scope']])
-    obs = study['groups']['controls'][0]
+    if getattr(request, 'param', None) == 'threshold':
+        study = threshold_fixture(args, study)
+        obs = study['draws']['lost']['parents'][0]
+    else:
+        obs = study['groups']['controls'][0]
     case = admit_observation(e['db'], actor, study, obs, s)
     assert case == admit_observation(e['db'], actor, study, obs, s)
     assert not case.get('signals') and not case.get('cluster_refs')
@@ -127,6 +170,7 @@ def trial(api_env, plan, tmp_path):
     return e, study, obs, actor, case
 
 
+@pytest.mark.parametrize('trial', ['original','threshold'], indirect=True)
 def test_isolated_control_blinding_authorization_timings_and_adjudication(trial):
     e, study, obs, actor, case = trial
     packet = case['provider_refs'][0]['bundle']
@@ -137,6 +181,14 @@ def test_isolated_control_blinding_authorization_timings_and_adjudication(trial)
     admin = actor | dict(roles=['administrator'])
 
     def report():
+        if study.get('kind') == 'threshold_study_v1':
+            from fraud_scout.playbook.threshold_study import report as evaluate
+            with pytest.raises(Forbidden):
+                evaluate(e['db'], actor, study, e['settings'])
+            result = evaluate(e['db'], admin, study, e['settings'])
+            assert result['status'] == 'unmeasured'
+            row = result['diagnostics']['lost']
+            return dict(groups=dict(controls=row | dict(review_seconds=row['seconds'])))
         return report_workload(e['db'], admin, study, e['settings'])
 
     with pytest.raises(Forbidden):
@@ -186,6 +238,11 @@ def test_isolated_control_blinding_authorization_timings_and_adjudication(trial)
             '"borderline"',
             '"flagged"',
             '"review_seconds"',
+            '"candidate_runs"',
+            '"category": "lost"',
+            '"cutoff"',
+            '"surviving_windows"',
+            'threshold_study_v1',
         )
     )
     assert report()['groups']['controls']['reviewed'] == 0
@@ -197,6 +254,10 @@ def test_isolated_control_blinding_authorization_timings_and_adjudication(trial)
     assert post('r3', path + '/resolutions', 6, status='resolved', **body).status_code == 200
     result = report()
     m = result['groups']['controls']
+    if study.get('kind'):
+        assert m['unresolved'] == 0 and m['initial_disagreements'] == 1 and m['review_seconds'] == 195
+        assert m['reviewed'] == 1 and m['supported_concerns'] == 0
+        return
     assert m['unresolved'] == 0 and m['initial_agreement'] == 0 and m['review_seconds'] == 195
     assert m['reviewed'] == 1 and m['unavailable'] == 9
     assert result['status'] == 'shadow' and 'synthetic' in result['reasons']
@@ -367,6 +428,7 @@ def test_role_free_queue_and_stale_material(trial):
     assert report['groups']['controls']['unavailable'] == 10
 
 
+@pytest.mark.parametrize('trial', ['original','threshold'], indirect=True)
 def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch):
     import jwt
     import time
@@ -377,9 +439,10 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
 
     e, study, old_obs, actor, _ = trial
     study = {k: v for k, v in study.items() if k != 'sample_id'}
-    obs = study['groups']['baseline'][0]
+    threshold = study.get('kind') == 'threshold_study_v1'
+    obs = study['draws']['lost']['parents'][0] if threshold else study['groups']['baseline'][0]
     study['corroboration'] = {obs: {'fact': '2026-05-01'}}
-    study['sample_id'] = canonical_id('review_comparison_v1', study)
+    study['sample_id'] = canonical_id(study.get('kind','review_comparison_v1'), study)
     case = admit_observation(e['db'], actor, study, obs, e['settings'])
     for kind in ['triage', 'start_review']:
         case = apply_command(
@@ -418,6 +481,14 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
     admin = actor | dict(roles=['administrator'])
 
     def report(tokens=None):
+        if threshold:
+            from fraud_scout.playbook.threshold_study import report as evaluate
+            result = evaluate(e['db'], admin, study, e['settings'], attestations=tokens)
+            assert result['status'] == 'unmeasured' and result['live_cutoff'] == 4
+            assert not result['promotion_allowed']
+            assert result['sampled_lost_leads']['supported_concerns'] == result['diagnostics']['lost']['supported_concerns']
+            row = result['diagnostics']['lost']
+            return dict(groups=dict(baseline=row | dict(review_seconds=row['seconds'])))
         return report_workload(e['db'], admin, study, e['settings'], attestations=tokens)
 
     result = report()
@@ -453,7 +524,7 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
     assert report(signed())['groups']['baseline']['supported_concerns'] == 1
     assert report(signed())['groups']['baseline']['review_seconds'] == 114
     for patch in [
-        dict(observation_id=old_obs),
+        dict(observation_id='unselected' if threshold else old_obs),
         dict(sub='alias', person_id='p1'),
         dict(round_id=str(uuid4())),
         dict(fact_id='unrelated'),
@@ -480,6 +551,11 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
         ),
     )
     stale = report(signed())
+    if threshold:
+        assert stale['groups']['baseline']['supported_concerns'] == 0
+        assert stale['groups']['baseline']['unavailable'] == 1
+        assert stale['groups']['baseline']['review_seconds'] == 114
+        return
     assert 'material_changed' in stale['excluded'][obs]
     assert stale['groups']['baseline']['review_seconds'] == 114
     assert stale['groups']['baseline']['supported_concerns'] == 0

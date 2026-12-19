@@ -9,9 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fraud_scout.playbook.drafts import Trial
 
-_SCHEMA = {'type':'object', 'additionalProperties':False, 'required':['focus'],
-           'properties':{'focus':{'type':'string','enum':['units','mix']}}}
-
 
 class Configuration(BaseModel):
     model_config = ConfigDict(strict=True, extra='forbid')
@@ -34,14 +31,22 @@ class LocalModel:
     model: str
 
     def __call__(self, facts):
+        answer = self.choose('draft_focus', ('units', 'mix'),
+            'Choose which alternative to check first. Compare the minimum released-line count in '
+            'the last three months with twice the earlier median. Choose units to check a '
+            'reporting-unit change or mix to check a service-mix change. Return only JSON.',
+            dict(minimum=facts.minimum,twice_median=facts.twice_median))
+        return asdict(facts) | {'focus': answer}
+
+    def choose(self, name, options, instruction, counts):
+        """One enumerated choice. Never accept model-supplied claims or citations."""
+        schema = {'type':'object', 'additionalProperties':False, 'required':['focus'],
+                  'properties':{'focus':{'type':'string','enum':list(options)}}}
         task = dict(model=self.model, stream=False, temperature=0, max_tokens=32,
             response_format={'type':'json_schema','json_schema':{
-                'name':'draft_focus', 'strict':True, 'schema':_SCHEMA}},
-            messages=[{'role':'system','content':
-                'Choose which alternative to check first. Compare the minimum released-line count in '
-                'the last three months with twice the earlier median. Choose units to check a '
-                'reporting-unit change or mix to check a service-mix change. Return only JSON.'},
-                {'role':'user','content':json.dumps(dict(minimum=facts.minimum,twice_median=facts.twice_median))}])
+                'name':name, 'strict':True, 'schema':schema}},
+            messages=[{'role':'system','content':instruction},
+                {'role':'user','content':json.dumps(counts)}])
         connection = HTTPConnection('127.0.0.1', self.port, timeout=5)
         try:
             connection.request('POST','/v1/chat/completions',json.dumps(task),{'Content-Type':'application/json'})
@@ -63,11 +68,11 @@ class LocalModel:
                     or any(message.get(k) for k in ('tool_calls','function_call','refusal'))):
                 raise ValueError('Model did not return a complete answer')
             answer = json.loads(message['content'], object_pairs_hook=_unique)
-            if answer not in ({'focus':'mix'}, {'focus':'units'}):
+            if type(answer) is not dict or answer.keys() != {'focus'} or answer['focus'] not in options:
                 raise ValueError('Unverified model output')
         except (AttributeError, KeyError, TypeError, RecursionError, ValueError):
             raise ValueError('Unverified model response') from None
-        return asdict(facts) | answer
+        return answer['focus']
 
 
 def load_trial(path):

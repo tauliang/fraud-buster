@@ -1,7 +1,8 @@
-import {render,screen} from '@testing-library/react';
+import {createRef} from 'react';
+import {render,screen,act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {it,expect,vi} from 'vitest';
-import {EvidenceRequests} from './EvidenceRequests';
+import {EvidenceRequests,type RequestEditor} from './EvidenceRequests';
 import {scope} from '../../test/fixtures';
 const record:any={request_id:'request-one',question:'Who adjudicated?',records:'Original records',owner:'records team',due_date:null,created_at:'2026-12-11T00:00:00Z',created_by:'analyst',status:'requested',response_ids:[],outcome_reason:null};
 const supplement:any={supplement_id:'a'.repeat(64),title:'Later context',filename:'response.html',media_type:'text/html',publisher:'State source',source_url:'https://example.org',observed_at:'2023-05-01',known_at:'2026-12-11',retrieved_at:'2026-12-11',effective_start:null,effective_end:null,applicability:'Payer state unknown',applicability_scope:{npi:null,provider_role:null,program:null,state:null,service:null,observation_start:null,observation_end:null},conflicts:[],required_scopes:[scope],artifact:{sha256:'b'.repeat(64),bytes:20},qualification:'provisional',attached_by:'analyst'};
@@ -59,4 +60,24 @@ it.each(['digest','oversized','missing','short','network'])('reports %s download
  const fetcher=vi.fn(async()=>{if(mode==='network')throw new Error('unavailable');return response;});vi.stubGlobal('fetch',fetcher);
  render(<EvidenceRequests caseId="case-one" requests={[]} supplements={[{...supplement,artifact:{sha256:'0'.repeat(64),bytes:mode==='short'?9:3}}]} canEdit={false} disabled={false} scopes={[scope]} onCommand={vi.fn()}/>);
  await userEvent.click(screen.getByRole('button',{name:'Download response.html'}));expect(await screen.findByRole('alert')).toBeVisible();expect(screen.getByRole('button',{name:'Download response.html'})).toBeEnabled();
+});
+
+it('prefills explicitly, protects existing drafts and never records a suggestion on its own',async()=>{
+ const editor=createRef<RequestEditor>();
+ const props={editor,caseId:'id',requests:[],supplements:[],disabled:false,scopes:[],onCommand:vi.fn()};
+ const {rerender}=render(<EvidenceRequests {...props} canEdit={false}/>);
+ const draft={question:'What changed?',records:'Dated submissions'};
+ act(()=>editor.current!.prepare(draft));
+ rerender(<EvidenceRequests {...props} canEdit/>);
+ const question=screen.getByLabelText('Request question');
+ expect(question).toHaveValue('');
+ act(()=>editor.current!.prepare(draft));
+ expect(question).toHaveFocus();
+ expect(question).toHaveValue(draft.question);
+ expect(screen.getByLabelText('Requested records')).toHaveValue(draft.records);
+ await userEvent.clear(question);
+ act(()=>editor.current!.prepare({question:'Other',records:'Other'}));
+ expect(screen.getByRole('status')).toHaveTextContent(/Finish or clear/);
+ expect(screen.getByLabelText('Requested records')).toHaveValue(draft.records);
+ expect(props.onCommand).not.toHaveBeenCalled();
 });

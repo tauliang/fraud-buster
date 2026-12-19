@@ -11,10 +11,13 @@ import {caseSchema} from './features/cases/contracts';
 import { RelationshipGraph } from './features/providers/RelationshipGraph';
 import {LinkReview} from './features/linkage/LinkReview';
 import { LeadQueue } from './features/leads/LeadQueue';
+import {ThresholdComparison} from './features/playbook/ThresholdComparison';
 function Runs(){
  const [draft,setDraft]=useState('');const [id,setId]=useState('');
  const run=useResource(id,signal=>id?request('/v1/analysis-runs/'+encodeURIComponent(id),z.object({status:z.string(),stage:z.string()}),{signal}):Promise.resolve(null));
- return <section><h1>Runs</h1><form onSubmit={event=>{event.preventDefault();setId(draft);}}><label>Run ID<input value={draft} onChange={event=>setDraft(event.target.value)} required/></label><button>Open run</button></form>{id&&run.loading&&<p role="status">Loading run…</p>}{run.error&&<p role="alert">{run.error.message}</p>}{run.data&&<><p>Status: {run.data.status}</p><p>Stage: {run.data.stage}</p></>}</section>;
+ return <section><h1>Runs</h1><form onSubmit={event=>{event.preventDefault();setId(draft);}}><label>Run ID<input value={draft} onChange={event=>setDraft(event.target.value)} required/></label><button>Open run</button></form>{id&&run.loading&&<p role="status">Loading run…</p>}{run.error&&<p role="alert">{run.error.message}</p>}{run.data&&<><p>Status: {run.data.status}</p><p>Stage: {run.data.stage}</p></>}
+ <ThresholdComparison/>
+ </section>;
 }
 export function App(){
  const [session,setSession]=useState<Principal & {actualDataDemo:boolean}>();

@@ -9,6 +9,7 @@ from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.curation.common import npi
 from fraud_scout.detection.growth import evaluate_growth, month_index
 from fraud_scout.investigations.curation import _valid_npi
+from fraud_scout.playbook.attribution import history
 
 
 def concentration(cells):
@@ -83,8 +84,10 @@ def peers(path, subject, window, revision):
                 comparison='all_three_months_strictly_above_four_times_median_without_volume_floor')
 
 
-def timeline(rows, subject, rule, end_month):
+def timeline(rows, subject, rule, end_month, *, version=2):
     """Pin only the contiguous episode containing the selected observation."""
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError('Unsupported episode version')
     monthly = defaultdict(list)
     totals = Counter()
     for row in rows:
@@ -110,4 +113,9 @@ def timeline(rows, subject, rule, end_month):
             **concentration(monthly[end])))
     windows = next((group for group in episodes(flags)
                     if any(r['end_month'] == end_month for r in group)), [])
-    return {'version': 1, 'windows': windows}
+    if version == 2:
+        for window in windows:
+            calculation = window['calculation']
+            dates = calculation['baseline_months'] + calculation['scoring_months']
+            window['attribution'] = history([r for m in dates for r in monthly[m]], window['end_month'])
+    return {'version': version, 'windows': windows}

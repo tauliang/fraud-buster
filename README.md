@@ -6,10 +6,11 @@
 
 ## Watch a case review
 
-Both demos use historical HHS Medicaid data and simulated analyst actions. You can watch either one without running Fraud Scout.
+These demos use historical HHS Medicaid data and simulated analyst actions. You can watch them without running Fraud Scout.
 
 | Demo | Length | What you'll see |
 | --- | ---: | --- |
+| [Fraud Playbook II](docs/playbook/demo/Case-Worklist-Demo_20261219.mp4) | 6:17 | Trace a billing surge that coincided with missing servicing IDs, inspect a lead the 6× rule would drop and follow the evidence through independent review. [Chapters and transcript](docs/playbook/demo/Case-Worklist-Demo_20261219.md) |
 | [Fraud Playbook](docs/playbook/demo/Case-Worklist-Demo_20261218.mp4) | 5:13 | See [what the Playbook adds](#what-the-fraud-playbook-adds). Investigators can review overlapping alerts together, compare peers and check for missing provider IDs. |
 | [Original case worklist](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) | 10 min | Open a case, trace the monthly counts, draft a records request and export the evidence and outstanding questions. |
 
@@ -76,6 +77,8 @@ Use `docker compose down` to stop. Named volumes retain your work. Set `FRAUD_SC
 **For the historical HHS demo**, operators need the original publisher file, frozen screening inputs and a separate local database. Follow the [intake guide](docs/runbooks/SCREENING_INTAKE.md) and [launch instructions](docs/runbooks/REAL_DATA_DEMO.md). The public source files alone are insufficient to recreate the 24-case intake.
 
 ## Verify the Fraud Playbook
+
+[Fraud Playbook II](docs/playbook/README.md#fraud-playbook-ii) adds monthly servicing ID coverage, threshold comparisons and dated follow-up evidence. In the historical Medicaid replay, a 6× threshold would drop 21,167 of 37,694 original episodes. The [blinded review study](docs/playbook/THRESHOLD_STUDY.md) checks whether those lost leads include independently supported concerns. Until investigators can measure that tradeoff, the live rule stays at 4× and the optional alert assistant stays off.
 
 The [Fraud Playbook runbook](docs/playbook/README.md) walks through a synthetic example and an optional replay of the saved Medicaid screen. It explains why a change in servicing providers alone offers little reason to escalate a lead. The alternate ranking awaits independent review and the drafting trial is disabled by default.
 

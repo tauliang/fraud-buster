@@ -99,12 +99,12 @@ def _validate(subject,scope,source,end_month,rule,hypothesis):
     return dict(start_month=month_name(month_index(end_month)-8),end_month=end_month)
 
 
-def _exhibits(source, subject, window, rule):
+def _exhibits(source, subject, window, rule, *, version=2):
     from fraud_scout.playbook.exhibits import peers, timeline
     # The source was verified by the anchor read. Keep 2024 out of primary episodes.
     end = window['end_month']
     history = _original_rows(source, subject, dict(start_month='2018-01', end_month='2024-12'))
-    return dict(episode=timeline(history, subject, rule, end),
+    return dict(episode=timeline(history, subject, rule, end, version=version),
                 peer_context=peers(source_path(source), subject, window, source['revision_id']))
 
 
@@ -163,7 +163,8 @@ def verify_provider_dossier(bundle,*,full=True):
             original=_original_rows(bundle['source'],bundle['subject'],window)
             if original!=frozen:return False
             if version == 2:
-                exhibits = _exhibits(bundle['source'], bundle['subject'], window, bundle['rule'])
+                exhibits = _exhibits(bundle['source'], bundle['subject'], window, bundle['rule'],
+                                     version=bundle['episode']['version'])
                 if any(canonical_json(bundle[k]) != canonical_json(v) for k, v in exhibits.items()):
                     return False
             counts={}

@@ -356,5 +356,6 @@ def freeze_workload(
 
 def validate_plan(study):
     data = {k: v for k, v in study.items() if k != 'sample_id'}
-    if study['sample_id'] != canonical_id('review_comparison_v1', data):
+    namespace = 'threshold_study_v1' if study.get('kind') == 'threshold_study_v1' else 'review_comparison_v1'
+    if study['sample_id'] != canonical_id(namespace, data):
         raise IntegrityFailure('Frozen study has changed')
