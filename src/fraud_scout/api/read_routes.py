@@ -26,6 +26,9 @@ def register_reads(app,catalog,auth,secret):
         return {'contract_version':1,'request_id':request.state.request_id,**body,**({'snapshot_id':snapshot} if snapshot else {})}
 
 
+    from fraud_scout.playbook.compare_routes import register_comparison
+    register_comparison(routes,app,auth,answer)
+
     @routes.get('/snapshots/{identity}/status-context')
     def status_contexts(identity:str,request:Request,subject:str|None=None,after:str|None=None,limit:int=50):
         from fraud_scout.references.publication import list_status_context
