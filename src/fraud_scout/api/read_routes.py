@@ -51,7 +51,9 @@ def register_reads(app,catalog,auth,secret):
 
     @routes.get('/session')
     def session(request:Request):
-        return answer(request,{'principal':auth(request).model_dump()})
+        trial = app.state.services.get('draft_trial') or app.state.settings.get('draft_trial_file')
+        capabilities = {'draft_trial': True} if trial else {}
+        return answer(request,{'principal':auth(request).model_dump(), **capabilities})
 
     @routes.get('/snapshots')
     def snapshots(request:Request,limit:int=100):

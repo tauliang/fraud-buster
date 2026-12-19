@@ -7,6 +7,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Evaluate the case for a pilot | [Decision and evidence](EXECUTIVE_BRIEF.md) · [Investigator evaluation](runbooks/pilot.md) · [Outstanding acceptance criteria](implementation/1210_ACCEPTANCE.md#remaining-outcome-gates) |
+| Verify the Fraud Playbook | [Reproduce the evidence and inspect decisions](playbook/README.md) · [Compare review queues](playbook/REVIEW.md) · [Test cited drafts](playbook/DRAFTS.md) |
 | Walk through a case without source files | [Local fictional demo](runbooks/local-compose.md) · [Docker verification](implementation/EPIC19.md) |
 | Rehearse the 24 historical cases | [Required private inputs](runbooks/SCREENING_INTAKE.md) · [Setup and walkthrough](runbooks/REAL_DATA_DEMO.md) · [Intake and replay results](implementation/EPIC93.md) |
 | Check what a reviewer can see or approve | [Review workflow](design/EPIC93_REVIEW_WORKFLOW.md) · [Independent identities and disclosure](design/INDEPENDENT_REVIEW_AUTHORITY.md) |

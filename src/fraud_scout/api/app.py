@@ -76,4 +76,6 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_providers(app,auth)
     from fraud_scout.api.independent_routes import register_independent
     register_independent(app,auth)
+    from fraud_scout.playbook.draft_routes import register_drafts
+    register_drafts(app,auth)
     return app

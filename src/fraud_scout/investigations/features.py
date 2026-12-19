@@ -50,12 +50,20 @@ def build_investigation_features(qualified,references,protocol,settings):
                 for index,bucket in enumerate(buckets):
                     bucket_index=index
                     db.execute(f"CREATE OR REPLACE VIEW source_cells AS SELECT * FROM read_parquet({literal(str(bucket/'*.parquet'))})")
+                    # Qualification rejects duplicate biller/servicer/code/month
+                    # grains, so each valid servicing ID has exactly one cell here.
+                    # Preserve the v1 feature for frozen models and compare v2 in shadow.
                     db.execute(f'''CREATE OR REPLACE TEMP TABLE monthly AS SELECT billing_npi,hcpcs,family,service_month,
                         try_strptime(service_month,'%Y-%m')::DATE AS period,sum(released_lines)::BIGINT AS released_lines,
                         median(released_lines::DOUBLE/beneficiaries) AS cell_lines_per_beneficiary,
                         count(DISTINCT servicing_npi) FILTER(WHERE coalesce({_valid_npi('servicing_npi')},false))::BIGINT AS known_counterparties,
                         sum(CASE WHEN coalesce({_valid_npi('servicing_npi')},false) THEN released_lines ELSE 0 END)::DOUBLE/sum(released_lines) AS known_role_fraction,
                         max(released_lines)::DOUBLE/sum(released_lines) AS counterparty_concentration,
+                        2 AS concentration_version,
+                        max(released_lines)::DOUBLE/sum(released_lines) AS largest_cell_share,
+                        (max(released_lines) FILTER (WHERE {_valid_npi('servicing_npi')}))::DOUBLE /
+                            nullif(sum(released_lines) FILTER (WHERE {_valid_npi('servicing_npi')}),0)
+                            AS known_provider_concentration,
                         count(*)::BIGINT AS original_cells FROM source_cells GROUP BY 1,2,3,4,5''')
                     # Finish the blocking windows before the year join and sorted
                     # export. A TEMP table retains exact list/integer types and spills.

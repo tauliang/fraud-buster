@@ -99,7 +99,16 @@ def _validate(subject,scope,source,end_month,rule,hypothesis):
     return dict(start_month=month_name(month_index(end_month)-8),end_month=end_month)
 
 
-def build_provider_dossier(*,source,locators,subject,scope,end_month,monthly_counts,rule,hypothesis,coverage,limitations,artifact_root):
+def _exhibits(source, subject, window, rule):
+    from fraud_scout.playbook.exhibits import peers, timeline
+    # The source was verified by the anchor read. Keep 2024 out of primary episodes.
+    end = window['end_month']
+    history = _original_rows(source, subject, dict(start_month='2018-01', end_month='2024-12'))
+    return dict(episode=timeline(history, subject, rule, end),
+                peer_context=peers(source_path(source), subject, window, source['revision_id']))
+
+
+def build_provider_dossier(*,source,locators,subject,scope,end_month,monthly_counts,rule,hypothesis,coverage,limitations,artifact_root,include_exhibits=False):
     """Verify complete provider/code/window cells and freeze a native dossier.
 
     Explicit locators and asserted monthly counts must match independent original
@@ -122,6 +131,8 @@ def build_provider_dossier(*,source,locators,subject,scope,end_month,monthly_cou
         payload=dict(contract_version=1,origin='standalone_provider',review_status='unreviewed',subject=subject,scope=scope,required_scopes=[scope],window=window,hypothesis=hypothesis,
             source=source,rule=rule,calculation=calculation,coverage=deepcopy(coverage),limitations=list(limitations),model_context=_MODEL,
             peer_context=_PEER,row_map=row_map,rows=len(rows))
+        if include_exhibits:
+            payload.update(contract_version=2, **_exhibits(source, subject, window, rule))
         encoded=canonical_json(payload);staged=Path(folder)/'manifest.json';staged.write_bytes(encoded)
         manifest=commit_artifact(staged,root,hashlib.sha256(encoded).hexdigest())
     return json.loads(canonical_json(payload|dict(bundle_id=canonical_id('provider_bundle',payload),dossier_id=canonical_id('provider_dossier',payload),manifest_artifact=manifest)))
@@ -130,10 +141,16 @@ def build_provider_dossier(*,source,locators,subject,scope,end_month,monthly_cou
 def verify_provider_dossier(bundle,*,full=True):
     """Full verification at admission/material export; bounded pinned read checks."""
     try:
-        if set(bundle)!=_KEYS|{'bundle_id','dossier_id','manifest_artifact'}:return False
-        payload={k:bundle[k] for k in _KEYS}
-        if bundle['model_context']!=_MODEL or bundle['peer_context']!=_PEER:return False
-        if bundle['contract_version']!=1 or bundle['origin']!='standalone_provider' or bundle['review_status']!='unreviewed':return False
+        if not isinstance(bundle, dict):return False
+        if bundle.get('origin') == 'review_observation':
+            from fraud_scout.playbook.review_packets import verify_review_packet
+            return verify_review_packet(bundle, full=full)
+        version = bundle['contract_version']
+        keys = _KEYS | {'episode'} if version == 2 else _KEYS
+        if set(bundle)!=keys|{'bundle_id','dossier_id','manifest_artifact'}:return False
+        payload={k:bundle[k] for k in keys}
+        if bundle['model_context']!=_MODEL or (version==1 and bundle['peer_context']!=_PEER):return False
+        if type(version) is not int or version not in (1,2) or bundle['origin']!='standalone_provider' or bundle['review_status']!='unreviewed':return False
         if bundle['bundle_id']!=canonical_id('provider_bundle',payload) or bundle['dossier_id']!=canonical_id('provider_dossier',payload):return False
         if not all(verify_artifact(bundle[k]) for k in ('manifest_artifact','row_map')):return False
         if artifact_path(bundle['manifest_artifact']).read_bytes()!=canonical_json(payload):return False
@@ -145,6 +162,10 @@ def verify_provider_dossier(bundle,*,full=True):
             frozen=pq.read_table(artifact_path(bundle['row_map'])).to_pylist()
             original=_original_rows(bundle['source'],bundle['subject'],window)
             if original!=frozen:return False
+            if version == 2:
+                exhibits = _exhibits(bundle['source'], bundle['subject'], window, bundle['rule'])
+                if any(canonical_json(bundle[k]) != canonical_json(v) for k, v in exhibits.items()):
+                    return False
             counts={}
             for row in original:counts[row['service_month']]=counts.get(row['service_month'],0)+row['released_lines']
             if evaluate_growth(counts,window['end_month'],bundle['rule'])!=bundle['calculation']:return False

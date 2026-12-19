@@ -11,6 +11,32 @@ from fraud_scout.catalog.publication import publish_snapshot
 from fraud_scout.features.monthly import artifact_path
 
 
+def neutral_control(e, chain):
+    """Admit a known, unflagged nine-month fixture through the actual case intake."""
+    from fraud_scout.contracts.identity import canonical_id
+    from fraud_scout.detection.registry import resolve_rule
+    from fraud_scout.playbook.review_packets import admit_observation
+
+    env = chain[0]
+    cfg = env['protocol']['payload']['config']
+    raw = cfg['sources'][0]
+    root = env['settings']['raw_root']
+    e['settings']['provider_source_roots'].append(root)
+    dataset = 'medicaid-provider-spending'
+    revision = canonical_id('dataset_revision', dict(dataset_id=dataset, artifact_hash=raw['sha256']))
+    source = dict(root=root, uri=(Path(root)/raw['filename']).as_uri(), sha256=raw['sha256'],
+                  bytes=raw['bytes'], dataset_id=dataset, revision_id=revision)
+    scope = dict(dataset='hcpcs', program='Medicaid', provider_role='billing',
+                 cohort='fictional', revision_ids=[revision])
+    actor = dict(sub='fictional-analyst', roles=['analyst'], data_scopes=[scope])
+    row = dict(billing_npi='1000000004', hcpcs='A0001', service_month='2018-09',
+               flagged=False, minimum_scoring_lines=20, baseline_twice=40)
+    study = dict(source=source, scope=scope, synthetic=True, observations={'sample': row},
+                 rule=resolve_rule('R001', dict(implementation_commit=cfg['transform_commit'])))
+    study['sample_id'] = canonical_id('review_comparison_v1', study)
+    return admit_observation(e['db'], actor, study, 'sample', e['settings'])['case_id']
+
+
 def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     e=api_env;app=e['app']
     # These are synthetic source cells and attestation fixtures, never live people.
@@ -20,7 +46,9 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     native_input=provider_input|dict(artifact_root=e['settings']['artifact_root'])
     e['settings'].update(authority_settings(e['settings'],tmp_path/'synthetic-review-authority.json'))
     e['settings']['provider_source_roots']=[provider_input['source']['root']]
-    native_bundle=build_provider_dossier(**native_input)
+    native_bundle=build_provider_dossier(**native_input,include_exhibits=True)
+    from fraud_scout.playbook.drafts import Trial
+    e['services']['draft_trial'] = Trial({native_bundle['bundle_id']: 'synthetic'})
     native_actor=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[provider_input['scope']])
     register_provider_dossier(e['db'],native_actor,native_bundle,e['settings'])
     from test_status_context import reference,publish
@@ -38,6 +66,7 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     register_link_proposal(e['db'],operator,proposal)
     from investigation_fixture import cluster_setup
     cluster_snapshot,cluster_actor=cluster_setup(e['db'],investigation_chain)
+    observation_case=neutral_control(e,investigation_chain)
     config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
     server=uvicorn.Server(config)
 
@@ -45,7 +74,7 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     def bootstrap():
         return {'cluster_snapshot':cluster_snapshot,'cluster_analyst':e['token'](data_scopes=cluster_actor['data_scopes']),'cluster_reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer'],data_scopes=cluster_actor['data_scopes']),'link_proposal_id':proposal['proposal_id'],'graph_analyst':e['token'](data_scopes=graph_scopes),'graph_snapshot':graph['manifest']['snapshot_id'],'status_analyst':e['token'](data_scopes=full_scopes),'status_exhibit':status_exhibit['exhibit_id'],'analyst':e['token'](),'reviewer':e['token'](sub='fictional-reviewer',roles=['reviewer']),
                 'snapshot':e['publication']['snapshot_id'],'new_snapshot':e['clean']['snapshot_id'],
-                'native_dossier':native_bundle['dossier_id'],
+                'native_dossier':native_bundle['dossier_id'],'observation_case':observation_case,
                 'native_reviewers':{name:e['token'](sub=name,roles=['reviewer']) for name in ('r1','r2','r3')}}
 
     @app.post('/__test__/compete/{case_id}')

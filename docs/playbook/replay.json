@@ -1,0 +1,118 @@
+{
+  "draft_enabled": false,
+  "draft_status": "unavailable",
+  "growth": {
+    "ambiguous": 6828,
+    "billers": 16324,
+    "episodes": 37694,
+    "windows": 73466
+  },
+  "manifest": "582b562e7d04101fd74cde3126b106045d3890ef7dd67c00d3fdcf24dd576772",
+  "mode": "retrospective",
+  "partition_hashes": {
+    "edge_partitions": "e52a4183a00bc4157d2746ce3c967be73accde17ef171ea9d7526513f2ae023d",
+    "feature_partitions": "742ef8c86ab90cc16a7e7da25d0f2a4588ce02b7d072062aaf57c32d159aa111",
+    "rule_candidates": "8febffcad1f48e69cd25e7190f6949ae90f08badf86a3260bf5edd678d71cde7"
+  },
+  "peers": {
+    "above_four": 0,
+    "complete": 87,
+    "incomplete": 98
+  },
+  "preliminary_comparison": {
+    "development_end": "2023-12",
+    "endpoints": [
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12"
+    ],
+    "exploratory": {
+      "controls": {
+        "at_growth": 0,
+        "interval95": null,
+        "n": 0,
+        "share": null
+      },
+      "excluded": {
+        "development_identity": 2932,
+        "repeated_identity": 49
+      },
+      "flagged": {
+        "at_growth": 0,
+        "interval95": null,
+        "n": 0,
+        "share": null
+      },
+      "gap": "no_independent_pairs",
+      "input_counts": {
+        "at_growth": 2,
+        "before_growth": 2,
+        "both": 0,
+        "eligible": 2999,
+        "excluded": 10732,
+        "incomplete": 646,
+        "total": 14377
+      },
+      "matched_pairs": 0,
+      "ranking": "defer",
+      "selection_id": "3f04f6c749495d744e6be6d27b9e95109bee711582dfb6245cd6ea7736b33cf3",
+      "status": "unavailable",
+      "unmatched_controls": 18,
+      "unmatched_flagged": 0
+    },
+    "max_edges": 400000,
+    "max_windows": 20000,
+    "ranking": "defer",
+    "reason": "preliminary_2024_already_screened",
+    "scope": {
+      "eligible_flags": 4,
+      "excluded_prior_billers": 173495,
+      "first_flags": 22,
+      "flags_without_prior_partners": 0,
+      "window_count": 14377,
+      "window_gaps": {
+        "incomplete_identity": 646,
+        "self_link": 6191,
+        "small_block": 4541
+      }
+    },
+    "status": "unavailable",
+    "volume_tolerance_pct": 10
+  },
+  "preliminary_windows": 7378,
+  "protocol": "e9af82f52eef7ba7a3b6e2d4fce5a6a533734f943c4fa02dd5c6ad33834f65ae",
+  "rank_replay": {
+    "changed": 2330,
+    "evaluated": 2438,
+    "interpretation": "shadow_comparison_only",
+    "mean_absolute_change": 0.027436302658881435,
+    "missing_scores": 0,
+    "observation_hash": "2509900ed623b69c9196c96521877b19328557e4e4cbecb9d718361e4e877293",
+    "seed": 77,
+    "training": 408,
+    "version": 2
+  },
+  "review_status": "shadow",
+  "rule": {
+    "config_hash": "fc7371a6e9f2b0895fa1396b77d79364978bafe94b2d2f83ffc5b915b39e1faa",
+    "id": "R001",
+    "minimum_lines": 100,
+    "ratio_multiplier": "4",
+    "rule_hash": "948f1a7c61b6d7351daf343ff6d84b31dff1a44fdded8926de3a0ef17214f5a9"
+  },
+  "source_sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+  "training": {
+    "max_training_rows": 20000,
+    "seed": 77,
+    "training_end": "2020-12"
+  },
+  "transform_commit": "c3fdb2c6d7c139550db3a7176ff209436d34a299",
+  "turnover": {
+    "at_growth": 16,
+    "before_growth": 42,
+    "both": 1,
+    "eligible": 6264
+  },
+  "verified_partitions": 768
+}

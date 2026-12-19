@@ -31,10 +31,22 @@ it('supports different dossiers, assertion kinds, multiple checks and context re
 it('keeps disabled forms and unavailable dossiers inert',()=>{
  const {rerender}=render(<InvestigationAssessment value={{provider_refs:[]}} canEdit disabled={false} onCommand={vi.fn()}/>);expect(screen.queryByRole('region')).toBeNull();rerender(<InvestigationAssessment value={base} canEdit disabled onCommand={vi.fn()}/>);expect(screen.getByRole('button',{name:'Record provider assessment'})).toBeDisabled();
 });
+it('keeps a neutral observation free of rule and trigger labels',()=>{
+ const packet={...ref,bundle:{origin:'review_observation'}};
+ const {rerender}=render(<InvestigationAssessment value={{provider_refs:[packet]}} canEdit={false} disabled={false} onCommand={vi.fn()}/>);
+ expect(screen.getByText(/Selection details are withheld/)).toBeVisible();
+ expect(screen.queryByText(/R001|trigger/i)).toBeNull();
+ rerender(<InvestigationAssessment value={base} canEdit={false} disabled={false} onCommand={vi.fn()}/>);
+ expect(screen.getByText(/original nine-month R001 window/)).toBeVisible();
+});
 it('distinguishes the complete dossier window from scoring-month action comparisons',()=>{
  const a:any={dossier_id:ref.dossier_id,sequence:4,actor:'analyst',mechanism:'Baseline reporting context',requested_outcome:'unresolved',outcome:'unresolved',suggested_disposition:'insufficient_evidence',interpretation:'Baseline observations may explain later growth',observed_facts:[],explanation_checks:[],gap_reasons:[],unresolved_questions:[],requested_records:[],source_measurement:{monthly_counts:[]},supplemental_metrics:[],reconciliation_rationale:'Keep baseline context within the original dossier',reconciliation:{status:'provisional',contexts:[{supplement_id:supplement.supplement_id,title:'Baseline context',qualification:'provisional',effective_start:'2022-10-31',effective_end:null,observed_at:null,known_at:null,retrieved_at:'2026-12-11',observation_relation:'overlaps_primary_window',applicability_scope:{observation_start:'2021-12-01',observation_end:'2022-02-28'},dossier_window:{start_month:'2021-11',end_month:'2022-07'},scope_checks:{state:'unknown'},conflicts:[],scoring_month_action_comparisons:[{month:'2022-07',relation:'before_action',knowledge_status:'unknown'}]}]}};
- render(<InvestigationAssessment value={{...base,provider_assessments:[a]}} canEdit={false} disabled={false} onCommand={vi.fn()}/>);
+ const {rerender}=render(<InvestigationAssessment value={{...base,provider_assessments:[a]}} canEdit={false} disabled={false} onCommand={vi.fn()}/>);
  expect(screen.getByText('Complete dossier window (baseline + scoring): 2021-11 – 2022-07')).toBeVisible();
  expect(screen.getByText('Supplement observation: 2021-12-01 – 2022-02-28 · overlaps_primary_window')).toBeVisible();
  expect(screen.getByText('Trigger scoring-month action comparisons: 2022-07: before_action · knowledge unknown')).toBeVisible();
+ const packet={...ref,bundle:{origin:'review_observation'}};
+ rerender(<InvestigationAssessment value={{...base,provider_refs:[packet],provider_assessments:[a]}} canEdit={false} disabled={false} onCommand={vi.fn()}/>);
+ expect(screen.getByText(/Last three months: 2022-07: before_action/)).toBeVisible();
+ expect(screen.queryByText(/R001|trigger/i)).toBeNull();
 });
