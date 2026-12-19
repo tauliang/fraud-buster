@@ -46,13 +46,17 @@ function suggestion(history:History,code:string):RequestSuggestion {
   };
 }
 
+export function formatShare(value:number|null) {
+  if(value===null)return 'Unavailable';
+  // A rounded percentage must never turn a partial share into zero or full coverage.
+  if(value>0&&value<.0001)return '<0.01%';
+  if(value<1&&value>.9999)return '>99.99%';
+  return value.toLocaleString('en-US',{style:'percent',maximumFractionDigits:2});
+}
+
 function coverageLabel(row:Month) {
   if(row.status==='missing')return 'Missing month';
-  if(row.coverage===null)return 'No released lines';
-  // A rounded percentage must never turn partial coverage into zero or full coverage.
-  if(row.coverage>0&&row.coverage<.0001)return '<0.01%';
-  if(row.coverage<1&&row.coverage>.9999)return '>99.99%';
-  return row.coverage.toLocaleString('en-US',{style:'percent',maximumFractionDigits:2});
+  return row.coverage===null?'No released lines':formatShare(row.coverage);
 }
 
 export function AttributionHistory({history,code,onPrepareRequest}:{

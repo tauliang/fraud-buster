@@ -95,3 +95,17 @@ it('rejects unknown versions, truncated histories and malformed source hashes',(
  expect(attributionSchema.safeParse({...history,months:history.months.slice(1)}).success).toBe(false);
  expect(attributionSchema.safeParse({...history,months:months.map(r=>({...r,source:{...r.source,collection_hash:'bad'}}))}).success).toBe(false);
 });
+
+it.each([
+ [1,'<0.01%'],[99999,'>99.99%'],
+] as const)('keeps the final month summary consistent when IDs cover %i of 100,000 lines',async(identified,label)=>{
+ const coverage=identified/100000;
+ const rows=history.months.slice();
+ rows[8]={...rows[8],status:'partial',coverage,identified_lines:identified,released_lines:100000};
+ const window={...entry,coverage,counts:rows.map(row=>row.released_lines),
+   attribution:{...history,pattern:'mixed',months:rows}};
+ render(<GrowthEpisode episode={episodeSchema.parse({version:2,windows:[window]})} id="partial"/>);
+ await userEvent.click(screen.getByText('Growth episode (1 window)'));
+ expect(within(screen.getByRole('table',{name:/Servicing ID coverage/})).getByText(label)).toBeVisible();
+ expect(screen.getByText('Lines with usable servicing IDs').nextElementSibling).toHaveTextContent(label);
+});

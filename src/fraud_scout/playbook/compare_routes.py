@@ -6,7 +6,7 @@ from threading import Lock
 
 from fastapi import Request, Response
 
-from fraud_scout.contracts.errors import CapabilityBlocked
+from fraud_scout.contracts.errors import CapabilityBlocked, Forbidden
 from fraud_scout.playbook.comparison import SCOPE, load_reports, report
 
 
@@ -31,6 +31,8 @@ def register_comparison(routes, app, auth, answer):
         actor = auth(request)
         actor.require_action("read")
         actor.require_scope(SCOPE)
+        if any(s.cohort == "independent-threshold-review" for s in actor.data_scopes):
+            raise Forbidden("Independent study reviewers cannot inspect selection")
         if cutoff not in (5, 6, 8):
             raise ValueError("Invalid cutoff")
         with lock:

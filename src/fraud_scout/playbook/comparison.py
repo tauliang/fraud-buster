@@ -1,6 +1,7 @@
 """Read-only R001 episode comparisons. Only the aggregate report is exportable."""
 
 import argparse
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ import pyarrow as pa
 from fraud_scout.contracts.errors import Forbidden
 from fraud_scout.contracts.identity import canonical_id
 from fraud_scout.detection.growth import month_index
+from fraud_scout.investigations.io import digest
 from fraud_scout.playbook.attribution import coverage_groups
 from fraud_scout.playbook.thresholds import CUTOFFS, Replay, Run, replay
 from fraud_scout.playbook.verify import require
@@ -58,11 +60,21 @@ def _permit(billers):
         raise Forbidden("Cohort unavailable for disclosure")
 
 
+def checked_paths(source: Replay):
+    """Bind every later read to the ordered partition hashes of the frozen replay."""
+    hashes = hashlib.sha256()
+    for filename in source.feature_paths:
+        require(not Path(filename).is_symlink(), "Feature input redirected")
+        hashes.update(bytes.fromhex(digest(filename)))
+    require(hashes.hexdigest() == source.summary["feature_hash"], "Changed feature archive")
+    return list(source.feature_paths)
+
+
 def rate(source: Replay, cutoff: int, code: str, start: str, end: str) -> Rate:
     """Window-level rate input for the offline trial. Never mix episode and window counts."""
     _validate(source, cutoff, code, start, end)
     with duckdb.connect(config={"threads": 2}) as db:
-        db.read_parquet(list(source.feature_paths)).create_view("monthly")
+        db.read_parquet(checked_paths(source)).create_view("monthly")
         eligible, billers = db.execute(
             """
             SELECT count(*),count(DISTINCT billing_npi) FROM monthly
@@ -121,7 +133,7 @@ def histories(source: Replay):
             )
         ) as db,
     ):
-        db.read_parquet(list(source.feature_paths)).create_view("monthly")
+        db.read_parquet(checked_paths(source)).create_view("monthly")
         db.register(
             "originals",
             pa.Table.from_pylist(

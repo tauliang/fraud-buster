@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {AttributionHistory,attributionSchema,type PrepareRequest} from './AttributionHistory';
+import {AttributionHistory,attributionSchema,formatShare,type PrepareRequest} from './AttributionHistory';
 
 const share = z.number().min(0).max(1).nullable();
 export const episodeSchema = z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),windows:z.array(z.object({
@@ -13,10 +13,6 @@ export const episodeSchema = z.object({version:z.union([z.literal(1),z.literal(2
   largest_cell_share:share,known_concentration:share,coverage:share,
   first_row:z.object({physical_ordinal:z.number(),row_group:z.number(),row_in_group:z.number()}),
 }))});
-
-function percent(value:number|null) {
-  return value===null?'Unavailable':value.toLocaleString('en-US',{style:'percent',maximumFractionDigits:2});
-}
 
 export function GrowthEpisode({episode,id,code='',onPrepareRequest}:{
   episode:z.infer<typeof episodeSchema>,id:string,code?:string,onPrepareRequest?:PrepareRequest,
@@ -40,9 +36,9 @@ export function GrowthEpisode({episode,id,code='',onPrepareRequest}:{
           <p>Monthly servicing ID coverage is unavailable for this dossier.</p>}
         <h4>Final month summary</h4>
         <dl>
-          <dt>Largest source cell</dt><dd>{percent(row.largest_cell_share)}</dd>
-          <dt>Lines with usable servicing IDs</dt><dd>{percent(row.coverage)}</dd>
-          <dt>Largest provider share of identified lines</dt><dd>{percent(row.known_concentration)}</dd>
+          <dt>Largest source cell</dt><dd>{formatShare(row.largest_cell_share)}</dd>
+          <dt>Lines with usable servicing IDs</dt><dd>{formatShare(row.coverage)}</dd>
+          <dt>Largest provider share of identified lines</dt><dd>{formatShare(row.known_concentration)}</dd>
         </dl>
         <a href={'#'+anchor} onClick={event=>{
           event.preventDefault();

@@ -1,5 +1,6 @@
 """The story fixtures are invented and intentionally cross a year boundary."""
 
+import hashlib
 import json
 from dataclasses import replace
 
@@ -122,12 +123,22 @@ def test_parquet_history_and_rates(source, tmp_path):
             )
     path = tmp_path / "fake.parquet"
     pq.write_table(pa.Table.from_pylist(rows), path)
-    source = replace(source, feature_paths=(str(path),))
+    checksum = hashlib.sha256(hashlib.sha256(path.read_bytes()).digest()).hexdigest()
+    source = replace(
+        source,
+        summary=source.summary | dict(feature_hash=checksum),
+        feature_paths=(str(path),),
+    )
     assert {x.coverage for x in c.compare(source, 6)} == {"loss_at_onset"}
     r = c.rate(source, 6, "T1234", "2021-11", "2022-03")
     assert r.eligible == 110 and r.flags == 62 and r.version == source.versions[6]
     with pytest.raises(Forbidden):
         c.rate(source, 6, "T1235", "2021-11", "2022-03")
+    pq.write_table(pa.Table.from_pylist(rows[:-1]), path)
+    with pytest.raises(IntegrityFailure):
+        c.rate(source, 6, "T1234", "2021-11", "2022-03")
+    with pytest.raises(IntegrityFailure):
+        c.histories(source)
 
 
 def test_broken_groups_fail_closed(source):
@@ -182,6 +193,9 @@ def test_api_requires_scope_on_each_request(source, monkeypatch):
     assert resp.status_code == 200 and "no-store" in resp.headers["cache-control"]
     assert resp.json()["report"]["split"] == 1
     assert client.get(path + "&page=1").json()["more"] and calls == ["operator"]
+    scopes.append(c.SCOPE | dict(cohort="independent-threshold-review"))
+    with pytest.raises(Forbidden):
+        client.get(path + "&page=1")
     scopes.clear()
     for suffix in ("", "&page=1"):
         with pytest.raises(Forbidden):
