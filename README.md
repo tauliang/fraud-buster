@@ -2,7 +2,7 @@
 
 **Which changes in Medicaid billing deserve a closer look, and what evidence would resolve them?** Fraud Scout helps program integrity analysts trace unusual billing patterns to the public HHS records behind them, test alternative explanations and document what to request next.
 
-[Read the executive brief](docs/EXECUTIVE_BRIEF.md) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
+[Executive brief](docs/EXECUTIVE_BRIEF.md) · [Six-page decision memo](docs/SIX_PAGER.pdf) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
 
 ## Watch a case review
 
