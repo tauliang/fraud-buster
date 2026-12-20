@@ -5,6 +5,7 @@ import {Payments,paymentsSchema} from './Payments';
 import {Volume,volumeSchema} from './Volume';
 import {Clinical,clinicalSchema} from './Clinical';
 import {Reviews,reviewsSchema} from './Reviews';
+import {Reports,reportsSchema} from './Reports';
 import {Evidence,evidenceSchema} from './Evidence';
 import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
@@ -22,6 +23,7 @@ const schema=z.object({
   volume:volumeSchema.nullable(),
   clinical:clinicalSchema.nullable(),
   reviews:reviewsSchema,restricted:z.boolean(),
+  reports:reportsSchema.nullable(),
   evidence:evidenceSchema,
   version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v).nullable(), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
@@ -95,6 +97,7 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
       {view.data.clinical&&<Clinical data={view.data.clinical} apply={apply} editable={view.data.editable}/>}
       </>}
       <Reviews data={view.data.reviews} apply={apply} editable={view.data.editable}/>
+      {view.data.reports&&<Reports data={view.data.reports} apply={apply} editable={view.data.editable} path={path} version={view.data.version}/>}
     </fieldset>
   </section>;
 }

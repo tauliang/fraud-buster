@@ -26,6 +26,12 @@ def register_deep_dive(app, auth):
     def read(case_id: str, request: Request):
         return response(request, **operate(request.state.connection, case_id, auth(request), app.state.settings))
 
+    @app.get("/v1/cases/{case_id}/deep-dive/exports/{digest}/{kind}")
+    def download(case_id: str, digest: str, kind: str, request: Request):
+        result = operate(request.state.connection, case_id, auth(request), app.state.settings,
+                         download=(digest,kind))
+        return response(request, **result)
+
     @app.post("/v1/cases/{case_id}/deep-dive")
     async def update(case_id: str, request: Request):
         person = auth(request)

@@ -86,6 +86,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         if episode and kind in {'close','request_external_readiness','approve_readiness'}:
             from fraud_scout.deep_dive.questions import guard_close
             guard_close(case, params.get('disposition'))
+            from fraud_scout.deep_dive.workspace import operate
+            if kind != 'approve_readiness' and not operate(connection,case_id,person,settings,closing=True):
+                raise IdempotencyConflict('Current verification is required')
         if episode and kind in {'attach_provider', 'attach_signal'}:
             raise IdempotencyConflict('The verified episode must remain a standalone case')
         state=target(case['state'],kind);record_material=False
