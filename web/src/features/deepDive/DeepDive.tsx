@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {z} from 'zod';
 import {request} from '../../api/client';
 import {useResource} from '../../api/useResource';
+import {Questions, type Investigation, type Apply} from './Questions';
 import './deep.css';
 
 const totals = z.object({released_lines:z.number(),identified_lines:z.number()});
@@ -10,7 +11,7 @@ const month = totals.extend({
   source_cells:z.number(), over_prior_month:z.number().nullable()
 });
 const schema=z.object({
-  version:z.number(), source:z.object({
+  version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
     baseline_median:z.number(), strict_cutoff:z.number(), minimum_lines:z.number(),
     first_affected_month:z.string(), first_window_end:z.string(),mean_over_baseline:z.number(),
@@ -48,14 +49,28 @@ function Timeline({source:s}:{source:Episode}){
   </>;
 }
 
-export function DeepDive({caseId,version}:{caseId:string,version:number}){
+export function DeepDive({caseId,version,onChange}:{caseId:string,version:number,onChange?:()=>void}){
   const path='/v1/cases/'+encodeURIComponent(caseId)+'/deep-dive';
   const view=useResource(path+version,signal=>request(path,schema,{signal}));
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const apply:Apply=async(action,parameters)=>{
+    setBusy(true);setError('');
+    try{
+      await request(path,schema,{method:'POST',body:JSON.stringify({version:view.data!.version,action,parameters})});
+      view.retry();onChange?.();
+    }catch(e){setError((e as Error).message);}
+    finally {setBusy(false);}
+  };
   if(view.error)return <p role="alert">{view.error.message} <button onClick={view.retry}>Retry episode</button></p>;
   if(!view.data)return <p role="status">Verifying episode…</p>;
   const {source}=view.data;
   return <section className="deep" aria-label="97530 investigation">
     <div className="dd-head"><h2>97530 deep dive</h2><b>{source.classification==='historical'?'HHS Medicaid · '+source.release:'Synthetic simulation'}</b></div>
     <Timeline source={source}/>
+    {error&&<p role="alert">{error} <button onClick={view.retry}>Refresh investigation</button></p>}
+    <fieldset disabled={busy} key={view.data.version} className="dd-actions">
+      <Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
+    </fieldset>
   </section>;
 }

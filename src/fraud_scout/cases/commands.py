@@ -83,6 +83,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                     raise IdempotencyConflict('Independent review round has changed')
         from fraud_scout.deep_dive.source import is_episode
         episode = any(is_episode(p['bundle']) for p in case.get('provider_refs', []))
+        if episode and kind in {'close','request_external_readiness','approve_readiness'}:
+            from fraud_scout.deep_dive.questions import guard_close
+            guard_close(case, params.get('disposition'))
         if episode and kind in {'attach_provider', 'attach_signal'}:
             raise IdempotencyConflict('The verified episode must remain a standalone case')
         state=target(case['state'],kind);record_material=False

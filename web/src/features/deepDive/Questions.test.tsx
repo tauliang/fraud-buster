@@ -1,0 +1,30 @@
+import {setup,q} from '../../test/deep';
+import {render,screen} from '@testing-library/react';
+import {it,expect,vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
+import {Questions,type Investigation} from './Questions';
+
+it('records one finding, sponsor approval and overdue work independently',async()=>{
+ const user=userEvent.setup(), apply=vi.fn();
+ const props={state:setup,apply,editable:true,today:'2026-12-01',choices:{identifiers:[{label:'Log',value:'log'}],volume:[]}};
+ const v=render(<Questions {...props}/>);
+ await user.click(screen.getByText(/Where did/));
+ await user.selectOptions(screen.getAllByLabelText('Hypothesis')[0],'Roster');
+ expect(screen.getByText('Staffing')).toBeVisible();
+ await user.click(screen.getAllByRole('button',{name:'Save finding'})[0]);
+ expect(apply).toHaveBeenCalledWith('question',expect.objectContaining({question_id:'identifiers',hypothesis:'Roster',citation:null}));
+ await user.selectOptions(screen.getAllByLabelText('Supporting evidence')[0],'log');
+ await user.click(screen.getAllByText('Save finding')[0]);
+ expect(apply).toHaveBeenCalledWith('question',expect.objectContaining({citation:'log'}));
+ await user.click(screen.getByText(/Assessment milestones/));
+ await user.type(screen.getByLabelText('Recorded sponsor approval'),'2026-01-02');
+ await user.click(screen.getByText('Record approval'));
+ expect(apply).toHaveBeenCalledWith('approve',{date:'2026-01-02'});
+ const state={...setup,approved_on:'2026-01-02',milestones:[{...setup.milestones[0],due:'2026-01-12'}],questions:{...setup.questions,volume:{...q,due_date:'2026-01-12',citation:'x'}}};
+ v.rerender(<Questions {...props} state={state}/>);
+ await user.click(screen.getByText('Complete'));
+ await user.click(screen.getByText('Save effort'));
+ expect(apply).toHaveBeenCalledWith('milestone',{day:10,actual_minutes:0,done:true});
+ v.rerender(<Questions {...props} editable={false} state={state}/>);
+ expect(screen.queryByText('Save finding')).toBeNull();
+});
