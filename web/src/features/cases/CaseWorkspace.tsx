@@ -52,7 +52,7 @@ export function CaseWorkspace({caseId,onCaseUpdated}:{caseId:string,onCaseUpdate
  const disabled=busy||!!pending||!reason.trim();
  const noteText=[note.trim()?'Factual observation: '+note:'',interpretation.trim()?'Interpretation: '+interpretation:'',evidenceRequest.trim()?'Evidence request: '+evidenceRequest:''].filter(Boolean).join('\n');
  return <section aria-label="Case workspace"><h1 ref={heading} tabIndex={-1}>Case workspace · {value.title}</h1><p data-testid="case-id">Case ID: {value.case_id}</p><p>State: {value.state}</p><p>Assignee: {value.assignee||'Unassigned'}</p><p>Operational priority: {value.priority??'normal'}</p><p>Case version: {value.version}</p><p>Disposition: {value.disposition??'Not recorded'}</p>
- {value.provider_refs?.some(p=>p.scope.cohort==='deep-dive-97530')&&<DeepDive key={caseId} caseId={caseId} version={value.version} onChange={()=>reload()}/>}
+ {value.provider_refs?.some(p=>p.scope.cohort==='deep-dive-97530')&&<DeepDive key={'episode-'+caseId} caseId={caseId} version={value.version} onChange={()=>reload()}/>}
  {value.signals.map(item=><div key={item.signal_id}><p>Pinned snapshot: {item.snapshot_id}</p><p>Pinned bundle: {item.bundle_id}</p><p>{item.scope.program} · {item.scope.provider_role} · {item.scope.dataset} · {item.signal.start_month} – {item.signal.end_month}</p><button onClick={()=>setSelected(item.signal_id)}>Inspect attached {item.signal.subject.code} through {item.signal.end_month}</button></div>)}
  {value.cluster_refs?.map(item=><div key={item.snapshot_id}><p>Pinned cluster snapshot: {item.snapshot_id}</p><ClusterWorkspace pinnedSnapshot={item.snapshot_id}/></div>)}
  {value.provider_refs?.map(item=><ProviderDossiers key={item.dossier_id} pinnedDossier={item.dossier_id}

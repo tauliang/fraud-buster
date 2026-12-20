@@ -12,6 +12,7 @@ def dive(api_env, tmp_path):
     settings = env["app"].state.settings
     settings.update(authority_settings(settings, tmp_path / "authority.json"))
     settings["provider_source_roots"] = [str(tmp_path)]
+    settings["deep_dive_file"] = tmp_path / "registry.json"
     env["actor"] = dict(sub="fictional-analyst", roles=["analyst"], data_scopes=[SCOPE])
     case = seed_episode(env["db"], env["actor"], settings)
     env["client"].headers["Authorization"] = "Bearer " + env["token"](data_scopes=[SCOPE])

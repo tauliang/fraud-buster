@@ -6,10 +6,10 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from fraud_scout.cases.independent import invalidate_round
+from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source
+from fraud_scout.deep_dive import questions, source, registry
 
 
 class Command(BaseModel):
@@ -19,15 +19,54 @@ class Command(BaseModel):
     parameters: dict
 
 
+def prepare(state, context):
+    catalog = context["catalog"]
+    active, citations = {}, {}
+    for request in state["requests"]:
+        key = request["question_id"]
+        citations[key] = []
+        if any(item["evidence_id"] not in catalog for item in request["history"]):
+            raise Forbidden("Evidence approval unavailable")
+        if request["conflict"]:
+            continue
+        for entry in registry.current_history(request):
+            ref = catalog[entry["evidence_id"]]
+            if ref.source_type != "audit" and ref.source_type in active:
+                raise ValueError("Link one consolidated edition per source type")
+            active[ref.source_type] = ref
+            citations[key].append(dict(value=entry["evidence_id"], label=ref.source_type+" · "+ref.version))
+    context.update(active=active, citations=citations)
+
+
 def apply(state, command, now, context):
     try:
-        questions.change(state, command.action, command.parameters, now.date(), context["citations"])
+        if command.action == "request":
+            requests = registry.update_request(state["requests"], command.parameters, context["catalog"], now)
+            if requests == state["requests"] and command.parameters["status"] == "received":
+                return False
+            state["requests"] = requests
+            if command.parameters["status"] == "received":
+                q = state["questions"][command.parameters["question_id"]]
+                if q["citation"]:
+                    q.update(status="contested", citation=None)
+                prepare(state, context)
+        else:
+            values = {key: [option["value"] for option in options]
+                      for key, options in context["citations"].items()}
+            questions.change(state, command.action, command.parameters, now.date(), values)
+        return True
     except (KeyError, TypeError):
         raise ValueError("Invalid investigation command") from None
 
 
 def projection(state, context):
-    return dict(investigation=state, choices=context["citations"])
+    seen = {(e["finding_id"], e["version"]) for r in state["requests"] for e in r["history"]}
+    catalog = [dict(evidence_id=key, question_id=r.question_id, source_type=r.source_type,
+                    source_version=r.version, available_at=r.available_at)
+               for key,r in context["catalog"].items()
+               if not r.supersedes or (r.finding_id, r.supersedes) in seen]
+    return dict(investigation={k:state[k] for k in ("approved_on","milestones","questions")},
+                evidence=dict(requests=state["requests"], catalog=catalog), choices=context["citations"])
 
 
 def operate(connection, case_id, person, settings, command=None):
@@ -41,19 +80,26 @@ def operate(connection, case_id, person, settings, command=None):
         cur.execute("SELECT payload FROM dive_revision WHERE case_id=%s ORDER BY version DESC LIMIT 1", (case_id,))
         row = cur.fetchone()
         state = row["payload"] if row else questions.initial(case["assignee"])
-        now = datetime.now(UTC)
+        now = settings.get("dive_clock", lambda: datetime.now(UTC))()
+        state.setdefault("requests", registry.draft_requests(case["assignee"]))
+        registry.require_scopes(person, state["requests"])
         editable = case["assignee"] == person.sub and case["state"] != "closed"
-        context = dict(citations={k:[] for k in questions.QUESTIONS}, case=case, person=person,
+        context = dict(identity=resolve_person(settings,person.sub), case=case, person=person,
                        settings=settings, proof=proof)
+        if case["assignee"] != person.sub:
+            raise Forbidden("An active assignment is required")
+        context["catalog"] = registry.approved(settings, person, case_id, proof["classification"], now)
+        prepare(state, context)
         if command:
             if not editable:
                 raise Forbidden("Only the current assignee can edit")
             if command.version != case["version"]:
                 raise StaleVersion("Reload this investigation")
-            apply(state, command, now, context)
+        if command and apply(state, command, now, context):
             cur.execute("INSERT INTO dive_revision(case_id,version,actor,action,payload) VALUES(%s,%s,%s,%s,%s)",
                         (case_id, case["version"]+1, person.sub, command.action, Jsonb(state)))
-            invalidate_round(cur, case)
+            if command.action not in {"approve","milestone"}:
+                invalidate_round(cur, case)
             cur.execute("UPDATE review_approval SET valid=false WHERE case_id=%s AND valid", (case_id,))
             if case["state"] == "ready_for_external_review":
                 case["state"] = "in_review"

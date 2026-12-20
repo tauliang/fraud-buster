@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {z} from 'zod';
-import {request} from '../../api/client';
+import {Evidence,evidenceSchema} from './Evidence';
+import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
 import {Questions, type Investigation, type Apply} from './Questions';
 import './deep.css';
@@ -11,6 +12,7 @@ const month = totals.extend({
   source_cells:z.number(), over_prior_month:z.number().nullable()
 });
 const schema=z.object({
+  evidence:evidenceSchema,
   version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
     baseline_median:z.number(), strict_cutoff:z.number(), minimum_lines:z.number(),
@@ -59,7 +61,10 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
     try{
       await request(path,schema,{method:'POST',body:JSON.stringify({version:view.data!.version,action,parameters})});
       view.retry();onChange?.();
-    }catch(e){setError((e as Error).message);}
+     }catch(e){
+      setError((e as Error).message);
+      if(e instanceof APIError && e.status===403)view.retry();
+    }
     finally {setBusy(false);}
   };
   if(view.error)return <p role="alert">{view.error.message} <button onClick={view.retry}>Retry episode</button></p>;
@@ -71,6 +76,7 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
     {error&&<p role="alert">{error} <button onClick={view.retry}>Refresh investigation</button></p>}
     <fieldset disabled={busy} key={view.data.version} className="dd-actions">
       <Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
+      <Evidence data={view.data.evidence} apply={apply} editable={view.data.editable}/>
     </fieldset>
   </section>;
 }
