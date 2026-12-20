@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source, registry
+from fraud_scout.deep_dive import questions, source, registry, handoffs
 
 
 class Command(BaseModel):
@@ -35,7 +35,16 @@ def prepare(state, context):
                 raise ValueError("Link one consolidated edition per source type")
             active[ref.source_type] = ref
             citations[key].append(dict(value=entry["evidence_id"], label=ref.source_type+" · "+ref.version))
-    context.update(active=active, citations=citations)
+    analysis = {"handoffs": None}
+    if "handoff" in active:
+        ref = active["handoff"]
+        for request in state["requests"]:
+            for entry in request["history"]:
+                if entry["finding_id"] == ref.finding_id and entry["source_type"] == "handoff":
+                    key = entry["evidence_id"]
+                    analysis["handoffs"] = handoffs.trace_handoffs(
+                        catalog[key].payload, key, analysis["handoffs"])
+    context.update(active=active, citations=citations, analysis=analysis)
 
 
 def apply(state, command, now, context):
@@ -65,7 +74,7 @@ def projection(state, context):
                     source_version=r.version, available_at=r.available_at)
                for key,r in context["catalog"].items()
                if not r.supersedes or (r.finding_id, r.supersedes) in seen]
-    return dict(investigation={k:state[k] for k in ("approved_on","milestones","questions")},
+    return dict(**context["analysis"], investigation={k:state[k] for k in ("approved_on","milestones","questions")},
                 evidence=dict(requests=state["requests"], catalog=catalog), choices=context["citations"])
 
 

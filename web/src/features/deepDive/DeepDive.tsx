@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {z} from 'zod';
+import {Handoffs,handoffTrace} from './Handoffs';
 import {Evidence,evidenceSchema} from './Evidence';
 import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
@@ -12,6 +13,7 @@ const month = totals.extend({
   source_cells:z.number(), over_prior_month:z.number().nullable()
 });
 const schema=z.object({
+  handoffs:handoffTrace.nullable(),
   evidence:evidenceSchema,
   version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
@@ -77,6 +79,7 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
     <fieldset disabled={busy} key={view.data.version} className="dd-actions">
       <Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
       <Evidence data={view.data.evidence} apply={apply} editable={view.data.editable}/>
+      {view.data.handoffs&&<Handoffs trace={view.data.handoffs}/>}
     </fieldset>
   </section>;
 }
