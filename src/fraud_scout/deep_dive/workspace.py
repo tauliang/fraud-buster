@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source, registry, handoffs
+from fraud_scout.deep_dive import questions, source, registry, handoffs, payments
 
 
 class Command(BaseModel):
@@ -44,6 +44,12 @@ def prepare(state, context):
                     key = entry["evidence_id"]
                     analysis["handoffs"] = handoffs.trace_handoffs(
                         catalog[key].payload, key, analysis["handoffs"])
+    ledger = payments.reconcile(active["claims"].payload) if "claims" in active else None
+    if ledger and context["proof"]["classification"] == "historical":
+        for month, source_month in zip(ledger["months"], context["proof"]["months"], strict=True):
+            if month["published_lines"] not in (None, source_month["released_lines"]):
+                raise ValueError("Use the published counts for this episode")
+    analysis["payments"] = ledger
     context.update(active=active, citations=citations, analysis=analysis)
 
 
