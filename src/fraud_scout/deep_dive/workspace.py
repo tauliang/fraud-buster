@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume, clinical
+from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume, clinical, reviews
 
 
 class Command(BaseModel):
@@ -88,7 +88,16 @@ def examine(state, command, now, context):
 
 def apply(state, command, now, context):
     try:
-        if command.action in {"sample","assess"}:
+        if command.action.startswith("review_"):
+            reviews.change(state, command.action, command.parameters, now, context)
+            if command.action == "review_decision":
+                key = command.parameters["question_id"]
+                decision = state["decisions"][key]
+                status = {"reporting_defect":"data_defect", "supported_service":"explained",
+                          "missing_evidence":"blocked"}.get(decision["outcome"], "concern")
+                state["questions"][key].update(status=status, **{
+                    k:decision[k] for k in ("citation","contrary","rationale")})
+        elif command.action in {"sample","assess"}:
             examine(state, command, now, context)
         elif command.action == "request":
             requests = registry.update_request(state["requests"], command.parameters, context["catalog"], now)
@@ -96,6 +105,7 @@ def apply(state, command, now, context):
                 return False
             state["requests"] = requests
             if command.parameters["status"] == "received":
+                reviews.invalidate(state, now)
                 q = state["questions"][command.parameters["question_id"]]
                 if q["citation"]:
                     q.update(status="contested", citation=None)
@@ -110,18 +120,25 @@ def apply(state, command, now, context):
             values = {key: [option["value"] for option in options]
                       for key, options in context["citations"].items()}
             questions.change(state, command.action, command.parameters, now.date(), values)
+            if command.action == "question":
+                state.get("decisions",{}).pop(command.parameters["question_id"],None)
         return True
     except (KeyError, TypeError):
         raise ValueError("Invalid investigation command") from None
 
 
 def projection(state, context):
+    view = reviews.project(state, context)
+    if reviews.blind(state, context) or context["person"].sub != context["case"]["assignee"]:
+        return dict(restricted=True, reviews=view, investigation=None,
+                    choices=dict(identifiers=[], volume=[]), evidence=dict(requests=[], catalog=[]),
+                    **dict.fromkeys(context["analysis"]))
     seen = {(e["finding_id"], e["version"]) for r in state["requests"] for e in r["history"]}
     catalog = [dict(evidence_id=key, question_id=r.question_id, source_type=r.source_type,
                     source_version=r.version, available_at=r.available_at)
                for key,r in context["catalog"].items()
                if not r.supersedes or (r.finding_id, r.supersedes) in seen]
-    return dict(**context["analysis"], investigation={k:state[k] for k in ("approved_on","milestones","questions")},
+    return dict(restricted=False, reviews=view, **context["analysis"], investigation={k:state[k] for k in ("approved_on","milestones","questions")},
                 evidence=dict(requests=state["requests"], catalog=catalog), choices=context["citations"])
 
 
@@ -142,12 +159,13 @@ def operate(connection, case_id, person, settings, command=None):
         editable = case["assignee"] == person.sub and case["state"] != "closed"
         context = dict(identity=resolve_person(settings,person.sub), case=case, person=person,
                        settings=settings, proof=proof)
-        if case["assignee"] != person.sub:
+        if case["assignee"] != person.sub and not reviews.authorized(state, context):
             raise Forbidden("An active assignment is required")
         context["catalog"] = registry.approved(settings, person, case_id, proof["classification"], now)
         prepare(state, context)
         if command:
-            if not editable:
+            if (not editable or reviews.blind(state, context)) and command.action not in {
+                    "review_vote","review_adjudicate"}:
                 raise Forbidden("Only the current assignee can edit")
             if command.version != case["version"]:
                 raise StaleVersion("Reload this investigation")
@@ -159,6 +177,10 @@ def operate(connection, case_id, person, settings, command=None):
             cur.execute("UPDATE review_approval SET valid=false WHERE case_id=%s AND valid", (case_id,))
             if case["state"] == "ready_for_external_review":
                 case["state"] = "in_review"
+            case["deep_verified"] = (
+                set(state.get("decisions", {})) == set(questions.QUESTIONS)
+                and reviews.ready(state, context)
+            )
             case.update(deep_summary=questions.summary(state), version=case["version"]+1,
                         readiness=None, approval_basis_hash=None)
             event(cur, case, person.sub, dict(command_id=str(uuid4()),type="investigation",
@@ -166,5 +188,6 @@ def operate(connection, case_id, person, settings, command=None):
                   reason=" · ".join([command.action, *[k+" "+q["status"] for k,q in case["deep_summary"].items()]])), command.version)
         cur.execute("INSERT INTO dive_access(case_id,version,actor,operation) VALUES(%s,%s,%s,%s)",
                     (case_id,case["version"],person.sub,command.action if command else "read"))
-        return dict(version=case["version"], source=proof, editable=editable, today=now.date().isoformat(),
-                    **projection(state, context))
+        output = projection(state, context)
+        return dict(version=case["version"], source=proof, editable=editable and not output["restricted"],
+                    today=now.date().isoformat(), **output)

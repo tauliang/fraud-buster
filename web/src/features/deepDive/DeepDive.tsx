@@ -4,6 +4,7 @@ import {Handoffs,handoffTrace} from './Handoffs';
 import {Payments,paymentsSchema} from './Payments';
 import {Volume,volumeSchema} from './Volume';
 import {Clinical,clinicalSchema} from './Clinical';
+import {Reviews,reviewsSchema} from './Reviews';
 import {Evidence,evidenceSchema} from './Evidence';
 import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
@@ -20,8 +21,9 @@ const schema=z.object({
   payments:paymentsSchema.nullable(),
   volume:volumeSchema.nullable(),
   clinical:clinicalSchema.nullable(),
+  reviews:reviewsSchema,restricted:z.boolean(),
   evidence:evidenceSchema,
-  version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
+  version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v).nullable(), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
     baseline_median:z.number(), strict_cutoff:z.number(), minimum_lines:z.number(),
     first_affected_month:z.string(), first_window_end:z.string(),mean_over_baseline:z.number(),
@@ -80,10 +82,10 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
   const {source}=view.data;
   return <section className="deep" aria-label="97530 investigation">
     <div className="dd-head"><h2>97530 deep dive</h2><b>{source.classification==='historical'?'HHS Medicaid · '+source.release:'Synthetic simulation'}</b></div>
-    <Timeline source={source}/>
+    {!view.data.restricted&&<Timeline source={source}/>}
     {error&&<p role="alert">{error} <button onClick={view.retry}>Refresh investigation</button></p>}
     <fieldset disabled={busy} key={view.data.version} className="dd-actions">
-      <Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
+      {view.data.investigation&&<><Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
       <Evidence data={view.data.evidence} apply={apply} editable={view.data.editable}/>
       {view.data.handoffs&&<Handoffs trace={view.data.handoffs}/>}
       {source.classification==='synthetic'&&view.data.payments&&<p className="dd-notice"><b>Simulated payments and reviews</b> · This small training ledger has its own denominators. It cannot establish a payment for any HHS line.</p>}
@@ -91,6 +93,8 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
       {view.data.payments&&!view.data.volume&&<p>Volume analysis needs growth evidence for the current claims version.</p>}
       {view.data.volume&&<Volume data={view.data.volume}/>}
       {view.data.clinical&&<Clinical data={view.data.clinical} apply={apply} editable={view.data.editable}/>}
+      </>}
+      <Reviews data={view.data.reviews} apply={apply} editable={view.data.editable}/>
     </fieldset>
   </section>;
 }

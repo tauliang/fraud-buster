@@ -80,7 +80,7 @@ def summary(state):
 
 def guard_close(case, disposition):
     summary = case.get("deep_summary", {})
-    if set(summary)!=set(QUESTIONS) or any(
+    if not case.get("deep_verified", True) or set(summary)!=set(QUESTIONS) or any(
         q["status"] not in {"explained","data_defect"} or
         (disposition=="no_issue" and q["status"]!="explained")
         for q in summary.values()
