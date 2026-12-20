@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {Handoffs,handoffTrace} from './Handoffs';
 import {Payments,paymentsSchema} from './Payments';
 import {Volume,volumeSchema} from './Volume';
+import {Clinical,clinicalSchema} from './Clinical';
 import {Evidence,evidenceSchema} from './Evidence';
 import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
@@ -18,6 +19,7 @@ const schema=z.object({
   handoffs:handoffTrace.nullable(),
   payments:paymentsSchema.nullable(),
   volume:volumeSchema.nullable(),
+  clinical:clinicalSchema.nullable(),
   evidence:evidenceSchema,
   version:z.number(), today:z.string(), editable:z.boolean(), investigation:z.custom<Investigation>(v=>!!v&&typeof v==='object'&&'questions' in v), choices:z.object({identifiers:z.array(z.object({label:z.string(),value:z.string()})), volume:z.array(z.object({label:z.string(),value:z.string()}))}), source:z.object({
     classification:z.enum(['historical','synthetic']), release:z.string().nullable(),
@@ -88,6 +90,7 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
       {view.data.payments&&<Payments data={view.data.payments}/>}
       {view.data.payments&&!view.data.volume&&<p>Volume analysis needs growth evidence for the current claims version.</p>}
       {view.data.volume&&<Volume data={view.data.volume}/>}
+      {view.data.clinical&&<Clinical data={view.data.clinical} apply={apply} editable={view.data.editable}/>}
     </fieldset>
   </section>;
 }

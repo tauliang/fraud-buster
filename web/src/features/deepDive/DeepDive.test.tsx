@@ -8,7 +8,7 @@ import {envelope} from '../../test/fixtures';
 
 export function fixture(){
  const counts=[74,83,109,50,48,147,569,1065,805];
- return envelope({version:1,handoffs:null,payments:null,volume:null,evidence:{requests:[],catalog:[]},today:'2026-12-20',editable:true,investigation:setup,choices:{identifiers:[],volume:[]},source:{classification:'synthetic',release:null,first_affected_month:'2022-12',first_window_end:'2023-02',
+ return envelope({version:1,handoffs:null,payments:null,volume:null,clinical:null,evidence:{requests:[],catalog:[]},today:'2026-12-20',editable:true,investigation:setup,choices:{identifiers:[],volume:[]},source:{classification:'synthetic',release:null,first_affected_month:'2022-12',first_window_end:'2023-02',
  baseline_median:78.5,strict_cutoff:314,minimum_lines:100,scoring_mean:813,mean_over_baseline:813/78.5,
  before:{released_lines:511,identified_lines:511},after:{released_lines:2439,identified_lines:0},
  months:counts.map((n,i)=>({month:new Date(Date.UTC(2022,5+i)).toISOString().slice(0,7),released_lines:n,identified_lines:i<6?n:0,coverage:i<6?1:0,missing_id_lines:i<6?0:n,invalid_lines:0,source_cells:i===5?3:1,over_prior_month:i?n/counts[i-1]:null}))}});

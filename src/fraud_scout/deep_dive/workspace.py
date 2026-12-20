@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume
+from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume, clinical
 
 
 class Command(BaseModel):
@@ -54,12 +54,43 @@ def prepare(state, context):
     analysis["volume"] = None
     if ledger and growth and growth.payload.get("claims_version") == ledger["source_version"]:
         analysis["volume"] = volume.analyze(active["claims"].payload, growth.payload)
+    analysis["clinical"] = None
+    if analysis["volume"]:
+        draw = state.get("sample")
+        outcomes = state.get("outcomes", [])
+        analysis["clinical"] = dict(sample=draw, outcomes=outcomes,
+                                    summary=clinical.summarize(draw, outcomes) if draw else None)
     context.update(active=active, citations=citations, analysis=analysis)
+
+
+def examine(state, command, now, context):
+    active = context["active"]
+    params = command.parameters
+    if not context["analysis"]["volume"]:
+        raise ValueError("Reconcile the payment and growth evidence first")
+    batch = active["claims"].payload
+    if command.action == "sample":
+        if state.get("sample") or set(params) != {"seed","per_month","high_units"}:
+            raise ValueError("Use a new source edition to repeat a frozen draw")
+        plan = dict(**params, contract_version=1, sampled_on=now.date().isoformat())
+        state.update(sample=clinical.sample(batch, active["growth"].payload, plan), outcomes=[])
+    else:
+        key = params["line_id"]
+        notes = active["notes"]
+        record = notes.payload["records"][key]
+        if (set(params) != {"line_id"} or record["line_id"] != key
+                or record["source_version"] != notes.version or record["source_record"] != notes.source_record
+                or any(row["line_id"] == key for row in state["outcomes"])):
+            raise ValueError("Use an unexamined service and matching clinical edition")
+        state["outcomes"].append(clinical.assess(batch, state["sample"], record))
+    prepare(state, context)
 
 
 def apply(state, command, now, context):
     try:
-        if command.action == "request":
+        if command.action in {"sample","assess"}:
+            examine(state, command, now, context)
+        elif command.action == "request":
             requests = registry.update_request(state["requests"], command.parameters, context["catalog"], now)
             if requests == state["requests"] and command.parameters["status"] == "received":
                 return False
@@ -68,6 +99,12 @@ def apply(state, command, now, context):
                 q = state["questions"][command.parameters["question_id"]]
                 if q["citation"]:
                     q.update(status="contested", citation=None)
+                source_type = context["catalog"][command.parameters["evidence_id"]].source_type
+                if source_type in {"claims","growth"}:
+                    state.pop("sample",None)
+                    state.pop("outcomes",None)
+                if source_type == "notes" and state.get("outcomes"):
+                    state["outcomes"] = []
                 prepare(state, context)
         else:
             values = {key: [option["value"] for option in options]
