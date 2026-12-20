@@ -81,6 +81,10 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                     raise Forbidden('A distinct verified person must approve readiness')
                 if case['readiness'].get('independent_review')!=qualification:
                     raise IdempotencyConflict('Independent review round has changed')
+        from fraud_scout.deep_dive.source import is_episode
+        episode = any(is_episode(p['bundle']) for p in case.get('provider_refs', []))
+        if episode and kind in {'attach_provider', 'attach_signal'}:
+            raise IdempotencyConflict('The verified episode must remain a standalone case')
         state=target(case['state'],kind);record_material=False
         if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
             record_material=apply_record_command(case,person,kind,params,settings)
@@ -112,6 +116,8 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             if params['dossier_id'] in {s['dossier_id'] for s in case.get('provider_refs',[])}:
                 raise IdempotencyConflict('Provider dossier is already attached')
             item=pin_provider(connection,params['dossier_id'],person)
+            if is_episode(item['bundle']):
+                raise IdempotencyConflict('Open the existing investigation for this episode')
             insert_provider(cursor,case_id,item,person.sub);case.setdefault('provider_refs',[]).append(item);case['provider_refs_version']=1
         elif kind=='close':
             if case['state']=='in_review' and not body['evidence_refs']:

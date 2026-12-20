@@ -1,0 +1,16 @@
+.deep { padding:0; overflow:hidden; border:1px solid #bdcfd8; border-radius:9px; color:var(--navy); }
+.deep > :not(.dd-head) { margin-inline:clamp(14px,2vw,26px) }
+.deep .dd-head { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; padding:13px 22px; background:var(--navy); color:#fff; gap:12px }
+.dd-head h2 { margin:0; color:white }
+.dd-head b { font-size:.92rem; color:#b2f6ed }
+.dd-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(169px,1fr)); gap:16px; background:#eff7f7; padding:14px 18px; color:var(--muted); font-size:.91rem }
+.dd-stats strong { display:block; font-size:1.55rem; color:var(--navy); font-variant-numeric:tabular-nums }
+.dd-scroll { overflow:auto; margin-block:16px }
+.deep table { margin:0; font-variant-numeric:tabular-nums; width:100%; font-size:.94rem }
+.deep td,.deep th { text-align:left; padding:5px 10px; white-space:nowrap }
+.deep tbody th { color:var(--navy); background:transparent }
+.deep button { margin:2px; padding:6px 11px; min-height:30px }
+.deep button[aria-pressed=false] { color:#155676; background:white; border:1px solid #92b4c6 }
+.deep tr.chosen { background:#dff4ef }
+.dd-bar { display:inline-block; height:10px; background:#08796f; border-radius:2px; margin-right:8px }
+.deep p { font-size:.95rem; max-width:95ch }
