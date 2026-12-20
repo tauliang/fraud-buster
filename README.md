@@ -10,6 +10,7 @@ These demos use historical HHS Medicaid data and simulated analyst actions. You 
 
 | Demo | Length | What you'll see |
 | --- | ---: | --- |
+| [97530 Deep Dive](docs/playbook/demo/97530-Deep-Dive.mp4) | 7:38 | See why the real Medicaid lead remains open. Compare a reporting correction with an independently checked billing error in separate simulations. [Transcript and verification](docs/playbook/demo/97530-Deep-Dive.md) · [Captions](docs/playbook/demo/97530-Deep-Dive.vtt) |
 | [Fraud Playbook II](docs/playbook/demo/Case-Worklist-Demo_20261219.mp4) | 6:17 | Trace a billing surge that coincided with missing servicing IDs, inspect a lead the 6× rule would drop and follow the evidence through independent review. [Chapters and transcript](docs/playbook/demo/Case-Worklist-Demo_20261219.md) |
 | [Fraud Playbook](docs/playbook/demo/Case-Worklist-Demo_20261218.mp4) | 5:13 | See [what the Playbook adds](#what-the-fraud-playbook-adds). Investigators can review overlapping alerts together, compare peers and check for missing provider IDs. |
 | [Original case worklist](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) | 10 min | Open a case, trace the monthly counts, draft a records request and export the evidence and outstanding questions. |

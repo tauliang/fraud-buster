@@ -6,6 +6,7 @@
 
 | I want to… | Start here |
 | --- | --- |
+| Investigate the 97530 episode | [Narrated demo and verification](playbook/demo/97530-Deep-Dive.md) · [Historical intake](deep-dive/SOURCE.md) · [Restricted evidence](deep-dive/REGISTRY.md) · [Independent review](deep-dive/REVIEWS.md) · [Draft exports](deep-dive/REPORTS.md) |
 | Review the 97530 billing lead and the proposed investigation | [Six-page memo (PDF)](SIX_PAGER.pdf) · [Editable Word copy](SIX_PAGER.docx) · [Read on GitHub](SIX_PAGER.md) |
 | Evaluate the case for a pilot | [Decision and evidence](EXECUTIVE_BRIEF.md) · [Investigator evaluation](runbooks/pilot.md) · [Outstanding acceptance criteria](implementation/1210_ACCEPTANCE.md#remaining-outcome-gates) |
 | Verify the Fraud Playbook | [Reproduce the evidence and inspect decisions](playbook/README.md) · [Compare review queues](playbook/REVIEW.md) · [Test cited drafts](playbook/DRAFTS.md) |

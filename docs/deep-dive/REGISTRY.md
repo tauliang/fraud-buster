@@ -43,7 +43,7 @@ The caller selects an approved evidence ID. The server binds that ID to the enti
 ## Verification
 
 ```sh
-.venv/bin/python -m pytest -q tests/unit/deep_dive/test_registry.py \
+.venv/bin/python -m pytest -q tests/unit/deep_dive/test_dive_registry.py \
   --cov=fraud_scout.deep_dive.registry --cov-branch --cov-fail-under=80
 (cd web && npm run coverage -- src/features/deepDive/Evidence.test.tsx \
   --coverage.include=src/features/deepDive/Evidence.tsx)
