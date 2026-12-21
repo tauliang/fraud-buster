@@ -22,7 +22,9 @@ Vitest enforces at least 80% statements, branches, functions and lines **for eve
 ```sh
 # From the repository root, first install locked Python development dependencies.
 uv sync --locked --python 3.12.14
-# From web:
+uv pip install --require-hashes -r requirements/models.lock
+cd web
+npm ci
 npx playwright install chromium
 npm run e2e
 ```
