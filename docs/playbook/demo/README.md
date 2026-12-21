@@ -1,5 +1,9 @@
 # Fraud Scout | The Fraud Playbook in practice
 
+**[Watch 97530 Deep Dive](97530-Deep-Dive.mp4)** · 7:38 · [Chapters, transcript and test results](97530-Deep-Dive.md) · [WebVTT captions](97530-Deep-Dive.vtt)
+
+The real HHS records show that usable servicing IDs disappeared as billing rose. Two separate simulations demonstrate how to test line splitting, examine payments and clinical evidence, resolve a disagreement and revisit a late correction. No financial finding was made about the historical biller.
+
 **[Watch Fraud Playbook II](Case-Worklist-Demo_20261219.mp4)** · 6:17 · [Chapters, evidence and transcript](Case-Worklist-Demo_20261219.md)
 
 In the follow-up demo, a biller’s monthly line count jumps from 147 to 569 as servicing ID coverage falls to zero. Follow the investigator from that change to a records request, a threshold comparison and a blinded review.

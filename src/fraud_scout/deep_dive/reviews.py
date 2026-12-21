@@ -1,0 +1,352 @@
+"""Line-specific independent opinions. Only project() may cross the protected boundary."""
+
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from fraud_scout.cases.independent import resolve_person
+from fraud_scout.contracts.errors import Forbidden
+from fraud_scout.contracts.identity import canonical_id
+from fraud_scout.deep_dive.payments import Day, LineId, Token, validate
+
+
+Text = Annotated[str, Field(min_length=1, max_length=500, pattern=r"^[\w .,'()&-]+$")]
+Account = Annotated[str, Field(min_length=1, max_length=256)]
+Finding = Literal['supported_service', 'billing_error', 'missing_evidence', 'investigation_needed']
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, str_strip_whitespace=True)
+
+
+class Start(_Strict):
+    line_id: LineId
+    reviewers: list[Account] = Field(min_length=2, max_length=2)
+    adjudicator: Account
+
+
+class Opinion(_Strict):
+    round_id: Token
+    outcome: Finding
+    rationale: Text
+    active_seconds: int = Field(ge=1, le=86400)
+    citations: list[Token] = Field(min_length=1, max_length=128)
+    amount_check: Literal['verified', 'disputed', 'unavailable']
+
+
+class Adjudication(Opinion):
+    resolved: bool
+
+
+class Decision(_Strict):
+    question_id: Literal['identifiers', 'volume']
+    outcome: Finding | Literal['reporting_defect']
+    citation: Token | None
+    rationale: Text
+    contrary: Text
+    indicator: Literal['dated_alteration', 'repeated_after_warning'] | None = None
+    indicator_date: Day | None = None
+
+
+class Urgent(_Strict):
+    scope: Literal['identifiers', 'volume', 'both']
+    reason: Text
+    unresolved: Text
+
+
+def _binding(identity):
+    # Equality covers namespace, authority revision, attestation and validity, without
+    # storing external attestation references or exposing identities in the projection.
+    return dict(sub=identity['sub'], person_id=identity['person_id'],
+                fingerprint=canonical_id('97530_binding_v1', identity))
+
+
+def _assigned(context):
+    return context['person'].sub == context['case']['assignee']
+
+
+def _reviewer(context):
+    return 'reviewer' in context['person'].roles
+
+
+def authorized(state, context):
+    """Outer service must also check the case, each registry scope and live identity."""
+    current = _binding(context['identity'])
+    return _reviewer(context) and any(
+        not r['retired_at'] and (current in r['participants']
+                                 or (r['disclosed_at'] and current == r['adjudicator']))
+        for r in state.get('reviews', [])
+    )
+
+
+def blind(state, context):
+    # A reviewer using another account (including the assignee) stays blinded.
+    return any(not r['retired_at'] and not r['disclosed_at']
+               and context['identity']['person_id'] in {b['person_id'] for b in r['participants']}
+               for r in state.get('reviews', []))
+
+
+def _material(context, line_id):
+    analysis = context['analysis']
+    payments = analysis['payments']
+    clinical = analysis['clinical']
+    required = ('claims', 'growth', 'notes')
+    if not payments or not clinical or not clinical['sample'] or not all(k in context['active'] for k in required):
+        raise ValueError('Register claims, growth evidence and clinical references before review')
+    sample = clinical['sample']
+    assessment = next((a for a in clinical['outcomes'] if a['line_id'] == line_id), None)
+    line = next((v for v in payments['lines'] if v['line_id'] == line_id), None)
+    sources = {k: context['active'][k].edition().evidence_id for k in required}
+    versions = {k: context['active'][k].version for k in required}
+    if (not assessment or not line or line['status'] != 'paid'
+            or sample['reconciliation_id'] != payments['reconciliation_id']
+            or assessment['sample_id'] != sample['sample_id']
+            or versions != dict(claims=sample['claims_version'], growth=sample['growth_version'],
+                                notes=assessment['source_version'])):
+        raise ValueError('Use an examined paid line with current source editions')
+    # Keep the assessment, selection reasons and automated analysis outside the packet.
+    neutral = dict(
+        line_id=line_id, month=line['month'], units=line['units'], submissions=line['submissions'],
+        net_paid_cents=line['net_paid_cents'], adjustment_cents=line['adjustment_cents'],
+        allowable_cents=assessment['allowable_cents'], rule_version=assessment['rule_version'],
+        citations=list(assessment['citations']), determination_ref=assessment['determination_ref'], versions=versions,
+    )
+    return dict(case_id=context['case']['case_id'], source=context['proof']['source_sha256'],
+                sources=sources, reconciliation_id=payments['reconciliation_id'], sample_id=sample['sample_id'],
+                assessment_id=assessment['assessment_id'], material=neutral)
+
+
+def _live(item, context):
+    try:
+        if item['basis'] != _material(context, item['line_id']):
+            return False
+        return all(_binding(resolve_person(context['settings'], b['sub'])) == b
+                   for b in [*item['participants'], item['adjudicator']])
+    except (Forbidden, ValueError):
+        return False
+
+
+def invalidate(state, now):
+    """Retire dependent decisions on correction. Never disclose abandoned first passes."""
+    for item in state.get('reviews', []):
+        if item['retired_at'] is None:
+            item['retired_at'] = now.isoformat()
+    state['decisions'] = {}
+
+
+def _available(material):
+    return (material['net_paid_cents'] is not None and material['allowable_cents'] is not None
+            and material['determination_ref'] is not None)
+
+
+def _disputed(item):
+    votes = item['opinions']
+    if item['resolutions']:
+        return not item['resolutions'][-1]['resolved']
+    return (votes[0]['amount_check'] == 'disputed'
+            or len({(v['outcome'], v['amount_check']) for v in votes}) > 1)
+
+
+def _start(state, command, now, context):
+    rounds = state.setdefault('reviews', [])
+    if len(rounds) >= 100:
+        raise ValueError('Review history reached its limit')
+    if any(not r['retired_at'] and (not r['disclosed_at'] or r['line_id'] == command.line_id) for r in rounds):
+        raise ValueError('Finish the pending review or select a different examined line')
+    people = [_binding(resolve_person(context['settings'], sub))
+              for sub in [*command.reviewers, command.adjudicator]]
+    if len({b['person_id'] for b in people}) != 3:
+        raise Forbidden('Choose two distinct reviewers and a separate adjudicator')
+    basis = _material(context, command.line_id)
+    rounds.append(dict(round_id=str(uuid4()), line_id=command.line_id, basis=basis,
+                       participants=people[:2], adjudicator=people[2], started_at=now.isoformat(),
+                       disclosed_at=None, retired_at=None, opinions=[], resolutions=[]))
+
+
+def _submit(state, command, now, context):
+    item = next((r for r in state.get('reviews', []) if r['round_id'] == command.round_id), None)
+    actor = _binding(context['identity'])
+    resolving = isinstance(command, Adjudication)
+    if not item or item['retired_at'] or not _reviewer(context) or not _live(item, context):
+        raise Forbidden('A current round and verified reviewer are required')
+    if resolving:
+        if (actor != item['adjudicator'] or not item['disclosed_at'] or not _disputed(item)
+                or len(item['resolutions']) >= 20):
+            raise Forbidden('Only the designated adjudicator can address an open disagreement')
+        slot = 3
+    else:
+        if actor not in item['participants'] or item['disclosed_at']:
+            raise Forbidden('Only an assigned reviewer can submit a first pass')
+        slot = item['participants'].index(actor) + 1
+        if any(v['slot'] == slot for v in item['opinions']):
+            raise Forbidden('This independent opinion is already recorded')
+
+    material = item['basis']['material']
+    references = set(command.citations)
+    if len(references) != len(command.citations) or not references <= set(material['citations']):
+        raise ValueError('Cite only distinct references from this frozen finding')
+    if _available(material) == (command.amount_check == 'unavailable'):
+        raise ValueError('Check the availability of a current payer determination')
+    if command.amount_check == 'verified' and material['determination_ref'] not in references:
+        raise ValueError('Cite the payer determination for a verified check')
+    if resolving and command.resolved and command.amount_check == 'disputed':
+        raise ValueError('An amount in dispute must stay unresolved')
+    record = command.model_dump(exclude={'round_id'}) | dict(slot=slot, accepted_at=now.isoformat())
+    if resolving:
+        item['resolutions'].append(record)
+    else:
+        item['opinions'].append(record)
+        if len(item['opinions']) == 2:
+            item['disclosed_at'] = now.isoformat()
+
+
+def _decide(state, decision, now, context):
+    key = decision.question_id
+    sources = {ref.edition().evidence_id: ref for ref in context['active'].values() if ref.question_id == key}
+    if decision.citation not in sources and (decision.citation or decision.outcome != 'missing_evidence'):
+        raise ValueError('Cite an approved current source for this question')
+    if key == 'identifiers' and decision.outcome in ('supported_service', 'billing_error'):
+        raise ValueError('A service finding belongs to the volume question')
+    if decision.outcome == 'investigation_needed':
+        if (not decision.indicator or not decision.indicator_date or decision.indicator_date > now.date().isoformat()
+                or sources[decision.citation].source_type not in ('notes', 'audit', 'handoff')):
+            raise ValueError('Document independent, dated conduct evidence and contrary findings')
+    elif decision.indicator or decision.indicator_date:
+        raise ValueError('Reserve conduct indicators for authorized investigation')
+    if decision.outcome in ('supported_service', 'billing_error'):
+        rounds = project(state, context)['rounds']
+        if not any(r['status'] == 'resolved' and r['outcome'] == decision.outcome for r in rounds):
+            raise ValueError('This service decision requires a current independent finding')
+    state.setdefault('decisions', {})[key] = decision.model_dump() | dict(at=now.isoformat())
+
+
+def change(state, action, params, now, context):
+    if context['case']['state'] == 'closed':
+        raise Forbidden('Reopen the case before changing findings')
+    if action in ('review_vote', 'review_adjudicate'):
+        model = Opinion if action == 'review_vote' else Adjudication
+        _submit(state, validate(model, params), now, context)
+        return
+    if not _assigned(context):
+        raise Forbidden('Only the verified case assignee can manage independent work')
+    if action == 'review_start':
+        _start(state, validate(Start, params), now, context)
+    elif action == 'review_decision' and not blind(state, context):
+        _decide(state, validate(Decision, params), now, context)
+    elif action == 'review_urgent':
+        urgent = validate(Urgent, params)
+        if any(c.isdigit() for c in urgent.reason + urgent.unresolved):
+            raise ValueError('Omit figures from the urgent handoff. Use verified totals separately.')
+        state.setdefault('urgent', []).append(urgent.model_dump() | dict(at=now.isoformat()))
+    else:
+        raise ValueError('Unavailable review command')
+
+
+def _round(item, context):
+    material = item['basis']['material']
+    disclosed = bool(item['disclosed_at'])
+    status = 'collecting'
+    difference = None
+    outcome = None
+    if disclosed:
+        status = 'disagreement' if _disputed(item) else 'resolved'
+        final = (item['resolutions'] or item['opinions'])[-1]
+        if status == 'resolved':
+            outcome = final['outcome']
+            checks = sum(o['amount_check'] == 'verified' for o in item['opinions'])
+            if item['resolutions']:
+                checks += int(final['amount_check'] == 'verified')
+            if checks >= 2 and _available(material) and final['amount_check'] == 'verified':
+                difference = material['net_paid_cents'] - material['allowable_cents']
+    if item['retired_at']:
+        status = 'superseded'
+    elif not _live(item, context):
+        status = 'stale'
+    actor = _binding(context['identity'])
+    prior = difference if status == 'superseded' else None
+    if status != 'resolved':
+        difference = None
+    can_vote = (_reviewer(context) and status == 'collecting' and actor in item['participants']
+                and not any(v['slot'] == item['participants'].index(actor)+1 for v in item['opinions']))
+    return dict(
+        round_id=item['round_id'], line_id=item['line_id'], status=status,
+        started_at=item['started_at'], disclosed_at=item['disclosed_at'], retired_at=item['retired_at'],
+        material=material, opinions=item['opinions'] if disclosed else [],
+        resolutions=item['resolutions'] if disclosed else [], outcome=outcome,
+        difference_cents=difference, prior_difference_cents=prior,
+        can_vote=can_vote,
+        can_adjudicate=_reviewer(context) and actor == item['adjudicator'] and status == 'disagreement',
+    )
+
+
+def _totals(rounds, unreviewed):
+    values = [r['difference_cents'] for r in rounds if r['difference_cents'] is not None]
+    totals = dict(
+        verified_lines=len(values),
+        positive_cents=sum(v for v in values if v > 0) if values else None,
+        negative_cents=sum(v for v in values if v < 0) if values else None,
+        verified_difference_cents=sum(values) if values else None,
+        missing=0, disputed=0, pending=0, superseded=0,
+    )
+    for line in unreviewed:
+        totals['pending' if _available(line) else 'missing'] += 1
+    for item in rounds:
+        if item['status'] in ('superseded', 'stale'):
+            totals['superseded'] += 1
+        elif not _available(item['material']):
+            totals['missing'] += 1
+        elif item['status'] == 'collecting':
+            totals['pending'] += 1
+        elif item['difference_cents'] is None:
+            totals['disputed'] += 1
+    return totals
+
+
+def ready(state, context):
+    """Evaluate all current rounds, including those outside the caller's projection."""
+    decisions = state.get('decisions', {})
+    if set(decisions) != {'identifiers', 'volume'}:
+        return False
+    sources = {ref.edition().evidence_id: ref.question_id for ref in context['active'].values()}
+    for question, decision in decisions.items():
+        if decision['outcome'] == 'missing_evidence' or sources.get(decision['citation']) != question:
+            return False
+    for item in state.get('reviews', []):
+        if item['retired_at']:
+            continue
+        row = _round(item, context)
+        if (row['status'] != 'resolved' or row['outcome'] == 'missing_evidence'
+                or (_available(row['material']) and row['difference_cents'] is None)):
+            return False
+    return True
+
+
+def project(state, context):
+    """Return only neutral evidence during each participant's first pass, including aliases."""
+    hidden = blind(state, context)
+    assigned = _assigned(context)
+    actor = _binding(context['identity'])
+    visible = []
+    for item in state.get('reviews', []):
+        if hidden and (item['disclosed_at'] or item['retired_at']):
+            continue
+        if assigned or actor in item['participants'] or (item['disclosed_at'] and actor == item['adjudicator']):
+            visible.append(_round(item, context))
+
+    result = dict(rounds=visible, eligible_lines=[], sources=[], totals=None, decisions={}, urgent=[])
+    if hidden:
+        return result
+    if assigned:
+        active = {r['line_id'] for r in visible if not r['retired_at']}
+        clinical = context['analysis']['clinical']
+        if clinical:
+            for assessment in clinical['outcomes']:
+                key = assessment['line_id']
+                if key not in active:
+                    result['eligible_lines'].append(_material(context, key)['material'])
+        result.update(decisions=state.get('decisions', {}), urgent=state.get('urgent', []),
+                      sources=[dict(question_id=ref.question_id, label=ref.source_type+' · '+ref.version,
+                                    value=ref.edition().evidence_id) for ref in context['active'].values()])
+    result['totals'] = _totals(visible, result['eligible_lines'])
+    return result

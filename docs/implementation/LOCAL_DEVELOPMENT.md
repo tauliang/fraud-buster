@@ -11,7 +11,7 @@ export DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
 uv run --locked --no-sync python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
 ```
 
-Keep `--no-sync` on this command so uv preserves the separately locked model dependencies. Repeat the model installation after a fresh sync. CI runs the Docker lifecycle tests in a separate job and checks the [browser workspace](../../web/README.md) with Node 24.19.0.
+Keep `--no-sync` on this command so uv preserves the separately locked model dependencies. Repeat the model installation after a fresh sync. CI runs the Docker lifecycle tests, the [browser workspace](../../web/README.md) and two Python suites in parallel. The analytics suite covers feature, investigation and operations integration tests. The core suite runs every other Python test. The `tests` job combines both coverage files and enforces the same 80% threshold as the local command above.
 
 ## Settings
 

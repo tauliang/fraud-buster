@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {z} from 'zod';
 import {request} from '../../api/client';
 import {useResource} from '../../api/useResource';
-export const caseListSchema=z.object({items:z.array(z.object({case_id:z.string().uuid(),version:z.number().int().positive(),title:z.string(),state:z.string(),assignee:z.string(),priority:z.enum(['normal','low','high','urgent']),disposition:z.string().nullable()})),total:z.number().int().nonnegative(),next_cursor:z.string().nullable()});
+export const caseListSchema=z.object({items:z.array(z.object({case_id:z.string().uuid(),version:z.number().int().positive(),title:z.string(),deep_summary:z.record(z.string(),z.object({status:z.string(),owner:z.string(),due_date:z.string().nullable()})).optional(),state:z.string(),assignee:z.string(),priority:z.enum(['normal','low','high','urgent']),disposition:z.string().nullable()})),total:z.number().int().nonnegative(),next_cursor:z.string().nullable()});
 type Summary=z.infer<typeof caseListSchema>['items'][number];
 type CaseLinksProps={items:Summary[],onCaseOpened?:(id:string)=>void};
 function label(value:string){
@@ -28,7 +28,7 @@ function CaseTable({items,onCaseOpened}:CaseLinksProps){
    <th scope="col">Version</th>
   </tr></thead>
   <tbody>{items.map(item=><tr key={item.case_id} className="case-row">
-   <td className="case-title"><CaseLink item={item} onCaseOpened={onCaseOpened}/></td>
+   <td className="case-title"><CaseLink item={item} onCaseOpened={onCaseOpened}/>{item.deep_summary&&Object.entries(item.deep_summary).map(([name,q])=><small key={name} style={{display:'block'}}>{label(name)} · {label(q.status)} · {q.owner} {q.due_date}</small>)}</td>
    <td className="case-state" data-label="State"><span>{label(item.state)}{item.disposition&&<small> · {label(item.disposition)}</small>}</span></td>
    <td className="case-assignee" data-label="Assignee"><span>{item.assignee||'Unassigned'}</span></td>
    <td className="case-priority" data-label="Priority" data-priority={item.priority}><span>{label(item.priority)}</span></td>

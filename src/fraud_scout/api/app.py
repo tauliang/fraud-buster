@@ -80,4 +80,6 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_drafts(app,auth)
     from fraud_scout.playbook.followup_routes import register_followup
     register_followup(app,auth)
+    from fraud_scout.deep_dive.routes import register_deep_dive
+    register_deep_dive(app,auth)
     return app

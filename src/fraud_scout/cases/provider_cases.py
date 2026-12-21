@@ -75,6 +75,11 @@ def create_provider_case(connection,actor,key,body):
             if prior['body_hash']!=digest:raise IdempotencyConflict('Creation key was already used')
             return prior['original_response']
         item=pin_provider(connection,normalized['dossier_id'],person)
+        from fraud_scout.deep_dive.source import is_episode, existing_case
+        if is_episode(item['bundle']):
+            current = existing_case(connection, person, item['bundle'])
+            if current is not None:
+                return current
         case=dict(contract_version=1,case_id=str(uuid4()),version=1,state='open',disposition=None,assignee='' if normalized.get('unassigned') else person.sub,title=normalized['title'],signals=[],provider_refs_version=1,provider_refs=[item],notes=[],readiness=None,approval_basis_hash=None,last_event_sequence=1)
         cursor.execute("INSERT INTO review_case(case_id,principal_id,idempotency_key,body_hash,original_response,state,assignee,version,payload) VALUES(%s,%s,%s,%s,%s,'open',%s,1,%s)",(case['case_id'],person.sub,key,digest,Jsonb(case),case['assignee'],Jsonb(case)))
         insert_provider(cursor,case['case_id'],item,person.sub)

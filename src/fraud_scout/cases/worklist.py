@@ -93,6 +93,13 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None):
     more = len(rows) > limit
     rows = rows[:limit]
     summaries = [{key: row['payload'][key] for key in ('case_id', 'version', 'title', 'state', 'assignee', 'disposition')} | dict(priority=row['payload'].get('priority', 'normal')) for row in rows]
+    for row, summary in zip(rows, summaries):
+        if 'deep_summary' in row['payload']:
+            summary['deep_summary'] = row['payload']['deep_summary']
+        elif row['payload'].get('provider_refs'):
+            from fraud_scout.deep_dive import source, questions
+            if any(source.is_episode(p['bundle']) for p in row['payload']['provider_refs']):
+                summary['deep_summary'] = questions.summary(questions.initial(summary['assignee']))
     return dict(contract_version=1, items=summaries, total=total,
                 next_cursor=encode(secret, binding | dict(last=rows[-1]['queue_ordinal'])) if more else None)
 

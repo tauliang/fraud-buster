@@ -1,0 +1,494 @@
+WEBVTT
+
+00:00:00.240 --> 00:00:02.564
+Fraud Scout found a sharp break in one
+
+00:00:02.564 --> 00:00:06.170
+Medicaid billing history
+for service code 97530.
+
+00:00:06.270 --> 00:00:08.334
+We opened the lead in the case worklist.
+
+00:00:08.434 --> 00:00:10.125
+Two questions remain open.
+
+00:00:10.225 --> 00:00:15.098
+Where did the servicing provider IDs go,
+and what explains the increase in lines?
+
+00:00:15.680 --> 00:00:18.121
+Here is the historical HHS release.
+
+00:00:18.221 --> 00:00:23.972
+In the six baseline months, all 511
+published lines had a usable servicing ID.
+
+00:00:24.072 --> 00:00:28.523
+In the next three months, zero of 2,439 did.
+
+00:00:28.623 --> 00:00:32.945
+Average monthly volume reached
+10.36 times the earlier median.
+
+00:00:33.520 --> 00:00:34.668
+Select December.
+
+00:00:34.768 --> 00:00:40.919
+One published row accounts for 569
+lines, up from 147 in November.
+
+00:00:41.019 --> 00:00:44.053
+Every December line lacks
+a usable servicing ID.
+
+00:00:44.153 --> 00:00:45.656
+These are service months.
+
+00:00:45.756 --> 00:00:49.885
+The public file cannot date a submission
+or tell us where an ID disappeared.
+
+00:00:50.480 --> 00:00:55.229
+January adds 1,065 lines
+and February adds 805.
+
+00:00:55.329 --> 00:00:58.808
+The screen needs three months above
+four times the baseline median.
+
+00:00:58.908 --> 00:01:00.856
+February completes that window.
+
+00:01:00.956 --> 00:01:03.303
+This retrospective flag cannot tell us how
+
+00:01:03.303 --> 00:01:06.336
+many visits occurred, or
+how much the program paid.
+
+00:01:06.920 --> 00:01:09.658
+We saved the first draft
+for the source custodian.
+
+00:01:09.758 --> 00:01:14.475
+It covers June 2022 through February 2023.
+
+00:01:14.575 --> 00:01:17.393
+Ask for contributing programs, submission
+
+00:01:17.393 --> 00:01:21.568
+versions, conversion logs,
+rejections and publication filters.
+
+00:01:21.668 --> 00:01:23.150
+The payer is still unknown.
+
+00:01:23.250 --> 00:01:24.855
+No request has been sent.
+
+00:01:25.440 --> 00:01:30.765
+The second draft asks for claim histories,
+payment decisions, units and dated rules.
+
+00:01:30.865 --> 00:01:34.439
+We also need staffing records
+and clinical documentation.
+
+00:01:34.539 --> 00:01:37.175
+Only an approved reference
+can link that evidence.
+
+00:01:37.275 --> 00:01:39.262
+No such record is available here.
+
+00:01:39.840 --> 00:01:42.531
+We selected seek records
+and created a draft.
+
+00:01:42.631 --> 00:01:45.259
+This leadership summary shows two unresolved
+
+00:01:45.259 --> 00:01:48.546
+requests, zero lines checked
+and no verified amount.
+
+00:01:48.646 --> 00:01:50.007
+Remember version four.
+
+00:01:50.107 --> 00:01:53.124
+We will come back to it after
+two separate simulations.
+
+00:01:53.720 --> 00:01:56.249
+We have switched to a
+synthetic training case.
+
+00:01:56.349 --> 00:02:00.782
+All records, reviewer actions and
+payments in this example are simulated.
+
+00:02:00.882 --> 00:02:06.958
+In these invented handoff logs, all 569
+December lines arrived with usable IDs.
+
+00:02:07.058 --> 00:02:09.154
+The IDs disappeared at conversion.
+
+00:02:09.720 --> 00:02:13.938
+A corrected version restores all 2,439 IDs.
+
+00:02:14.038 --> 00:02:15.803
+Look at the line count on the right.
+
+00:02:15.903 --> 00:02:17.149
+It does not change.
+
+00:02:17.249 --> 00:02:20.320
+The original mapping remains
+available for comparison.
+
+00:02:20.880 --> 00:02:26.186
+Back in the synthetic worklist, the analyst
+records a data defect for the identifiers.
+
+00:02:26.286 --> 00:02:28.267
+The volume question stays open.
+
+00:02:28.367 --> 00:02:31.587
+A corrected mapping alone cannot
+explain the billing increase.
+
+00:02:32.160 --> 00:02:35.413
+Now use a small simulated
+ledger with its own counts.
+
+00:02:35.513 --> 00:02:38.980
+Two paid lines become eight,
+but covered units stay at eight.
+
+00:02:39.080 --> 00:02:42.387
+Service dates, recipients
+and net payments stay level.
+
+00:02:42.487 --> 00:02:46.991
+Grouping the lines by verified encounter
+brings the standardized count back to two.
+
+00:02:47.560 --> 00:02:51.440
+Dated software and bundling records
+support a change in line reporting.
+
+00:02:51.540 --> 00:02:53.722
+Some other records remain unavailable.
+
+00:02:53.822 --> 00:02:57.999
+That distinction helps the investigator
+document a plausible explanation without
+
+00:02:57.999 --> 00:03:00.839
+assuming every missing
+input is negative evidence.
+
+00:03:01.400 --> 00:03:03.086
+Here is a different simulation.
+
+00:03:03.186 --> 00:03:06.499
+Its records, dollar amounts
+and reviewers are fictional.
+
+00:03:06.599 --> 00:03:11.735
+In December, six submitted lines
+yield five paid lines totaling $400.
+
+00:03:11.835 --> 00:03:16.058
+Four service dates and twenty units describe
+different aspects of those payments.
+
+00:03:16.640 --> 00:03:17.766
+Look at line one.
+
+00:03:17.866 --> 00:03:22.235
+A $100 payment was reversed
+in full and replaced with $80.
+
+00:03:22.335 --> 00:03:24.224
+The reversal is already included.
+
+00:03:24.324 --> 00:03:27.638
+This chain contributes one
+$80 payment to the total.
+
+00:03:28.200 --> 00:03:31.251
+This time, monthly units
+rise from eight to twenty.
+
+00:03:31.351 --> 00:03:35.073
+Twelve additional units remain
+unexplained in each of the three months.
+
+00:03:35.173 --> 00:03:37.375
+The staffing information is incomplete.
+
+00:03:37.475 --> 00:03:39.295
+We cannot rule out expansion.
+
+00:03:39.880 --> 00:03:42.504
+Lines one and two have
+separate paid histories.
+
+00:03:42.604 --> 00:03:47.557
+The recipient, date, code,
+modifiers, clinician and units match.
+
+00:03:47.657 --> 00:03:52.465
+Check for distinct encounters, a valid
+split or a later reversal before calling the
+
+00:03:52.465 --> 00:03:53.955
+second payment a duplicate.
+
+00:03:54.520 --> 00:03:57.090
+Before reviewing outcomes, the analyst saves
+
+00:03:57.090 --> 00:04:00.627
+the sampling seed, monthly
+draw and high unit threshold.
+
+00:04:00.727 --> 00:04:04.005
+Each month contributes up to
+two randomly selected lines.
+
+00:04:04.105 --> 00:04:07.433
+The targeted group also
+includes potential duplicates.
+
+00:04:08.000 --> 00:04:12.427
+In this small simulation, all 27
+paid lines meet the targeting rule.
+
+00:04:12.527 --> 00:04:14.807
+Eighteen are also in the random sample.
+
+00:04:14.907 --> 00:04:17.326
+Each line counts once in the distinct total.
+
+00:04:17.426 --> 00:04:20.175
+Three have been examined
+and 24 remain pending.
+
+00:04:20.760 --> 00:04:23.845
+For line one, treatment and
+attendance support care.
+
+00:04:23.945 --> 00:04:27.981
+The minutes in the record support fewer
+units under the dated exercise rule.
+
+00:04:28.081 --> 00:04:31.239
+Line two has conflicting
+evidence of a concurrent session.
+
+00:04:31.339 --> 00:04:32.655
+It remains disputed.
+
+00:04:33.240 --> 00:04:36.627
+For line three, the treatment
+note and minutes are unavailable.
+
+00:04:36.727 --> 00:04:38.743
+The next action is to obtain the note.
+
+00:04:38.843 --> 00:04:41.924
+Its absence alone cannot tell
+us whether the service happened.
+
+00:04:42.520 --> 00:04:46.999
+We assign two simulated reviewers and a
+separate adjudicator to the first line.
+
+00:04:47.099 --> 00:04:51.614
+The system checks verified identities
+and freezes the source versions, clinical
+
+00:04:51.614 --> 00:04:53.341
+references and payment history.
+
+00:04:53.920 --> 00:04:56.157
+The first reviewer has already submitted.
+
+00:04:56.257 --> 00:04:58.245
+Here is the second reviewer’s screen.
+
+00:04:58.345 --> 00:05:01.184
+They can inspect the same
+payment and allowable amount.
+
+00:05:01.284 --> 00:05:04.739
+The first opinion and the reasons for
+selecting this line remain hidden.
+
+00:05:05.320 --> 00:05:07.075
+Now both opinions are visible.
+
+00:05:07.175 --> 00:05:09.273
+The first reviewer sees a billing error.
+
+00:05:09.373 --> 00:05:12.561
+The second emphasizes that
+attendance supports delivery.
+
+00:05:12.661 --> 00:05:15.352
+Even with both amount checks recorded, the
+
+00:05:15.352 --> 00:05:18.203
+verified difference stays
+unavailable during disagreement.
+
+00:05:18.800 --> 00:05:21.126
+The adjudicator concludes that care occurred
+
+00:05:21.126 --> 00:05:23.693
+and the documented time
+supports fewer units.
+
+00:05:23.793 --> 00:05:26.022
+Both original opinions remain visible.
+
+00:05:26.122 --> 00:05:32.039
+The simulated $80 net payment exceeds
+the $60 payer determination by $20.
+
+00:05:32.139 --> 00:05:34.629
+That checked difference
+applies to one line only.
+
+00:05:35.200 --> 00:05:40.068
+The analyst records the reporting defect and
+the billing error separately, including the
+
+00:05:40.068 --> 00:05:41.730
+evidence against each explanation.
+
+00:05:41.830 --> 00:05:44.496
+Two other examined lines
+lack determinations.
+
+00:05:44.596 --> 00:05:48.388
+The $20 cannot be projected to
+the sample or to the real biller.
+
+00:05:48.960 --> 00:05:53.510
+To document a concern about deliberate
+conduct, the analyst would need separate,
+
+00:05:53.510 --> 00:05:58.220
+dated evidence, such as an alteration or
+a repeated submission after a warning.
+
+00:05:58.320 --> 00:06:00.975
+The form also asks for contrary findings.
+
+00:06:01.075 --> 00:06:02.988
+We leave this decision unsubmitted.
+
+00:06:03.560 --> 00:06:07.616
+An authorized analyst can document
+urgency before review is complete.
+
+00:06:07.716 --> 00:06:11.195
+The handoff records scope,
+reason and unresolved items.
+
+00:06:11.295 --> 00:06:15.327
+A proposed escalation also requires
+an owner and program procedure.
+
+00:06:15.427 --> 00:06:18.524
+Fraud Scout sends no referral
+and changes no payment.
+
+00:06:19.120 --> 00:06:23.644
+The leadership draft shows the two simulated
+findings and the single checked difference.
+
+00:06:23.744 --> 00:06:28.036
+The restricted record preserves the
+reasons, disagreements and citations.
+
+00:06:28.136 --> 00:06:30.453
+The recommendation is to continue review.
+
+00:06:31.040 --> 00:06:35.995
+We advance the exercise clock to day 90
+after both first opinions became visible.
+
+00:06:36.095 --> 00:06:40.341
+The checkpoint uses only evidence that
+was available and received by that date.
+
+00:06:40.441 --> 00:06:42.373
+Claims version one is still current.
+
+00:06:42.960 --> 00:06:46.057
+One day later, a corrected
+claim changes the payment.
+
+00:06:46.157 --> 00:06:50.089
+The prior $20 calculation
+remains visible as superseded.
+
+00:06:50.189 --> 00:06:52.724
+It no longer contributes
+to the current total.
+
+00:06:52.824 --> 00:06:56.185
+The analyst needs matching
+evidence and fresh verification.
+
+00:06:56.760 --> 00:07:00.728
+The revised summary shows the billing
+question contested and the verified
+
+00:07:00.728 --> 00:07:01.679
+difference unavailable.
+
+00:07:01.779 --> 00:07:04.182
+Both versions remain in the export history.
+
+00:07:04.282 --> 00:07:06.470
+The original downloads are unchanged.
+
+00:07:07.040 --> 00:07:11.849
+At day 180, claims version two and one
+correction appear in the second row.
+
+00:07:11.949 --> 00:07:15.404
+The day 90 row still shows
+version one and zero corrections.
+
+00:07:15.504 --> 00:07:18.923
+This preserves what an investigator
+could have known at each deadline.
+
+00:07:19.520 --> 00:07:22.223
+We are back in the historical HHS case.
+
+00:07:22.323 --> 00:07:24.018
+Version four is unchanged.
+
+00:07:24.118 --> 00:07:25.824
+Both questions remain open.
+
+00:07:25.924 --> 00:07:30.498
+The next step is to identify the
+contributing program and obtain authorized
+
+00:07:30.498 --> 00:07:32.735
+reporting, payment and clinical evidence.
+
+00:07:32.835 --> 00:07:35.025
+The public record establishes a lead.
+
+00:07:35.125 --> 00:07:37.653
+Fraud and financial loss remain unconfirmed.

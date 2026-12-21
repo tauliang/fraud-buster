@@ -69,6 +69,17 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     from investigation_fixture import cluster_setup
     cluster_snapshot,cluster_actor=cluster_setup(e['db'],investigation_chain)
     observation_case=neutral_control(e,investigation_chain)
+    from deep_fixtures.demo import seed_demo
+    from fraud_scout.deep_dive.source import SCOPE
+    deep_case = seed_demo(e, tmp_path)
+
+    @app.get('/__test__/deep')
+    def deep_bootstrap():
+        reviewers = {name: e['token'](sub=name, roles=['reviewer'], data_scopes=[SCOPE])
+                     for name in ('r1', 'r2', 'r3')}
+        return dict(case_id=deep_case['case_id'], classification='synthetic',
+                    analyst=e['token'](data_scopes=[SCOPE]), **reviewers)
+
     config=uvicorn.Config(app,host='127.0.0.1',port=8081,log_level='warning')
     server=uvicorn.Server(config)
 
