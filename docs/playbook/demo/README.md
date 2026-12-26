@@ -1,5 +1,9 @@
 # Fraud Scout | The Fraud Playbook in practice
 
+**[Watch Fraud Intelligence III](Fraud-Intelligence-III.mp4)** · 6:11 · [Chapters, transcript and verification](Fraud-Intelligence-III.md) · [WebVTT captions](Fraud-Intelligence-III.vtt)
+
+Starting with 97530, Fraud Scout finds a simultaneous surge in 97110. See how the analyst checks the 30 other complete codes, identifies gaps in 77 histories and compares 2,291 billers. Two training cases show why restoring IDs and checking service volume require different evidence. The historical case remains open.
+
 **[Watch 97530 Deep Dive](97530-Deep-Dive.mp4)** · 7:38 · [Chapters, transcript and test results](97530-Deep-Dive.md) · [WebVTT captions](97530-Deep-Dive.vtt)
 
 The real HHS records show that usable servicing IDs disappeared as billing rose. Two separate simulations demonstrate how to test line splitting, examine payments and clinical evidence, resolve a disagreement and revisit a late correction. No financial finding was made about the historical biller.

@@ -20,6 +20,8 @@ const summary=z.object({
   questions:z.object({identifiers:z.string(),volume:z.string()}),
   verified_difference_cents:z.int().nullable(),verified_lines:count,
   unresolved_requests:count,renewed_review:z.boolean(),
+  paired:z.object({results:z.array(z.object({code:z.string(),lines:count,missing:count})),
+    next_step:z.string(),network:z.string(),interpretation:z.string()}).optional(),
 });
 const snapshot=z.object({
   digest:z.string().regex(/^[a-f0-9]{64}$/),version:count,created_at:z.string(),summary,
@@ -116,6 +118,8 @@ function Summary({item}:{item:z.infer<typeof snapshot>}){
       <div>Verified difference<strong>{money(s.verified_lines?s.verified_difference_cents:null)}</strong>
         Lines checked · {s.verified_lines}</div>
     </div>
+    {s.paired&&<p>{s.paired.results.map(r=>r.code+' · '+r.missing+' of '+r.lines+' missing IDs').join(' / ')}.
+      {' '}Network {s.paired.network}. {s.paired.interpretation} {s.paired.next_step}</p>}
     {s.renewed_review&&<p className="dd-notice">Corrected evidence requires renewed review.</p>}
     <p>This snapshot covers the examined lines only. A verified difference cannot establish loss or intent.</p>
   </section>;

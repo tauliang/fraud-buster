@@ -10,6 +10,7 @@ import {Evidence,evidenceSchema} from './Evidence';
 import {APIError,request} from '../../api/client';
 import {useResource} from '../../api/useResource';
 import {Questions, type Investigation, type Apply} from './Questions';
+import {Comparison,relatedSchema} from './Comparison';
 import './deep.css';
 
 const totals = z.object({released_lines:z.number(),identified_lines:z.number()});
@@ -18,6 +19,7 @@ const month = totals.extend({
   source_cells:z.number(), over_prior_month:z.number().nullable()
 });
 const schema=z.object({
+  related:relatedSchema.nullish(),
   handoffs:handoffTrace.nullable(),
   payments:paymentsSchema.nullable(),
   volume:volumeSchema.nullable(),
@@ -84,6 +86,9 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
   const {source}=view.data;
   return <section className="deep" aria-label="97530 investigation">
     <div className="dd-head"><h2>97530 deep dive</h2><b>{source.classification==='historical'?'HHS Medicaid · '+source.release:'Synthetic simulation'}</b></div>
+    {!view.data.restricted&&view.data.related&&<fieldset disabled={busy} className="dd-actions">
+      <Comparison data={view.data.related} editable={view.data.editable} apply={apply}/>
+    </fieldset>}
     {!view.data.restricted&&<Timeline source={source}/>}
     {error&&<p role="alert">{error} <button onClick={view.retry}>Refresh investigation</button></p>}
     <fieldset disabled={busy} key={view.data.version} className="dd-actions">

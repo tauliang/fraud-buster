@@ -10,6 +10,7 @@ from fraud_scout.deep_dive.source import SCOPE
 from independent_fixture import authority_settings
 from tests.integration.deep_fixtures.clinical import notes
 from tests.integration.deep_fixtures.handoffs import handoff_payload
+from tests.integration.deep_fixtures.paired import paired_reference
 from tests.integration.deep_fixtures.payments import claims, event
 from tests.integration.deep_fixtures.registry import reference
 from tests.integration.deep_fixtures.source import seed_episode
@@ -33,6 +34,18 @@ def _records(case_id, scenario):
         available_at="2026-01-01T00:00:00Z",
         outcome="data_defect",
     )
+    audit = paired_reference(case_id, "mapping" if scenario == "split" else "discrepancy")
+    if scenario == "split":
+        # Only this exercise has an independently supplied dated enrollment event.
+        audit["payload"]["provider_context"] = dict(
+            contract_version=1, kind="reactivation", source="payer_registry", basis="exact_npi",
+            program="Medicaid", role="billing", effective_start="2022-12-01", end_exclusive=None,
+            available_on="2022-12-02", comparison=dict(
+                code="97530", before=dict(month="2022-11", lines=147),
+                after=dict(month="2022-12", lines=569),
+            ),
+        )
+    yield audit
     yield item("claims", batch)
     yield item("growth", growth(scenario))
     if scenario == "exception":
@@ -58,7 +71,7 @@ def seed_demo(env, tmp_path, scenario="exception"):
     if "person_authority" not in settings:
         settings.update(authority_settings(settings, root / "authority.json"))
     actor = dict(sub="fictional-analyst", roles=["analyst"], data_scopes=[SCOPE])
-    case = seed_episode(env["db"], actor, settings | dict(provider_source_roots=[root]))
+    case = seed_episode(env["db"], actor, settings | dict(provider_source_roots=[root]), related=True)
     registry = root / "registry.json"
     registry.write_text(
         json.dumps(dict(contract_version=1, records=list(_records(case["case_id"], scenario))))

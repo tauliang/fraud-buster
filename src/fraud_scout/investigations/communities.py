@@ -23,7 +23,14 @@ _EMPTY_EDGES = """(SELECT NULL::VARCHAR AS source_npi, NULL::VARCHAR AS target_n
     NULL::HUGEINT AS target_global_strength WHERE FALSE)"""
 
 
-def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False):
+# Policy 2 still bounds in-memory Louvain and serialized evidence. The lower
+# protocol caps decide when to spill, rather than discarding observations.
+SPILL_NODE_LIMIT = 25_000
+SPILL_EDGE_LIMIT = 110_000
+
+
+def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False,
+                   scratch=None, disk_bytes=64 * 1024**2, metrics=None):
     """Project the frozen seed and edge inputs without materializing the full edge population."""
     scope = {key: selection[key] for key in ('family', 'service_month')}
     seeds = sorted({row['billing_npi'] for row in selection['seeds']})
@@ -40,10 +47,27 @@ def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False)
     db.execute('''CREATE OR REPLACE TEMP VIEW induced AS SELECT * FROM scoped
         WHERE source_npi IN (SELECT npi FROM nodes) AND target_npi IN (SELECT npi FROM nodes)''')
     node_count, edge_count = db.execute('SELECT (SELECT count(*) FROM nodes), (SELECT count(*) FROM induced)').fetchone()
-    if node_count > cfg['max_graph_nodes'] or edge_count > cfg['max_graph_edges']:
+    oversized = node_count > cfg['max_graph_nodes'] or edge_count > cfg['max_graph_edges']
+    if oversized and (legacy or cfg.get('version') != 2 or node_count > SPILL_NODE_LIMIT
+                      or edge_count > SPILL_EDGE_LIMIT):
         return None, dict(requested_nodes=node_count, requested_edges=edge_count)
 
-    rows = db.execute('SELECT * FROM induced ORDER BY source_npi,target_npi,hcpcs,service_month').to_arrow_table().to_pylist()
+    ordered = 'SELECT * FROM induced ORDER BY source_npi,target_npi,hcpcs,service_month'
+    if oversized:
+        from fraud_scout.investigations.graph_progress import spill_edges
+        rows, pair_totals = spill_edges(db, ordered, edge_count, scratch, disk_bytes, metrics)
+    else:
+        rows = db.execute(ordered).to_arrow_table().to_pylist()
+        pair_totals = {}
+        for row in rows:
+            source, target = row['source_npi'], row['target_npi']
+            if source == target:
+                continue
+            pair = tuple(sorted((source, target)))
+            lines = row['released_lines']
+            if legacy:
+                lines /= sqrt(max(1, row['source_global_strength']) * max(1, row['target_global_strength']))
+            pair_totals[pair] = pair_totals.get(pair, 0) + lines
     nodes = [npi for (npi,) in db.execute('SELECT npi FROM nodes ORDER BY npi').fetchall()]
     boundary = {npi: dict(external_neighbors=0, global_neighbors=0) for npi in nodes}
     strengths = dict.fromkeys(nodes, 0)
@@ -62,16 +86,6 @@ def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False)
     external = db.execute('''SELECT count(*) FROM scoped
         WHERE (source_npi IN (SELECT npi FROM nodes)) != (target_npi IN (SELECT npi FROM nodes))''').fetchone()[0]
 
-    pair_totals = {}
-    for row in rows:
-        source, target = row['source_npi'], row['target_npi']
-        if source == target:
-            continue
-        pair = tuple(sorted((source, target)))
-        lines = row['released_lines']
-        if legacy:
-            lines /= sqrt(max(1, row['source_global_strength']) * max(1, row['target_global_strength']))
-        pair_totals[pair] = pair_totals.get(pair, 0) + lines
     analytical_edges = []
     for (source, target), total in sorted(pair_totals.items()):
         weight = total if legacy else total / sqrt(strengths[source] * strengths[target])
@@ -88,11 +102,33 @@ def observed_graph(db, edge_source, feature_id, selection, cfg, *, legacy=False)
     return descriptor, None
 
 
+def analyze_graph(descriptor, seed, config_hash, previous_groups):
+    """Both execution policies use the same partition and sensitivity definitions."""
+    graph_id, scope = descriptor['graph_id'], descriptor['scope']
+    graph = nx.Graph()
+    graph.add_nodes_from(descriptor['nodes'])
+    graph.add_weighted_edges_from((edge['source'], edge['target'], edge['weight'])
+                                  for edge in descriptor['analytical_edges'])
+    groups = partition(graph, seed)
+    stats = sensitivity_results(graph, groups, previous_groups)
+    member_rows, stable_rows = [], []
+    for group, result in zip(groups, stats, strict=True):
+        members = sorted(group)
+        identity = dict(graph_id=graph_id, members=members, config_hash=config_hash)
+        group_id = canonical_id('relationship_community', identity)
+        member_rows.append(dict(community_id=group_id, members=members, graph_id=graph_id, scope=scope))
+        stable_rows.append(dict(community_id=group_id, members=members, **result))
+    return groups, member_rows, stable_rows
+
+
 def discover_communities(features, scores, references, protocol, settings):
     cfg = config(protocol)
     require_inputs(protocol, features, scores, references)
     if version('networkx') != '3.6':
         raise ValueError('Graph runtime does not match lock')
+    if cfg['version'] == 2:
+        from fraud_scout.investigations.graph_progress import checkpointed_discovery
+        return checkpointed_discovery(features, scores, references, protocol, settings)
     graphs, memberships, stability, history = [], [], [], {}
     with TemporaryDirectory(dir=settings['build_root']) as folder:
         with engine(settings, Path(folder)) as db:
@@ -106,22 +142,11 @@ def discover_communities(features, scores, references, protocol, settings):
                 graphs.append(store_json(descriptor, settings))
                 graph_id, scope = descriptor['graph_id'], descriptor['scope']
                 family, month = scope['family'], month_index(scope['service_month'])
-                graph = nx.Graph()
-                graph.add_nodes_from(descriptor['nodes'])
-                graph.add_weighted_edges_from((edge['source'], edge['target'], edge['weight'])
-                                              for edge in descriptor['analytical_edges'])
-                groups = partition(graph, cfg['seed'])
                 previous = history.get(family, [])
                 if previous and month != previous[-1][0] + 1:
                     previous = []
-                stats = sensitivity_results(graph, groups, [prior_groups for _, prior_groups in previous])
-                member_rows, stable_rows = [], []
-                for group, result in zip(groups, stats, strict=True):
-                    members = sorted(group)
-                    identity = dict(graph_id=graph_id, members=members, config_hash=protocol['config_hash'])
-                    group_id = canonical_id('relationship_community', identity)
-                    member_rows.append(dict(community_id=group_id, members=members, graph_id=graph_id, scope=scope))
-                    stable_rows.append(dict(community_id=group_id, members=members, **result))
+                groups, member_rows, stable_rows = analyze_graph(
+                    descriptor, cfg['seed'], protocol['config_hash'], [groups for _, groups in previous])
                 memberships.append(store_json(dict(graph_id=graph_id, scope=scope, communities=member_rows), settings))
                 stability.append(store_json(dict(graph_id=graph_id, scope=scope, communities=stable_rows), settings))
                 history[family] = (previous + [(month, groups)])[-2:]
