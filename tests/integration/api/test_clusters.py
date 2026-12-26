@@ -4,15 +4,29 @@ from investigation_fixture import cluster_setup
 def test_cluster_denies_unauthorized_member_or_hidden_count(api_env,investigation_chain):
     e=api_env;snapshot,actor=cluster_setup(e['db'],investigation_chain);client=e['client']
     client.headers['Authorization']='Bearer '+e['token'](data_scopes=actor['data_scopes'])
+    assert client.get('/v1/investigation-clusters?limit=0').status_code==400
+    assert client.get('/v1/investigation-clusters/bad').status_code==400
     result=client.get('/v1/investigation-clusters')
     assert result.status_code==200
     assert result.json()['items'][0]['snapshot_id']==snapshot
     detail=client.get('/v1/investigation-clusters/'+snapshot)
     assert detail.status_code==200 and detail.json()['graph']['complete_one_hop']
+    payload=detail.json()
+    context=payload['network_context']
+    assert context['program']=='Medicaid' and context['total_lines']==context['usable_lines']
+    assert context['source_sha256']==payload['evidence']['sources'][0]['sha256']
+    assert context['blocked'] is None and not context['affiliations_available']
+    assert len(context['connections'])==len(payload['graph']['directed_edges'])>0
+    for proof in context['connections']:
+        edge=payload['graph']['directed_edges'][proof['edge_index']]
+        assert proof['reconciled'] and proof['source_lines']==edge['released_lines']
+        assert proof['source_row_id'] in {r['source_row_id'] for r in payload['source_cells']}
+        assert not proof['affiliations'] and proof['weight']>0
     assert 'file://' not in detail.text and 'artifact_root' not in detail.text
     client.headers['Authorization']='Bearer '+e['token'](data_scopes=actor['data_scopes'][:1])
     denied=client.get('/v1/investigation-clusters/'+snapshot)
     assert denied.status_code==403
+    assert all(field not in denied.text for field in ('network_context','source_count','usable_lines','connections'))
     assert '1234567893' not in denied.text and 'members' not in denied.text
     assert client.get('/v1/investigation-clusters').json()['items']==[]
 

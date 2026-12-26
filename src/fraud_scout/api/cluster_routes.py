@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 from fraud_scout.api.catalog import public
 from fraud_scout.cases.cluster_cases import pin_cluster,create_cluster_case
 from fraud_scout.investigations.io import parquet_sql
+from fraud_scout.investigations.network_context import network_context
 import duckdb
 
 
@@ -29,7 +30,8 @@ def register_clusters(app,auth):
             source=parquet_sql([b['row_map']]);total=db.execute(f'SELECT count(*) FROM {source}').fetchone()[0]
             cells=db.execute(f'''SELECT source_row_id,source_revision_id,row_group,row_in_group,billing_npi,servicing_npi,hcpcs,service_month,released_lines,beneficiaries
                 FROM {source} LIMIT 200''').to_arrow_table().to_pylist()
-        return public(dict(contract_version=1,request_id=request.state.request_id,snapshot_id=snapshot_id,cluster_id=item['cluster_id'],assessment=b['assessment'],graph=b['graph'],model_promotion=b['model_promotion'],
+            context=network_context(request.state.connection,item,db,source)
+        return public(dict(network_context=context,contract_version=1,request_id=request.state.request_id,snapshot_id=snapshot_id,cluster_id=item['cluster_id'],assessment=b['assessment'],graph=b['graph'],model_promotion=b['model_promotion'],
             similarity=b.get('similarity',[]),source_cells=cells,source_cells_total=total,source_preview_truncated=total>len(cells),
             evidence=dict(verification='full_population_reconciled_at_publication_bounded_request_checks',bundle_id=b['bundle_id'],row_map=b['row_map'],sources=b['sources'])))
 
