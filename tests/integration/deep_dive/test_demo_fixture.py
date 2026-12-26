@@ -32,6 +32,20 @@ def test_simulations_preserve_sources_and_release_a_late_correction(api_env, tmp
 
     start = available()
     assert not approved(settings, reviewer, case["case_id"], "historical", clock())
+    from fraud_scout.deep_dive import paired_review, provider_context
+    audit = start["audit", "v1"]
+    context = provider_context.timeline(
+        reviewer, case["case_id"], "synthetic", cutoff=clock().date(), records=[audit]
+    )
+    result = paired_review.review(["97530", "97110"], [audit], "synthetic")
+    if scenario == "split":
+        assert context["comparisons"][0]["interpretation"] == "increased_activity"
+        assert context["events"][0]["kind"] == "reactivation"
+        assert [row["restored_ids"] for row in result["codes"]] == [2439, 2876]
+        assert all(row["line_change"] == 0 for row in result["codes"])
+    else:
+        assert context["status"] == "unavailable"
+        assert result["codes"][1]["possible_duplicates"] == 1
     first, replay = (start["handoff", version] for version in ("v1", "v2"))
     before = trace_handoffs(first.payload, first.edition().evidence_id)
     after = trace_handoffs(replay.payload, replay.edition().evidence_id, before)

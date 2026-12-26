@@ -34,7 +34,18 @@ def _records(case_id, scenario):
         available_at="2026-01-01T00:00:00Z",
         outcome="data_defect",
     )
-    yield paired_reference(case_id, "mapping" if scenario == "split" else "discrepancy")
+    audit = paired_reference(case_id, "mapping" if scenario == "split" else "discrepancy")
+    if scenario == "split":
+        # Only this exercise has an independently supplied dated enrollment event.
+        audit["payload"]["provider_context"] = dict(
+            contract_version=1, kind="reactivation", source="payer_registry", basis="exact_npi",
+            program="Medicaid", role="billing", effective_start="2022-12-01", end_exclusive=None,
+            available_on="2022-12-02", comparison=dict(
+                code="97530", before=dict(month="2022-11", lines=147),
+                after=dict(month="2022-12", lines=569),
+            ),
+        )
+    yield audit
     yield item("claims", batch)
     yield item("growth", growth(scenario))
     if scenario == "exception":

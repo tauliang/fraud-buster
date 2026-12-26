@@ -1,0 +1,439 @@
+WEBVTT
+
+00:00:00.130 --> 00:00:04.167
+In the Fraud Scout worklist, one
+historical Medicaid case is open.
+
+00:00:04.167 --> 00:00:06.445
+Start with 97530.
+
+00:00:06.445 --> 00:00:08.608
+Did the number of services really change?
+
+00:00:08.608 --> 00:00:12.238
+And why did the identifiers for the
+people delivering them disappear?
+
+00:00:12.238 --> 00:00:13.955
+The analyst account is fictional.
+
+00:00:13.955 --> 00:00:15.395
+The published counts are real.
+
+00:00:16.130 --> 00:00:19.451
+The service pattern
+changed in December 2022.
+
+00:00:19.451 --> 00:00:23.259
+The three-month test first
+finished in February 2023.
+
+00:00:23.259 --> 00:00:27.877
+HHS published this file
+on February ninth, 2026.
+
+00:00:27.877 --> 00:00:28.912
+We are looking back.
+
+00:00:28.912 --> 00:00:34.016
+During the baseline, all 511 published
+lines had a usable servicing ID.
+
+00:00:34.016 --> 00:00:38.168
+During the increase, none
+of the 2,439 lines did.
+
+00:00:38.930 --> 00:00:40.224
+Open Related codes.
+
+00:00:40.224 --> 00:00:41.949
+I never entered a second code.
+
+00:00:41.949 --> 00:00:46.467
+Fraud Scout scanned the biller’s
+other procedures and found 97110.
+
+00:00:46.467 --> 00:00:48.108
+Look at the six-month medians.
+
+00:00:48.108 --> 00:00:53.215
+They were 78.5 and 145.5
+lines, respectively.
+
+00:00:53.215 --> 00:00:54.792
+Each has its own threshold.
+
+00:00:55.530 --> 00:00:56.826
+Read across December.
+
+00:00:56.826 --> 00:01:02.271
+The first code rises to 569
+lines, the second to 748.
+
+00:01:02.271 --> 00:01:06.566
+In each of the next two months, both stay
+above four times their own median and
+
+00:01:06.566 --> 00:01:08.317
+reach at least 100 lines.
+
+00:01:08.317 --> 00:01:11.301
+Coverage falls to zero
+immediately on the first code.
+
+00:01:11.301 --> 00:01:14.581
+On the second, a few
+identifiers survive December.
+
+00:01:15.330 --> 00:01:17.783
+Select December to see
+the source breakdown.
+
+00:01:17.783 --> 00:01:22.299
+On the second code, two aggregate
+rows account for 48 lines with usable
+
+00:01:22.299 --> 00:01:24.592
+identifiers and 700 missing them.
+
+00:01:24.592 --> 00:01:26.657
+That adds up to 748.
+
+00:01:26.657 --> 00:01:31.093
+The protected row map lets an authorized
+investigator retrace the calculation.
+
+00:01:31.093 --> 00:01:34.204
+Published lines alone cannot tell
+us how many visits occurred.
+
+00:01:34.930 --> 00:01:37.422
+I link the comparison
+to the original case.
+
+00:01:37.422 --> 00:01:40.391
+It keeps one assignment and
+records the evidence version.
+
+00:01:40.391 --> 00:01:43.617
+Across both codes in those three months,
+
+00:01:43.617 --> 00:01:49.014
+5,315 of 5,363 lines lack
+servicing identifiers.
+
+00:01:49.014 --> 00:01:52.683
+The first question for the custodian
+is where those values disappeared.
+
+00:01:53.430 --> 00:01:55.106
+Look past the original test.
+
+00:01:55.106 --> 00:01:57.620
+From March through July,
+neither code has a
+
+00:01:57.620 --> 00:02:00.135
+usable servicing ID on
+any published line.
+
+00:02:00.135 --> 00:02:05.994
+In August, 62 of 621
+and 72 of 772 have one.
+
+00:02:05.994 --> 00:02:07.456
+That is roughly one in ten.
+
+00:02:07.456 --> 00:02:09.927
+These later months help
+investigate the change.
+
+00:02:09.927 --> 00:02:12.131
+They played no part in
+triggering the screen.
+
+00:02:12.830 --> 00:02:14.845
+Now compare this biller’s other codes.
+
+00:02:14.845 --> 00:02:18.083
+All 30 with complete histories
+retained identifiers on
+
+00:02:18.083 --> 00:02:22.383
+every one of 26,552 lines
+during the increase.
+
+00:02:22.383 --> 00:02:25.150
+But 77 codes have incomplete histories.
+
+00:02:25.150 --> 00:02:30.396
+Their available records include
+2,694 lines missing identifiers.
+
+00:02:30.396 --> 00:02:33.044
+The reporting problem could
+extend beyond this pair.
+
+00:02:33.730 --> 00:02:36.343
+The second comparison asks
+a different question.
+
+00:02:36.343 --> 00:02:41.798
+Of 2,291 billing identifiers with
+positive counts on both codes in all nine
+
+00:02:41.798 --> 00:02:44.478
+months, just one met both growth tests.
+
+00:02:44.478 --> 00:02:45.719
+That includes this biller.
+
+00:02:45.719 --> 00:02:47.764
+We chose the pair after seeing the lead.
+
+00:02:47.764 --> 00:02:49.889
+The result helps prioritize review.
+
+00:02:49.889 --> 00:02:52.127
+It cannot estimate the
+probability of fraud.
+
+00:02:52.830 --> 00:02:55.020
+Here the provider history is unavailable.
+
+00:02:55.020 --> 00:02:59.165
+Ask for enrollment and reactivation
+records, verified organization changes,
+
+00:02:59.165 --> 00:03:02.389
+and the dates when each
+record became available.
+
+00:03:02.389 --> 00:03:04.963
+A shared location cannot
+establish ownership.
+
+00:03:04.963 --> 00:03:09.101
+Missing servicing identifiers cannot
+identify who provided a service.
+
+00:03:09.830 --> 00:03:11.787
+No approved payer audit has arrived.
+
+00:03:11.787 --> 00:03:13.972
+All four questions remain unresolved.
+
+00:03:13.972 --> 00:03:16.488
+A conversion error could
+explain missing fields.
+
+00:03:16.488 --> 00:03:20.038
+A staffing change or a change in
+billing units might explain growth.
+
+00:03:20.038 --> 00:03:21.320
+To tell those apart,
+
+00:03:21.320 --> 00:03:24.624
+we need evidence from different
+stages of the reporting process.
+
+00:03:25.330 --> 00:03:27.465
+This is a separate engineering benchmark.
+
+00:03:27.465 --> 00:03:30.432
+No evidence connects this network
+to the historical biller.
+
+00:03:30.432 --> 00:03:33.147
+The original run stopped
+above ten thousand nodes.
+
+00:03:33.147 --> 00:03:39.359
+The new worker retained all 10,335
+nodes and 10,590 observations.
+
+00:03:39.359 --> 00:03:43.280
+A restart reused all three completed
+months and reproduced the same output.
+
+00:03:43.280 --> 00:03:45.321
+This measures processing capacity.
+
+00:03:46.030 --> 00:03:51.472
+In this simulated network, all 140
+lines in scope have usable identifiers.
+
+00:03:51.472 --> 00:03:55.358
+Even so, the previous month cannot
+support a unique comparison.
+
+00:03:55.358 --> 00:03:57.455
+There are too few members to test what
+
+00:03:57.455 --> 00:03:59.524
+happens when we remove
+the busiest provider.
+
+00:03:59.524 --> 00:04:01.853
+Neither check establishes a stable group.
+
+00:04:02.630 --> 00:04:06.504
+Here the billing and servicing
+roles are visible on 120 lines.
+
+00:04:06.504 --> 00:04:08.037
+The source agrees with the count.
+
+00:04:08.037 --> 00:04:10.219
+The relationship weight
+reflects the volume
+
+00:04:10.219 --> 00:04:12.135
+of activity between these providers.
+
+00:04:12.135 --> 00:04:14.514
+There is no verified affiliation record.
+
+00:04:14.514 --> 00:04:17.785
+An observed connection alone
+cannot establish common control.
+
+00:04:18.530 --> 00:04:20.615
+Now we are in a separate training case.
+
+00:04:20.615 --> 00:04:25.128
+A simulated registry record shows a
+reactivation effective December first.
+
+00:04:25.128 --> 00:04:27.888
+Its effective date and the date
+it entered the review differ.
+
+00:04:27.888 --> 00:04:30.273
+That timing gives us a
+plausible explanation
+
+00:04:30.273 --> 00:04:32.751
+to check against staffing
+and payer records.
+
+00:04:33.530 --> 00:04:37.149
+In this first simulation, the
+ID loss begins at conversion.
+
+00:04:37.149 --> 00:04:41.358
+Correcting the mapping restores
+2,439 identifiers on the
+
+00:04:41.358 --> 00:04:44.972
+first code and 2,876 on the second.
+
+00:04:44.972 --> 00:04:46.865
+The line count changes by zero.
+
+00:04:46.865 --> 00:04:48.760
+We have explained a data defect.
+
+00:04:48.760 --> 00:04:51.398
+We still need evidence of
+the underlying services.
+
+00:04:52.130 --> 00:04:56.121
+In a different simulation, the payer
+replaces a line under another code.
+
+00:04:56.121 --> 00:04:59.361
+Fraud Scout follows that
+correction to its final decision.
+
+00:04:59.361 --> 00:05:02.974
+One possible duplicate remains on 97110.
+
+00:05:02.974 --> 00:05:05.581
+Check the encounter,
+modifiers and documented
+
+00:05:05.581 --> 00:05:07.721
+units before reaching a conclusion.
+
+00:05:07.721 --> 00:05:10.020
+Two codes on the same
+day can be legitimate.
+
+00:05:10.730 --> 00:05:12.502
+Return to the historical review.
+
+00:05:12.502 --> 00:05:14.471
+Neither simulated audit appears here.
+
+00:05:14.471 --> 00:05:18.550
+Both identifier findings and both
+volume findings are still unresolved.
+
+00:05:18.550 --> 00:05:22.113
+There is no verified amount and
+no basis here for payment action.
+
+00:05:22.830 --> 00:05:25.101
+I choose Seek records for both questions.
+
+00:05:25.101 --> 00:05:27.795
+The recommendation calls
+for two separate checks.
+
+00:05:27.795 --> 00:05:30.559
+Trace the reporting changes
+in December and August.
+
+00:05:30.559 --> 00:05:33.785
+Then reconcile corrected units
+against payer decisions.
+
+00:05:33.785 --> 00:05:36.783
+Saving the draft leaves the
+review with the assigned analyst.
+
+00:05:37.530 --> 00:05:39.844
+The leadership draft keeps
+the published counts,
+
+00:05:39.844 --> 00:05:42.883
+the two open questions and
+the limits of the evidence.
+
+00:05:42.883 --> 00:05:46.823
+No payer lines have been verified,
+so the difference is unavailable.
+
+00:05:46.823 --> 00:05:50.840
+The separate restricted record stays
+within the authorized review environment.
+
+00:05:51.530 --> 00:05:53.883
+Here is the unsent
+request for both codes.
+
+00:05:53.883 --> 00:05:55.694
+The reviewer has a follow-up date.
+
+00:05:55.694 --> 00:05:58.555
+The state, payer and
+custodian are still unknown.
+
+00:05:58.555 --> 00:06:01.283
+Confirm them and the
+authority to request records.
+
+00:06:01.283 --> 00:06:05.502
+Then obtain field mappings, conversion
+logs and corrected adjudications,
+
+00:06:05.502 --> 00:06:07.771
+including units and applicable rules.
+
+00:06:07.771 --> 00:06:08.997
+Nothing has been sent.
+
+00:06:08.997 --> 00:06:10.332
+The case remains open.

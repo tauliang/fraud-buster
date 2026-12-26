@@ -17,8 +17,9 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from fraud_scout.cases.provider_cases import create_provider_case, register_provider_dossier
+from fraud_scout.deep_dive import comparison
 from fraud_scout.deep_dive.source import SCOPE, exhibit
-from independent_fixture import authority_settings
+from tests.integration.independent_fixture import authority_settings
 
 
 def _historical(env, filename):
@@ -43,6 +44,7 @@ def _historical(env, filename):
         register_provider_dossier(db, actor, bundle, settings)
         if exhibit(bundle)["classification"] != "historical":
             raise ValueError("Historical mode requires the pinned publisher release")
+        comparison.publish(db, actor, settings, bundle)
         return create_provider_case(
             db,
             actor,
@@ -68,7 +70,7 @@ def _masked(obj):
             result[key] = []
         elif key == "source_preview_truncated":
             result[key] = True
-        elif key == "episode":
+        elif key == "episode" and isinstance(value, dict):
             # The generic growth accordion requires raw coordinates for every window.
             result[key] = dict(version=2, windows=[])
         elif key not in {

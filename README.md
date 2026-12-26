@@ -10,6 +10,7 @@ These demos use historical HHS Medicaid data and simulated analyst actions. You 
 
 | Demo | Length | What you'll see |
 | --- | ---: | --- |
+| [Fraud Intelligence III](docs/playbook/demo/Fraud-Intelligence-III.mp4) | 6:11 | Discover 97110 from the 97530 lead. Check why 5,315 of 5,363 lines lack servicing IDs, compare other billers and prepare an unsent request for both codes. [Transcript and verification](docs/playbook/demo/Fraud-Intelligence-III.md) · [Captions](docs/playbook/demo/Fraud-Intelligence-III.vtt) |
 | [97530 Deep Dive](docs/playbook/demo/97530-Deep-Dive.mp4) | 7:38 | See why the real Medicaid lead remains open. Compare a reporting correction with an independently checked billing error in separate simulations. [Transcript and verification](docs/playbook/demo/97530-Deep-Dive.md) · [Captions](docs/playbook/demo/97530-Deep-Dive.vtt) |
 | [Fraud Playbook II](docs/playbook/demo/Case-Worklist-Demo_20261219.mp4) | 6:17 | Trace a billing surge that coincided with missing servicing IDs, inspect a lead the 6× rule would drop and follow the evidence through independent review. [Chapters and transcript](docs/playbook/demo/Case-Worklist-Demo_20261219.md) |
 | [Fraud Playbook](docs/playbook/demo/Case-Worklist-Demo_20261218.mp4) | 5:13 | See [what the Playbook adds](#what-the-fraud-playbook-adds). Investigators can review overlapping alerts together, compare peers and check for missing provider IDs. |

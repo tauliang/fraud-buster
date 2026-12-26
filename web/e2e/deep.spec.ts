@@ -255,6 +255,14 @@ test('97530 simulation tracks both findings through review, correction and dated
     await expect(summaries).toHaveCount(2);
     expect(await download(page,summaries.last())).toEqual(original);
     expect(await download(page,records.last())).toEqual(record);
+    await editRequest(page,volume,'Audit · v1');
+    if (!await comparison.isVisible()) await related.click();
+    const byCode = comparison.getByRole('region',{name:'Review by code'});
+    await expect(byCode).toContainText('Simulation · Evidence by code');
+    await expect(byCode).toContainText('Volume · review discrepancy');
+    await expect(byCode).toContainText('Possible duplicates after corrections · 1');
+    await expect(draft).toContainText('Unsent draft');
+    await expect(summaries).toHaveCount(2);
     await advance(89);
     await expect(day180).toContainText('claims v2');
     await expect(day180).not.toContainText('Pending');
