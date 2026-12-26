@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {z} from 'zod';
 import type {Apply} from './Questions';
+import {briefSchema,PairedBrief} from './PairedBrief';
 import './comparison.css';
 
 const count=z.int().nonnegative();
@@ -31,7 +32,7 @@ const provider=z.object({
 });
 export const relatedSchema=z.object({
   digest:z.string(),latest:z.string(),superseded:z.boolean(),linked:z.string().nullable(),
-  provider,pairs:z.array(pair),
+  provider,pairs:z.array(pair),brief:briefSchema.nullish(),
 });
 type Pair=z.infer<typeof pair>;
 type Data=z.infer<typeof relatedSchema>;
@@ -147,6 +148,7 @@ export function Comparison({data,apply,editable}:{data:Data,apply:Apply,editable
       </div>
       <Timeline key={item.episode} item={item}/>
       <Providers data={data.provider}/>
+      {linked&&data.brief&&<PairedBrief data={data.brief}/>}
     </section>
   </details>;
 }

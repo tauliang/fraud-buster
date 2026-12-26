@@ -16,3 +16,6 @@
 .related .pair-source p,.related .pair-source h4 {margin:.25rem 0}
 .pair-peers [role=group] {display:flex;gap:.5rem;flex-wrap:wrap}
 .related button[aria-pressed=true] {background:#075f54;color:white}
+.paired-findings,.pair-request {margin:1.25rem 0;padding:4px 16px 10px;border:1px solid #b8ced5;border-radius:8px}
+.pair-request li,.paired-findings li {margin:.35rem 0}
+.pair-request h4 {color:#075f54}

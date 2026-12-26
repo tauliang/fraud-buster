@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.api.catalog import NotFound
 from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.deep_dive import registry, reviews
+from fraud_scout.deep_dive import registry, reviews, comparison, paired_brief
 from fraud_scout.playbook.followup import checkpoint
 
 
@@ -83,6 +83,7 @@ class Summary(BaseModel):
     verified_difference_cents: int | None
     unresolved_requests: int = Field(ge=0,le=2)
     renewed_review: bool
+    paired: paired_brief.Leadership | None = None
     draft: Literal[True] = True
     scope: Literal["Examined lines only. Loss and intent unconfirmed."] = "Examined lines only. Loss and intent unconfirmed."
 
@@ -93,12 +94,13 @@ def redact(record):
     try:
         outcomes = {k:review["decisions"].get(k,{}).get("outcome",record["questions"][k]["status"])
                     for k in ("identifiers","volume")}
-        return Summary(classification=record["source"]["classification"],
+        fields = {"paired": paired_brief.redact(record["paired"])} if "paired" in record else {}
+        return Summary(**fields,classification=record["source"]["classification"],
                        action=record["recommendation"]["action"], questions=outcomes,
                        verified_lines=totals["verified_lines"],
                        verified_difference_cents=totals["verified_difference_cents"] if totals["verified_lines"] else None,
                        unresolved_requests=sum(r["status"] != "resolved" for r in record["requests"]),
-                       renewed_review=bool(totals["superseded"] and not totals["verified_lines"])).model_dump()
+                       renewed_review=bool(totals["superseded"] and not totals["verified_lines"])).model_dump(exclude=set() if fields else {"paired"})
     except (ValueError, KeyError, TypeError):
         raise IntegrityFailure("Unsafe leadership projection") from None
 
@@ -124,6 +126,8 @@ def freeze(cur, state, context, now):
     record.update(contract_version=1, draft=True, version=case["version"], timeline=timeline,
                   source=context["proof"], reviews=reviews.project(state,context),
                   followup=followup(state,now), **context["analysis"])
+    if state.get("related"):
+        record["paired"] = comparison.project(context["comparison"], state, context, now)["brief"]
     summary = redact(record)
     cur.execute("""INSERT INTO dive_export(case_id,version,created_at,digest,record,summary)
                    VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT (case_id,version) DO NOTHING""",
@@ -135,7 +139,7 @@ def project(cur, state, context, now):
     cur.execute("SELECT digest,version,created_at,summary FROM dive_export WHERE case_id=%s ORDER BY version DESC",
                 (context["case"]["case_id"],))
     snapshots = [dict(digest=r["digest"], version=r["version"], created_at=r["created_at"].isoformat(),
-                      summary=Summary.model_validate(r["summary"]).model_dump()) for r in cur.fetchall()]
+                      summary=Summary.model_validate(r["summary"]).model_dump(exclude_unset=True)) for r in cur.fetchall()]
     return dict(exports=snapshots, recommendation=state.get("recommendation"), followup=followup(state, now))
 
 

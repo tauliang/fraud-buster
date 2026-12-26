@@ -119,3 +119,129 @@ def test_dated_correction_requires_deliberate_refresh(paired):
 def test_original_case_is_still_standalone(dive):
     assert read(dive)["related"] is None
     post(dive, "link_pair", dict(digest="a" * 64, episode="b" * 64), status=412)
+
+
+def _save(e):
+    post(
+        e,
+        "recommend",
+        dict(
+            question_id="both",
+            action="seek_records",
+            owner="Analyst",
+            rationale="Restricted internal rationale",
+        ),
+    )
+    d = post(e, "export", {})
+    url = e["path"] + "/exports/" + d["reports"]["exports"][0]["digest"]
+    return d, url
+
+
+def test_unsent_draft_preserves_history_and_denies_former_assignee(paired):
+    e = paired
+    post(e, "link_pair", link_input(e))
+    post(
+        e, "request", dict(question_id="volume", status="draft", due_date="2027-01-02")
+    )
+    d, url = _save(e)
+    get = e["client"].get
+    summary = get(url + "/summary").json()["artifact"]
+    assert d["reports"]["exports"][0]["summary"] == summary
+    brief = get(url + "/record").json()["artifact"]["paired"]
+    assert brief["network"]["unusable"] == 5315 and brief["network"]["lines"] == 5363
+    assert (
+        brief["request"]["delivery"] == "Unsent draft"
+        and brief["request"]["state"] is None
+    )
+    assert "2027-01-02" in str(brief["request"])
+    assert brief["recoveries"] == ["2023-08"]
+    assert brief["review"]["status"] == "unavailable"
+    assert summary["paired"]["eligible"] is None
+    assert summary["paired"]["results"][1]["missing"] == 2876
+    for private in [
+        "fictional-analyst",
+        "Analyst",
+        "rationale",
+        "source_digest",
+        "evidence_id",
+        "custodian_id",
+        "row_group",
+        e["id"],
+        e["bundle"]["bundle_id"],
+        "private-",
+    ]:
+        assert private not in json.dumps(summary)
+    change = dict(
+        command_id="move",
+        type="assign",
+        expected_version=d["version"],
+        reason="Change owner",
+        parameters={"assignee": "r2"},
+    )
+    assert (
+        e["client"]
+        .post(e["path"].replace("deep-dive", "events"), json=change)
+        .status_code
+        == 200
+    )
+    for kind in ["/record", "/summary"]:
+        assert get(url + kind).status_code == 403
+        assert get(url + kind, headers=auth(e, "r2")).status_code == 200
+
+
+def test_correction_cannot_rewrite_a_saved_brief(paired):
+    from deep_fixtures.client import receive
+    from deep_fixtures.paired import paired_reference
+    from fraud_scout.deep_dive.reports import redact
+
+    e = paired
+    post(e, "link_pair", link_input(e))
+    path = e["app"].state.settings["deep_dive_file"]
+    first = paired_reference(e["id"])
+    correction = paired_reference(e["id"], "discrepancy")
+    correction.update(
+        version="v2", supersedes="v1", available_at="2026-02-02T00:00:00Z"
+    )
+    correction["payload"]["paired_review"]["source_version"] = "v2"
+    path.write_text(json.dumps(dict(contract_version=1, records=[first, correction])))
+    before = receive(e, "audit")["related"]["brief"]
+    assert before["review"]["codes"][0]["restored_ids"] == 2439
+    assert "private-" not in str(before)
+    _, url = _save(e)
+    after = receive(e, "audit", "v2")
+    assert after["reports"]["recommendation"] is None
+    post(e, "export", {}, status=400)
+    second = after["related"]["brief"]
+    assert second["review"]["codes"][1]["volume"] == "review_discrepancy"
+    assert not second["review"]["versions"][0]["current"]
+    saved, updated = _save(e)
+    assert url != updated and len(saved["reports"]["exports"]) == 2
+    get = e["client"].get
+    old = get(url + "/record").json()["artifact"]
+    assert old["paired"] == before
+    old["paired"]["series"][0]["code"] = "Private"
+    with pytest.raises(IntegrityFailure):
+        redact(old)
+    digest = "f" * 64
+    e["db"].execute(
+        """INSERT INTO dive_export(case_id,version,created_at,digest,record,summary)
+           SELECT case_id,version+1000,created_at,%s,record,summary
+           FROM dive_export WHERE digest=%s""",
+        (digest, url.split("/")[-1]),
+    )
+    assert get(e["path"] + "/exports/" + digest + "/summary").status_code >= 400
+
+
+def test_blind_vote_hides_link_and_draft(paired):
+    from deep_fixtures.sampled import sampled
+    from deep_fixtures.votes import start, opinion
+
+    e = paired
+    post(e, "link_pair", link_input(e))
+    sampled(e)
+    row = start(e)
+    blind = post(e, "review_vote", opinion(row), headers=auth(e, "r2"))
+    assert blind["restricted"] and "related" not in blind
+    _, url = _save(e)
+    assert e["client"].get(url + "/record", headers=auth(e, "r2")).status_code == 403
+    assert "Checked against payer" not in e["client"].get(url + "/record").text

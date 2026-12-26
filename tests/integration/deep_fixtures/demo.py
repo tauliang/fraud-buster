@@ -10,6 +10,7 @@ from fraud_scout.deep_dive.source import SCOPE
 from independent_fixture import authority_settings
 from tests.integration.deep_fixtures.clinical import notes
 from tests.integration.deep_fixtures.handoffs import handoff_payload
+from tests.integration.deep_fixtures.paired import paired_reference
 from tests.integration.deep_fixtures.payments import claims, event
 from tests.integration.deep_fixtures.registry import reference
 from tests.integration.deep_fixtures.source import seed_episode
@@ -33,6 +34,7 @@ def _records(case_id, scenario):
         available_at="2026-01-01T00:00:00Z",
         outcome="data_defect",
     )
+    yield paired_reference(case_id, "mapping" if scenario == "split" else "discrepancy")
     yield item("claims", batch)
     yield item("growth", growth(scenario))
     if scenario == "exception":

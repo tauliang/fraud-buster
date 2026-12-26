@@ -127,6 +127,9 @@ test('97530 simulation tracks both findings through review, correction and dated
     await save(page,comparison.getByRole('button',{name:'Link comparison'}));
     if (!await comparison.isVisible()) await related.click();
     await expect(comparison.getByText('Linked to this case')).toBeVisible();
+    const draft = view.getByRole('region',{name:'Unsent records request'});
+    await expect(draft).toContainText('Simulation · Unsent draft · 97530 and 97110');
+    await expect(draft.getByRole('button')).toHaveCount(0);
     await related.click();
     await editRequest(page,identifiers);
     await editRequest(page,volume);
@@ -226,6 +229,7 @@ test('97530 simulation tracks both findings through review, correction and dated
     const original = await download(page,summaries.first());
     expect(original).not.toMatch(/ln_[a-f0-9]{12}|protected-|fictional-analyst|source_row_id|billing_npi|row_group/);
     expect(original).not.toContain(demo.case_id);
+    expect(JSON.parse(original).paired.results.map((r:{missing:number})=>r.missing)).toEqual([2439,2876]);
     const record = await download(page,records.first());
     expect(record).not.toContain('protected-');
     expect(record).not.toEqual(original);

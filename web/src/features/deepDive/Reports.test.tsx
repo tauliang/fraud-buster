@@ -157,3 +157,10 @@ it('does not display zero dollars when no line has a completed amount check',()=
   expect(screen.getByText('Unavailable')).toBeVisible();
   expect(screen.queryByText('$0.00')).toBeNull();
 });
+
+it('reads the paired public totals from the selected dated snapshot',()=>{
+  const paired={results:[{code:'97110',lines:2924,missing:2876}],next_step:'Request dated logs',
+    interpretation:'Check volume.',network:'incomplete'};
+  mount({exports:[{...snapshot,summary:{...summary,paired}}]});
+  expect(screen.getByText(/97110 · 2876 of 2924/)).toBeVisible();
+});

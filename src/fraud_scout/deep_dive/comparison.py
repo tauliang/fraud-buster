@@ -11,6 +11,7 @@ from fraud_scout.deep_dive import (
     related_codes,
     code_comparison,
     provider_context,
+    paired_brief,
     source,
 )
 
@@ -127,7 +128,7 @@ def project(data, state, context, now):
         return None
     link = state.get("related")
     if link:
-        select_pair(data, link["episode"])
+        selected = select_pair(data, link["episode"])
     refs = [
         context["catalog"][h["evidence_id"]]
         for request in state["requests"]
@@ -147,6 +148,9 @@ def project(data, state, context, now):
         superseded=data["latest"] != data["digest"],
         linked=link["episode"] if link else None,
         provider=provider,
+        brief=paired_brief.assemble(selected, provider, refs, state, context["proof"])
+        if link
+        else None,
         pairs=[
             {k: p[k] for k in ("episode", "series", "comparison")}
             for p in data["pairs"]
