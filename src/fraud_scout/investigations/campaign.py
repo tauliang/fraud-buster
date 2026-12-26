@@ -264,6 +264,9 @@ def run_investigation(config, settings, resume_run_id=None, reviews=None):
             cached_stage = retained is not None or path.exists()
             if cached_stage:
                 value = _supervise(_verified_stage, (path, retained, name, protocol, settings), root, deadline, **wall_limit)
+            elif name == 'communities' and protocol['payload']['config']['version'] == 2:
+                # Persistent scope receipts belong in the run root, outside stage scratch.
+                value = _supervise(function, (*args, protocol, settings), root, deadline, **wall_limit)
             elif name == 'scores':
                 value = function(*args, protocol, settings, deadline=deadline, **wall_limit)
             else:

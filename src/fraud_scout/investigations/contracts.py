@@ -39,7 +39,8 @@ class Reference(Closed):
         return value
 
 class InvestigationConfig(Closed):
-    version: Literal[1]=1
+    # Version 2 opts into restartable graph execution. V1 hashes and caps stay frozen.
+    version: Literal[1, 2]=1
     as_of: str
     transform_commit: Annotated[str,Field(pattern=r'^[0-9a-f]{40}$')]
     dependency_lock_hash: Hash
