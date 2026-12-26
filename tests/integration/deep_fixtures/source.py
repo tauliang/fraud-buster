@@ -6,7 +6,10 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fraud_scout.cases.provider_cases import create_provider_case, register_provider_dossier
+from fraud_scout.cases.provider_cases import (
+    create_provider_case,
+    register_provider_dossier,
+)
 from fraud_scout.curation.common import npi
 from fraud_scout.deep_dive import source
 from fraud_scout.detection.growth import month_index, month_name
@@ -15,13 +18,19 @@ from fraud_scout.detection.registry import resolve_rule
 
 def identifier(i):
     stem = str(100000000 + i)
-    return next(stem + str(d) for d in range(10) if npi(stem + str(d))[1] == "structurally_valid")
+    return next(
+        stem + str(d)
+        for d in range(10)
+        if npi(stem + str(d))[1] == "structurally_valid"
+    )
 
 
-def write_source(raw_root):
+def write_source(raw_root, *, related=False):
     rows = []
     counts = {}
-    for i, cells in enumerate([[74], [83], [50, 59], [50], [48], [40, 50, 57], [569], [1065], [805]]):
+    for i, cells in enumerate(
+        [[74], [83], [50, 59], [50], [48], [40, 50, 57], [569], [1065], [805]]
+    ):
         month = month_name(month_index("2022-06") + i)
         counts[month] = sum(cells)
         for j, lines in enumerate(cells):
@@ -35,6 +44,30 @@ def write_source(raw_root):
                     TOTAL_PATIENTS=12,
                 )
             )
+    if related:
+        for i, lines in enumerate(
+            [212, 144, 147, 61, 65, 156, 748, 1268, 908, 966, 927, 963, 717, 621, 772]
+        ):
+            month = month_name(month_index("2022-06") + i)
+
+            def cell(code, count, known):
+                return rows[0] | dict(
+                    HCPCS_CODE=code,
+                    CLAIM_FROM_MONTH=month,
+                    TOTAL_CLAIM_LINES=count,
+                    SERVICING_PROVIDER_NPI_NUM=identifier(8) if known else None,
+                )
+
+            known = lines if i < 6 else {6: 48, 14: 72}.get(i, 0)
+            if known:
+                rows.append(cell("97110", known, True))
+            if known != lines:
+                rows.append(cell("97110", lines - known, False))
+            if i >= 9:
+                rows.append(cell("97530", [868, 779, 820, 622, 477, 559][i - 9], False))
+            if i == 14:
+                rows.append(cell("97530", 62, True))
+            rows.append(cell("A0001", 30, True))
     path = raw_root / "medicaid-provider-spending.parquet"
     buffer = pa.BufferOutputStream()
     pq.write_table(pa.Table.from_pylist(rows), buffer, row_group_size=4)
@@ -50,9 +83,9 @@ def write_source(raw_root):
     ), counts
 
 
-def seed_episode(connection, actor, settings):
+def seed_episode(connection, actor, settings, *, related=False):
     raw_root = Path(settings["provider_source_roots"][0])
-    pinned, counts = write_source(raw_root)
+    pinned, counts = write_source(raw_root, related=related)
     bundle = source._build(
         pinned,
         identifier(0),
@@ -62,6 +95,10 @@ def seed_episode(connection, actor, settings):
         settings["artifact_root"],
     )
     register_provider_dossier(connection, actor, bundle, settings)
+    if related:
+        from fraud_scout.deep_dive.comparison import publish
+
+        publish(connection, actor, settings, bundle)
     return create_provider_case(
         connection,
         actor,

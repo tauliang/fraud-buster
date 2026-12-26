@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fraud_scout.cases.independent import invalidate_round, resolve_person
 from fraud_scout.cases.service import event, get_case, review_role
 from fraud_scout.contracts.errors import Forbidden, StaleVersion
-from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume, clinical, reviews, reports
+from fraud_scout.deep_dive import questions, source, registry, handoffs, payments, volume, clinical, reviews, reports, comparison
 
 
 class Command(BaseModel):
@@ -88,7 +88,11 @@ def examine(state, command, now, context):
 
 def apply(state, command, now, context):
     try:
-        if command.action == "recommend":
+        if command.action == "link_pair":
+            if not comparison.link(state, context["comparison"], command.parameters):
+                return False
+            reviews.invalidate(state, now)
+        elif command.action == "recommend":
             reports.recommend(state,command.parameters,context)
         elif command.action.startswith("review_"):
             reviews.change(state, command.action, command.parameters, now, context)
@@ -167,8 +171,11 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
             raise Forbidden("An active assignment is required")
         context["catalog"] = registry.approved(settings, person, case_id, proof["classification"], now)
         prepare(state, context)
+        context["comparison"] = comparison.load(cur, bundle, state)
+        previous = context["comparison"]
+        superseded = bool(previous and previous["digest"] != previous["latest"])
         if closing:
-            return reviews.ready(state, context)
+            return not superseded and reviews.ready(state, context)
         if download:
             result = reports.download(cur, state, context, *download)
             cur.execute("INSERT INTO dive_access(case_id,version,actor,operation) VALUES(%s,%s,%s,%s)",
@@ -180,11 +187,18 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
                 raise Forbidden("Only the current assignee can edit")
             if command.version != case["version"]:
                 raise StaleVersion("Reload this investigation")
+        if command and superseded:
+            if command.action != "refresh_pair" or command.parameters != {"latest":previous["latest"]}:
+                raise StaleVersion("Review the newer comparison before continuing")
+            state.pop("related")
+            state.pop("recommendation", None)
+            reviews.invalidate(state, now)
+            context["comparison"] = comparison.load(cur, bundle, state)
         if command and command.action == "export":
             if command.parameters:
                 raise ValueError("Export uses saved case data only")
             reports.freeze(cur, state, context, now)
-        elif command and apply(state, command, now, context):
+        elif command and (superseded or apply(state, command, now, context)):
             cur.execute("INSERT INTO dive_revision(case_id,version,actor,action,payload) VALUES(%s,%s,%s,%s,%s)",
                         (case_id, case["version"]+1, person.sub, command.action, Jsonb(state)))
             if command.action not in {"approve","milestone","recommend"}:
@@ -204,6 +218,8 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
         cur.execute("INSERT INTO dive_access(case_id,version,actor,operation) VALUES(%s,%s,%s,%s)",
                     (case_id,case["version"],person.sub,command.action if command else "read"))
         output = projection(state, context)
+        if not output["restricted"]:
+            output["related"] = comparison.project(context["comparison"],state,context,now)
         output["reports"] = None if output["restricted"] else reports.project(cur, state, context, now)
         return dict(version=case["version"], source=proof, editable=editable and not output["restricted"],
                     today=now.date().isoformat(), **output)

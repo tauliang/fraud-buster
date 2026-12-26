@@ -58,7 +58,7 @@ def seed_demo(env, tmp_path, scenario="exception"):
     if "person_authority" not in settings:
         settings.update(authority_settings(settings, root / "authority.json"))
     actor = dict(sub="fictional-analyst", roles=["analyst"], data_scopes=[SCOPE])
-    case = seed_episode(env["db"], actor, settings | dict(provider_source_roots=[root]))
+    case = seed_episode(env["db"], actor, settings | dict(provider_source_roots=[root]), related=True)
     registry = root / "registry.json"
     registry.write_text(
         json.dumps(dict(contract_version=1, records=list(_records(case["case_id"], scenario))))

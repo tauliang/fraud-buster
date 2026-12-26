@@ -118,6 +118,16 @@ test('97530 simulation tracks both findings through review, correction and dated
     await expect(view.getByText('Nov 2022 · 3 source rows')).toBeVisible();
     await view.getByRole('button',{name:'Source for Dec 2022'}).click();
     await expect(view.getByText(/569 lines missing an ID/)).toBeVisible();
+    const related = view.getByText(/Related codes/);
+    await related.click();
+    const comparison = view.getByRole('region',{name:'Related billing changes'});
+    await expect(comparison.getByText('5,315 of 5,363')).toBeVisible();
+    await comparison.getByRole('button',{name:'Inspect Aug 2023'}).press('Enter');
+    await expect(comparison.getByRole('region',{name:'Monthly source check'})).toContainText('Aug 2023');
+    await save(page,comparison.getByRole('button',{name:'Link comparison'}));
+    if (!await comparison.isVisible()) await related.click();
+    await expect(comparison.getByText('Linked to this case')).toBeVisible();
+    await related.click();
     await editRequest(page,identifiers);
     await editRequest(page,volume);
     await expect(view.getByText('Billing volume request · Draft')).toBeVisible();
