@@ -28,6 +28,17 @@ def _date(value):
     except (ValueError,TypeError):return None
 
 
+def _waiver_indicated(row):
+    """Only explicit no-date values without a waiver state clear the LEIE hold."""
+    # DictReader supplies None for truncated columns. Older files may omit WVRSTATE.
+    if row.get('WAIVERDATE') is None or row.get('WVRSTATE', '') is None:
+        return True
+    date_value = row['WAIVERDATE'].strip()
+    state = row.get('WVRSTATE', '').strip()
+    # Keep unfamiliar values out of automated matches until they are reviewed.
+    return date_value not in ('', '0', '00000000') or bool(state)
+
+
 def _csv_facts(path):
     with path.open(newline='',encoding='utf-8-sig') as stream:
         reader=csv.DictReader(stream)
@@ -35,7 +46,7 @@ def _csv_facts(path):
         for r in reader:
             yield {'npi':r['NPI'].strip(),'program':'Medicaid','roles':['billing','servicing','prescribing'],
                    'start':_date(r['EXCLDATE']),'end':_date(r.get('REINDATE')),
-                   'waiver':bool(r.get('WAIVERDATE')),'name':r.get('BUSNAME') or ' '.join([r.get('FIRSTNAME',''),r.get('LASTNAME','')]),
+                   'waiver':_waiver_indicated(r),'name':r.get('BUSNAME') or ' '.join([r.get('FIRSTNAME',''),r.get('LASTNAME','')]),
                    'history_coverage':'current_active_snapshot','exclusion_type':r.get('EXCLTYPE')}
 
 

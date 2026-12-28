@@ -10,6 +10,49 @@ from fraud_scout.investigations.edges import edge_query
 from fraud_scout.investigations.hypotheses import GROWTH
 
 
+def _exclusion_table(references, as_of):
+    facts = [
+        dict(npi=r['npi'], role=role, start=r['start'], end=r.get('end'), fact_id=r['fact_id'])
+        for artifact in references['payload']['interval_facts'] for r in load_json(artifact)
+        if r.get('program') == 'Medicaid' and not r.get('waiver') and r['known_at'] <= as_of
+        for role in r.get('roles', []) if role in ('billing', 'servicing')
+    ]
+    # A current snapshot can have no end dates at all. Keep the SQL types stable.
+    schema = pa.schema([(key, pa.string()) for key in ('npi', 'role', 'start', 'end', 'fact_id')])
+    return pa.Table.from_pylist(facts, schema=schema)
+
+
+def _write_candidates(db, candidate_path):
+    # Separate equality joins let DuckDB hash each role by NPI before testing dates.
+    db.execute("""
+        CREATE OR REPLACE VIEW exclusion_context AS
+        WITH matched AS (
+            SELECT s.billing_npi, s.hcpcs, s.service_month, e.*
+            FROM source_cells s JOIN exclusions e ON e.npi = s.billing_npi
+            WHERE e.role = 'billing'
+            UNION ALL
+            SELECT s.billing_npi, s.hcpcs, s.service_month, e.*
+            FROM source_cells s JOIN exclusions e ON e.npi = s.servicing_npi
+            WHERE e.role = 'servicing'
+        )
+        SELECT billing_npi, hcpcs, service_month, npi AS context_npi, role AS context_role,
+               list_sort(list(DISTINCT fact_id)) AS reference_fact_ids
+        FROM matched
+        WHERE start <= service_month || '-01'
+          AND ("end" IS NULL OR "end" > last_day(try_strptime(service_month, '%Y-%m'))::VARCHAR)
+        GROUP BY 1,2,3,4,5
+    """)
+    copy_table(db, f"""
+        SELECT *, 'persistent_growth' AS hypothesis FROM feature_rows WHERE {GROWTH}
+        UNION ALL BY NAME
+        SELECT f.*, 'dated_exclusion_activity_context' AS hypothesis,
+               c.context_npi, c.context_role, c.reference_fact_ids,
+               'activity_context_not_confirmed_payment_or_fraud' AS interpretation
+        FROM feature_rows f JOIN exclusion_context c USING(billing_npi, hcpcs, service_month)
+        ORDER BY observation_id, context_role, context_npi
+    """, candidate_path)
+
+
 def build_investigation_features(qualified,references,protocol,settings):
     cfg=config(protocol);started=time.monotonic();metrics={};completed=0;expected=0;bucket_index=None;count=0
     try:
@@ -17,10 +60,6 @@ def build_investigation_features(qualified,references,protocol,settings):
         with TemporaryDirectory(prefix='investigation-features-',dir=settings['build_root']) as folder:
             work=Path(folder)
             mapping=[r for a in references['payload']['family_mapping'] for r in load_json(a)]
-            facts=[dict(npi=r['npi'],role=role,start=r['start'],end=r.get('end'),fact_id=r['fact_id'])
-                   for a in references['payload']['interval_facts'] for r in load_json(a)
-                   if r.get('program')=='Medicaid' and not r.get('waiver') and r['known_at']<=cfg['as_of']
-                   for role in r.get('roles',[]) if role in ('billing','servicing')]
             output=dict(feature_partitions=[],edge_partitions=[],rule_candidates=[]);total=eligible=0
             with engine(settings,work,metrics) as db:
                 db.execute('SET preserve_insertion_order=false')
@@ -28,7 +67,7 @@ def build_investigation_features(qualified,references,protocol,settings):
                 # Exact-code fallback is descriptive, never a claimed qualified clinical family.
                 family_table=pa.Table.from_pylist(mapping) if mapping else pa.table({'code':pa.array([],type=pa.string()),'family':pa.array([],type=pa.string()),'start':pa.array([],type=pa.string()),'end':pa.array([],type=pa.string()),'known_at':pa.array([],type=pa.string())})
                 db.register('families',family_table)
-                db.register('exclusions',pa.Table.from_pylist(facts) if facts else pa.table({k:pa.array([],type=pa.string()) for k in ('npi','role','start','end','fact_id')}))
+                db.register('exclusions', _exclusion_table(references, cfg['as_of']))
                 source=parquet_sql(qualified['payload']['typed_partitions'])
                 db.execute(f'''CREATE VIEW source_cells AS SELECT s.*,coalesce(f.family,'code:'||s.hcpcs) AS family
                     FROM {source} s LEFT JOIN families f ON s.hcpcs=f.code AND s.service_month>=f.start
@@ -88,16 +127,7 @@ def build_investigation_features(qualified,references,protocol,settings):
                     feature_path=work/f'features-{index}.parquet';edge_path=work/f'edges-{index}.parquet';candidate_path=work/f'candidates-{index}.parquet'
                     copy_table(db,'SELECT * FROM feature_rows ORDER BY family,service_month,billing_npi,hcpcs',feature_path)
                     copy_table(db,edge_query(),edge_path)
-                    db.execute("""CREATE OR REPLACE VIEW exclusion_context AS SELECT billing_npi,hcpcs,service_month,e.npi AS context_npi,e.role AS context_role,
-                        list_sort(list(DISTINCT fact_id)) AS reference_fact_ids FROM source_cells s JOIN exclusions e
-                        ON e.npi=CASE WHEN e.role='billing' THEN s.billing_npi ELSE s.servicing_npi END
-                        AND e.start<=s.service_month||'-01'
-                        AND (e."end" IS NULL OR e."end">last_day(try_strptime(s.service_month,'%Y-%m'))::VARCHAR)
-                        GROUP BY 1,2,3,4,5""")
-                    copy_table(db,f"""SELECT *, 'persistent_growth' AS hypothesis FROM feature_rows WHERE {GROWTH}
-                        UNION ALL BY NAME SELECT f.*, 'dated_exclusion_activity_context' AS hypothesis,c.context_npi,c.context_role,c.reference_fact_ids,
-                        'activity_context_not_confirmed_payment_or_fraud' AS interpretation FROM feature_rows f JOIN exclusion_context c
-                        USING(billing_npi,hcpcs,service_month) ORDER BY observation_id""",candidate_path)
+                    _write_candidates(db, candidate_path)
                     n,evaluable=db.execute("SELECT count(*),count(*) FILTER(WHERE eligibility='evaluable') FROM feature_rows").fetchone()
                     total+=n;eligible+=evaluable
                     for key,path in zip(output,(feature_path,edge_path,candidate_path)):output[key].append(store(path,settings['artifact_root']))
