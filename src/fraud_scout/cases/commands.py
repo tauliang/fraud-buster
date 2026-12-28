@@ -105,7 +105,7 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise IdempotencyConflict('The verified episode must remain a standalone case')
         if kind in {'request_external_readiness','approve_readiness'}:
             from fraud_scout.automation.preparation import guard_handoff
-            guard_handoff(connection,case,actor)
+            guard_handoff(connection,case,actor,settings)
         state=target(case['state'],kind);record_material=False
         if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
             record_material=apply_record_command(case,person,kind,params,settings)
@@ -149,6 +149,8 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 get_case(connection,params['duplicate_case_id'],actor)
             elif params['duplicate_case_id'] is not None:
                 raise ValueError('Duplicate reference requires duplicate disposition')
+            from fraud_scout.automation.preparation import guard_handoff
+            guard_handoff(connection,case,actor,settings,decision=params)
             case['disposition']=params['disposition']
         elif kind=='request_external_readiness':
             case['approval_basis_hash']=basis(case,params['conclusion'],body['evidence_refs'])

@@ -151,7 +151,9 @@ def _monitor(cur,case,state,work,actor,settings,now,counts):
                 supervisor = _recipient(settings,case,state,work,p['supervisor'])
                 escalation, sent = ensure_task(cur,case,'escalation',supervisor,task,
                     dict(reason='Overdue task owned by '+owner,next_step='Confirm ownership or reassign',
-                         question=work['question'],deadline_state=status),actor,settings,now,due)
+                         question=work['question'],deadline_state=status,
+                         **({'round_id':work['round_id']} if kind=='checkpoint' else {})),
+                         actor,settings,now,due)
                 counts['escalations']+=int(sent)
             except Forbidden:
                 counts['delivery_failures']+=1

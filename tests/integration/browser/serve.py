@@ -72,6 +72,9 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     from deep_fixtures.demo import seed_demo
     from fraud_scout.deep_dive.source import SCOPE
     deep_case = seed_demo(e, tmp_path)
+    from fraud_scout.automation.replay import prepare_episode
+    prepare_episode(e['db'],deep_case,dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[SCOPE]),
+                    None,e['settings'])
 
     @app.get('/__test__/deep')
     def deep_bootstrap():

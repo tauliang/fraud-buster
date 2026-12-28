@@ -80,6 +80,8 @@ def poll(connection, actor, *, settings):
             pass
         approved = publication and publication['context']['batch_context']['rule']['rule_hash'] in settings.get('approved_rules',[])
         mode = 'live' if approved and settings.get('mode')=='live' else 'shadow'
+        if publication is None:
+            mode='quarantine'
         key = canonical_id('surveillance',dict(snapshot=snapshot,channel=channel,mode=mode,
                                               policy=settings['revision'],as_of=cutoff))
         cur.execute('SELECT * FROM surveillance_run WHERE event_id=%s',(key,))

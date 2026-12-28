@@ -18,6 +18,11 @@ def tick(connection, actor, settings):
         from fraud_scout.automation.preparation import dispatch
         result['prepared']=dispatch(connection,result['event_id'],actor,settings)
     if settings.get('mode')=='live':
+        from fraud_scout.automation import reassessment
+        # A withdrawal can arrive after closure or on a day with no new alerts.
+        # observe() deduplicates source sequences and never reopens cases itself.
+        for cid,editions in settings.get('editions',{}).items():
+            reassessment.observe(connection,cid,actor,editions,settings=settings)
         from fraud_scout.automation.deadlines import tick as check_deadlines
         result['deadlines']=check_deadlines(connection,actor,settings=settings)
     return result

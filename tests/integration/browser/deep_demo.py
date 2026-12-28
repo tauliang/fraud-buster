@@ -137,6 +137,15 @@ def test_recording_server(api_env, tmp_path, monkeypatch):
         scenario = os.getenv("DEEP_SCENARIO")
         case = seed_demo(env, tmp_path, **({"scenario": scenario} if scenario else {}))
 
+    if os.getenv("FRAUD_SCOUT_EXCEPTION_DEMO") == "1":
+        from fraud_scout.automation.replay import prepare_episode
+        report = None
+        if filename:
+            from fraud_scout.deep_dive.replay_receipt import _receipt
+            pinned = case["provider_refs"][0]["bundle"]
+            report = _receipt(pinned, exhibit(pinned))
+        prepare_episode(env["db"],case,env["actor"],report,settings)
+
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     config = uvicorn.Config(
         app,

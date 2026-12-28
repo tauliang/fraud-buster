@@ -18,9 +18,9 @@ class Accept(BaseModel):
     request_id: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-def _latest(conn, case_id, actor):
+def _latest(conn, case_id, actor, settings):
     from fraud_scout.automation.preparation import latest
-    return latest(conn, case_id, actor)
+    return latest(conn, case_id, actor, settings)
 
 
 def save(conn, case_id, actor, settings, identity):
@@ -30,7 +30,7 @@ def save(conn, case_id, actor, settings, identity):
         case = get_case(conn, case_id, actor, lock=True)
         if case["assignee"] != person.sub or case["state"] == "closed":
             raise Forbidden("A current assignment is required")
-        data = _latest(conn, case_id, actor)
+        data = _latest(conn, case_id, actor, settings)
         if not data or case["version"] != data["version"]:
             raise StaleVersion("Refresh the investigation")
         draft = next((d for d in data["requests"] if d["request_id"] == identity), None)

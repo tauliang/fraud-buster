@@ -22,3 +22,12 @@ it('reports a declined correction',async()=>{
  fireEvent.click(screen.getByText('Separate alert'));
  expect(await screen.findByText(/Refresh the case/)).toBeInTheDocument();
 });
+
+it('reconciles historical lines without counting exclusions as losses',async()=>{
+ const scoring=(released_lines:number,identified_lines:number)=>({scoring:{released_lines,identified_lines,missing_id_lines:released_lines-identified_lines}});
+ vi.mocked(request).mockResolvedValueOnce({version:1,windows:[],packet:{classification:'historical',
+  facts:[{kind:'comparison',data:{codes:{'97530':scoring(2439,0),'97110':scoring(2924,48)}}}]}});
+ render(<AutomationPanel caseId="history" version={1} onSaved={vi.fn()}/>);
+ expect(await screen.findByText('5,315 of 5,363')).toBeVisible();
+ expect(screen.getByText('2,924')).toBeVisible();
+});

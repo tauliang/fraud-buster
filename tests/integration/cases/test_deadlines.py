@@ -117,3 +117,40 @@ def test_checkpoint_replay_and_late_evidence_cannot_rewrite_the_past(routed):
     assert len(records)==2 and 'Sealed opinion' not in str(records)
     assert {t['deadline_state'] for t in records}=={'completed','overdue'}
     assert db.execute("SELECT count(*) FROM review_deadline WHERE missed_at IS NOT NULL").fetchone()[0]==1
+
+
+def test_new_followup_scope_takes_effect_before_next_sweep_for_both_recipient_and_supervisor(routed):
+    e,s,(a,b,sup),admin=routed
+    db=e['db']
+    c=create(e,assignee='r1')
+    for step in ('triage','start_review'):
+        c=command(e,c,step,a)
+    case=c['case_id']
+    rid=start_independent_review(db,case,a,dict(command_id=str(uuid4()),expected_version=c['version'],
+                                reviewers=['r2','r3']),settings=s)['round_id']
+    for reviewer in (b,sup):
+        submit_independent_review(db,case,rid,reviewer,dict(command_id=str(uuid4()),
+            expected_version=get_case(db,case,a)['version'],outcome='explained',rationale='Private',
+            evidence_refs=[c['signals'][0]['bundle_id']]),settings=s)
+    anchor=db.execute('SELECT disclosed_at FROM independent_round WHERE round_id=%s',(rid,)).fetchone()[0]
+    run(routed,anchor+timedelta(days=93))
+    [escalation]=inbox(db,sup,settings=s)
+    checkpoint=inbox(db,a,settings=s)[0]
+    assert escalation['kind']=='escalation' and checkpoint['kind']=='checkpoint'
+    scope=a['data_scopes'][0] | dict(cohort='restricted')
+    finding=dict(classification='synthetic',case_id=case,round_id=rid,question_id='case',authority='payer',
+                 finding_id='A:42',source_record='ledger:37',version='1',effective_start='2018-01-01',
+                 effective_end='2018-12-31',available_at=anchor.isoformat(),scope=scope,outcome='explained')
+    db.execute('INSERT INTO followup_evidence(round_id,case_id,finding,evidence_id,actor) '
+               "VALUES(%s,%s,%s,%s,'r1')",(rid,case,Jsonb(finding),'e'*64))
+    for person,task in ((sup,escalation),(a,checkpoint)):
+        assert inbox(db,person,settings=s)==[]
+        answer=dict(version=task['version'],action='acknowledge')
+        with pytest.raises(Forbidden):
+            respond(db,task['task_id'],person,answer,settings=s)
+        # A broader token alone is insufficient until the operator's roster agrees.
+        expanded=person | dict(data_scopes=[*person['data_scopes'],scope])
+        assert inbox(db,expanded,settings=s)==[]
+        person['data_scopes']=expanded['data_scopes']
+        assert inbox(db,person,settings=s)
+        assert respond(db,task['task_id'],person,answer,settings=s)['status']=='acknowledged'

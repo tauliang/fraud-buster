@@ -34,7 +34,7 @@ def record(connection, case_id, actor, settings, body):
             raise Forbidden('An assigned investigator must review the draft')
         if standalone(case):
             require_qualification(connection, case, actor, settings)
-        current = latest(connection, case['case_id'], actor)
+        current = latest(connection, case['case_id'], actor, settings)
         draft = project(current.get('brief'), blinded=False) if current else None
         if not draft or draft['brief_id'] != body.brief_id or case['version'] != current['version']:
             raise StaleVersion('Refresh the current evidence first')

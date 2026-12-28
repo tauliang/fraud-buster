@@ -1,3 +1,4 @@
+import './automation.css';
 import {Brief} from './Brief';
 import {Quality} from './Quality';
 import {RelationshipPanel} from './RelationshipPanel';
@@ -9,6 +10,30 @@ import {z} from 'zod';
 import {request} from '../../api/client';
 import {useResource} from '../../api/useResource';
 import {EvidencePanel} from './EvidencePanel';
+
+const lines=z.number().int().nonnegative().safe();
+const period=z.object({scoring:z.object({released_lines:lines,identified_lines:lines,missing_id_lines:lines})});
+const pair=z.object({classification:z.literal('historical'),facts:z.array(z.object({
+ kind:z.string(),data:z.unknown()}))});
+const comparison=z.object({codes:z.object({'97530':period,'97110':period})});
+function Comparison({packet}:{packet:unknown}){
+ const record=pair.safeParse(packet);
+ if(!record.success)return null;
+ const data=comparison.safeParse(record.data.facts.find(f=>f.kind==='comparison')?.data);
+ if(!data.success)return null;
+ const rows=Object.entries(data.data.codes);
+ const number=(v:number)=>v.toLocaleString('en-US');
+ const sum=(field:keyof z.infer<typeof period>['scoring'])=>rows.reduce((n,[,s])=>n+s.scoring[field],0);
+ return <section className="comparison-summary" aria-label="Historical comparison">
+  <p>HHS Medicaid · December 2022 through February 2023</p>
+  <h3><strong>{number(sum('missing_id_lines'))} of {number(sum('released_lines'))}</strong> lines lack servicing IDs</h3>
+  <table><thead><tr><th>Procedure</th><th>Released lines</th><th>Usable ID</th><th>Missing ID</th></tr></thead>
+   <tbody>{rows.reverse().map(([code,{scoring}])=><tr key={code}><th>{code}</th>
+    <td>{number(scoring.released_lines)}</td><td>{number(scoring.identified_lines)}</td>
+    <td>{number(scoring.missing_id_lines)}</td></tr>)}</tbody></table>
+  <p>Published lines cannot establish who delivered a service, whether it was supported or what was paid.</p>
+ </section>;
+}
 
 const windowSchema=z.object({signal_id:z.string(),start_month:z.string(),end_month:z.string(),
   reason:z.string(),action:z.string()});
@@ -37,9 +62,10 @@ export function AutomationPanel({caseId,version,onSaved}:Props){
  const path='/v1/cases/'+encodeURIComponent(caseId);
  const {data}=useResource(path+version,signal=>request(path+'/automation',response,{signal}));
  if(!data?.packet&&!data?.windows.length)return null;
- return <section aria-label="Prepared investigation">
+ return <section aria-label="Prepared investigation" className="prepared-case">
   <h2>Investigation packet</h2>
   <p>Preliminary evidence for human review. No finding or external action has been made.</p>
+  <Comparison packet={data.packet}/>
   <details><summary>Grouped alert windows</summary>
    {data.windows.map((w,i)=><div key={i}>
     <p>{w.start_month} – {w.end_month} · {w.action} · {w.reason}</p>

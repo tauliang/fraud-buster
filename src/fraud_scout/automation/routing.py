@@ -175,11 +175,30 @@ def check_assignment(cur, settings, case, sub):
         raise Forbidden('Assignment requires an eligible person with available capacity')
 
 
+def _transfer_reassessment(cur, settings, case, actor, now):
+    """Keep the immutable edition link and audit both identities on transfer."""
+    cur.execute("""SELECT task_id,owner FROM review_task WHERE case_id=%s
+                   AND kind IN ('reassessment','proposed_reopening')
+                   AND status IN ('pending','paused','acknowledged') FOR UPDATE""",(case['case_id'],))
+    for item in cur.fetchall():
+        owner=case['assignee']
+        if not owner:
+            transition(cur,item['task_id'],'paused',actor,'Waiting for assignment',now)
+            continue
+        binding=fingerprint(settings,owner)
+        cur.execute("""UPDATE review_task SET owner=%s,binding=%s,status='pending'
+                       WHERE task_id=%s AND (owner<>%s OR binding<>%s OR status='paused') RETURNING task_id""",
+                    (owner,binding,item['task_id'],owner,binding))
+        if cur.fetchone():
+            record(cur,item['task_id'],actor,'reassigned',f"{item['owner']} → {owner}",now)
+
+
 def handoff(cur, settings, case, actor, reason):
     p = policy(settings)
+    now = (settings or {}).get('routing_clock', lambda: datetime.now(UTC))()
+    _transfer_reassessment(cur,settings,case,actor,now)
     if not p:
         return
-    now = settings.get('routing_clock', lambda: datetime.now(UTC))()
     cur.execute("""SELECT task_id FROM review_task WHERE case_id=%s AND kind IN ('handoff','routing_exception')
                    AND status IN ('pending','paused','acknowledged')""",(case['case_id'],))
     for row in cur.fetchall():
@@ -269,14 +288,38 @@ def _decisions(connection, case, person, settings, state):
                            question=row['line_id'],round_id=row['round_id'])
 
 
+def _followup_access(cur, task, case, person, settings):
+    """A new protected record can arrive between two sweeps. Recheck on every read."""
+    if task['kind'] not in ('checkpoint','escalation'):
+        return
+    rid=task['detail'].get('round_id')
+    if not rid:
+        return
+    cur.execute("""SELECT case_worklist_scopes(material) AS scopes FROM independent_round
+                   WHERE round_id=%s AND case_id=%s""",(rid,case['case_id']))
+    row=cur.fetchone()
+    if not row or not row['scopes']:
+        raise Forbidden('Follow-up scope unavailable')
+    cur.execute("SELECT DISTINCT finding->'scope' AS scope FROM followup_evidence WHERE round_id=%s",(rid,))
+    grants=[person]
+    if policy(settings):
+        grants.append(principal(next(r for r in policy(settings)['roster'] if r['sub']==person.sub)))
+    for scope in [*row['scopes'],*(e['scope'] for e in cur.fetchall())]:
+        if not scope:
+            raise Forbidden('Missing follow-up authority')
+        for grant in grants:
+            grant.require_scope(scope)
+
+
 def inbox(connection, actor, *, settings):
     person = principal(actor)
     items = []
     with connection.transaction(), connection.cursor(row_factory=dict_row) as cur:
         who = fingerprint(settings, person.sub)
-        for case in visible_cases(cur,person):
-            state = protected_state(cur,case)
+        for candidate in visible_cases(cur,person):
             try:
+                case=get_case(connection,candidate['case_id'],actor,lock=True)
+                state=protected_state(cur,case)
                 registry.require_scopes(person,state.get('requests',[]))
                 if policy(settings):
                     eligible(settings,case,state,person.sub)
@@ -289,6 +332,12 @@ def inbox(connection, actor, *, settings):
                      (case['case_id'],person.sub,who))
                 for row in cur.fetchall():
                     if row['kind']=='handoff' and row['status']=='pending' and case['assignee']!=person.sub:
+                        continue
+                    if row['kind'] in ('reassessment','proposed_reopening') and row['status']=='paused':
+                        continue
+                    try:
+                        _followup_access(cur,row,case,person,settings)
+                    except Forbidden:
                         continue
                     detail = row.pop('detail')
                     for field in ('created_at','due_at'):
@@ -328,8 +377,12 @@ def respond(connection, task_id, actor, body, *, settings):
         check_access(cur,settings,case,person)
         cur.execute('SELECT * FROM review_task WHERE task_id=%s FOR UPDATE',(task_id,))
         task = cur.fetchone()
-        if task['binding'] != fingerprint(settings,person.sub):
+        if task['owner']!=person.sub or task['binding']!=fingerprint(settings,person.sub):
             raise Forbidden('Task authority changed')
+        if not policy(settings):
+            review_role(person)
+            registry.require_scopes(person,protected_state(cur,case).get('requests',[]))
+        _followup_access(cur,task,case,person,settings)
         handing = task['kind']=='handoff'
         if handing == (answer.action=='acknowledge') or (answer.action=='decline' and not answer.reason.strip()):
             raise ValueError('Invalid response or missing decline reason')

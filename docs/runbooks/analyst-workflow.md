@@ -70,3 +70,14 @@ If evidence changes, use **Return to review** on an approved case or **Reopen ca
 - If another person saved a change, choose **Load latest case** and compare **Audit history** with your draft. **Reapply review note** resubmits the original note. To revise it or reconsider another action, choose **Cancel stale command**, then enter a fresh reason and save against the current version.
 - If you lose the response to a save, **Retry original command** repeats the same request with its original identifier. Check the case version and history before creating another command.
 - If a private review changes while you work, use **Load latest review basis**. Reapply only if the assignment and evidence still match. Otherwise discard the private draft and review the new assignment.
+
+## Work from the investigation packet
+
+1. In **Cases**, check the task inbox first. A handoff requires acknowledgement. If the case conflicts with your duties, decline with a reason. Missing access goes to a supervisor. A task does not grant access.
+2. Open **Investigation packet** on a prepared case. Compare the release date, window and grouped alerts. Use **Separate alert** on a mistaken automatic link while the case is still open. Explain the correction. The original event remains in history.
+3. Separate the identifier question from the volume question. Expand a proposed explanation and follow its exhibit links. Missing data never establish a negative result. In **Related investigations**, check the supporting pins before confirming or dismissing a relationship. Correct a mistake with a new rationale.
+4. Resolve record gaps through the named custodian. Saving an internal draft does not send it. For a possible repeat, check the effective payer, code, replacement sequence, encounter and payer evidence before recording a decision. Never treat public line counts as an amount.
+5. Review **Case checks** and the **Draft investigation brief**. Open the cited evidence, select a supported next step or reject the draft. Case handoff and final disposition are separate actions. Prepared conclusions are withheld during a sealed first pass. A stale or missing packet requires a fresh scheduled run. Check the case version after any concurrent change.
+6. A correction can change one question while the other remains valid. Review the dependency and affected evidence in the task before acknowledging it. A closed case stays closed until an authorized person explicitly reopens it.
+
+[Watch the historical and synthetic examples](../automation/demo/README.md) or [review the operator guide](../automation/surveillance.md).

@@ -39,3 +39,36 @@ def test_preflight_rejects_stale_case(api_env,operator,policy):
     db.execute("UPDATE review_case SET payload=jsonb_set(payload,'{version}','999') WHERE case_id=%s",(cid,))
     with pytest.raises(IntegrityFailure):
         preparation.guard_handoff(db,case,operator)
+
+
+def test_unresolved_gaps_block_false_clearance_but_permit_insufficient_evidence(api_env):
+    from uuid import uuid4
+    from tests.integration.cases.test_commands import reviewing,actor
+    from fraud_scout.cases.commands import apply_command
+    from fraud_scout.contracts.errors import IdempotencyConflict
+    c=reviewing(api_env)
+    who=actor(api_env)
+    conn=api_env['db']
+    preparation.prepare(conn,c['case_id'],who,dict(as_of='2026-10-20'))
+    def close(disposition):
+        return apply_command(conn,c['case_id'],who,dict(type='close',command_id=str(uuid4()),
+            expected_version=c['version'],evidence_refs=[c['signals'][0]['bundle_id']],
+            reason='Records unavailable after documented review',parameters=dict(disposition=disposition)))
+    with pytest.raises(IdempotencyConflict):
+        close('no_issue')
+    assert close('insufficient_evidence')['state']=='closed'
+
+
+def test_first_pass_does_not_reveal_automated_conclusions(api_env,tmp_path):
+    from uuid import uuid4
+    from tests.integration.cases.test_commands import reviewing,actor
+    from fraud_scout.cases.independent import start_independent_review
+    from independent_fixture import authority_settings
+    c=reviewing(api_env)
+    who=actor(api_env)
+    conn=api_env['db']
+    settings=authority_settings(api_env['settings'],tmp_path/'authority.json')
+    start_independent_review(conn,c['case_id'],who,dict(expected_version=c['version'],
+        command_id=str(uuid4()),reviewers=['r2','r3']),settings=settings)
+    preparation.prepare(conn,c['case_id'],who,dict(as_of='2026-10-20'))
+    assert preparation.latest(conn,c['case_id'],actor(api_env,'r2',['reviewer']),settings) is None

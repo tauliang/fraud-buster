@@ -70,3 +70,24 @@ def test_reopen_requires_owner_decision_and_legacy_recheck(routed):
         resolve(db,task['task_id'],a,dict(reason='Check',version=1),settings=s)
     with pytest.raises(ValueError):
         observe(db,c['case_id'],admin,[dict(FIRST,digest='wrong')],settings=s)
+
+
+def test_assignment_transfers_one_pending_reassessment_with_an_audit_trail(routed):
+    from fraud_scout.automation.routing import route
+    e,s,(a,b,sup),admin=routed
+    db=e['db']
+    case=create(e,assignee='r1')['case_id']
+    result=observe(db,case,admin,[FIRST,SECOND],settings=s)
+    [task]=result['tasks']
+    assert inbox(db,a,settings=s)[0]['task_id']==task
+    moved=route(db,case,admin,settings=s,override='r2',reason='Shift coverage')
+    assert not inbox(db,a,settings=s)
+    [current]=[t for t in inbox(db,b,settings=s) if t['kind']=='reassessment']
+    assert current['task_id']==task and current['owner']=='r2' and current['status']=='pending'
+    assert not observe(db,case,admin,[SECOND],settings=s)['tasks']
+    answer=dict(version=moved['version'],reason='Validated the corrected edition')
+    with pytest.raises(Forbidden):
+        resolve(db,task,a,answer,settings=s)
+    assert resolve(db,task,b,answer,settings=s)['status']=='completed'
+    actions=db.execute('SELECT action FROM review_task_event WHERE task_id=%s ORDER BY sequence',(task,)).fetchall()
+    assert actions==[('created',),('reassigned',),('completed',)]

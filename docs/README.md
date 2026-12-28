@@ -37,3 +37,7 @@ The React workspace calls a FastAPI service. PostgreSQL holds application state.
 - [Detailed designs](design/README.md) · [19 implementation iterations and subsequent work](plan/README.md) · [Initial investigation plan](evidence/INVESTIGATION_PLAN.md)
 
 Designs describe intended behavior. Dated verification reports record what ran and what remains open. Keep source data, recordings, review packets and runtime artifacts outside the checkout. The manifest’s `local_path` values refer to the original external workspace.
+
+## Exception-driven investigations
+
+Start with the [historical walkthrough and pilot scorecard](automation/demo/README.md). Analysts can follow the [case workflow](runbooks/analyst-workflow.md). Operators can [configure an approved publication channel](automation/surveillance.md) and [route work to eligible people](automation/routing.md). Supervisors can review the [metric definitions and disclosure rules](automation/151-metrics.md).
