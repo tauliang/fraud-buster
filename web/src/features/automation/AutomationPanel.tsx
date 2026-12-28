@@ -1,3 +1,4 @@
+import {RequestPanel} from './RequestPanel';
 import {HypothesisPanel} from './HypothesisPanel';
 import {useState} from 'react';
 import {z} from 'zod';
@@ -7,7 +8,7 @@ import {EvidencePanel} from './EvidencePanel';
 
 const windowSchema=z.object({signal_id:z.string(),start_month:z.string(),end_month:z.string(),
   reason:z.string(),action:z.string()});
-const response=z.object({version:z.number().optional(),packet:z.unknown(),hypotheses:z.unknown(),windows:z.array(windowSchema)});
+const response=z.object({version:z.number().optional(),packet:z.unknown(),requests:z.unknown(),hypotheses:z.unknown(),windows:z.array(windowSchema)});
 type Props={caseId:string, version:number,onSaved:()=>void};
 
 function Correction({path,id,version,onSaved}:{path:string,id:string,version:number,onSaved:()=>void}){
@@ -44,5 +45,6 @@ export function AutomationPanel({caseId,version,onSaved}:Props){
   </details>
   {!!data.packet&&<EvidencePanel packet={data.packet}/>}
   {!!data.hypotheses&&<HypothesisPanel hypotheses={data.hypotheses}/>}
+  {!!data.requests&&<RequestPanel requests={data.requests} caseId={caseId} onSaved={onSaved}/>}
  </section>;
 }

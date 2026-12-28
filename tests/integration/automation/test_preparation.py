@@ -13,6 +13,7 @@ def test_packet(api_env,operator,policy):
     data=preparation.latest(db,cid,operator)
     assert data['packet']['facts'] and data['packet']['gaps']
     assert 'hypotheses' in data
+    assert 'requests' in data
     path='/v1/cases/'+cid+'/automation'
     read=api_env['client'].get(path)
     assert read.status_code==200,read.text[:200]
