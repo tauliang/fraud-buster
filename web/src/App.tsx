@@ -1,3 +1,4 @@
+import {Metrics} from './features/automation/Metrics';
 import {ProviderDossiers} from './features/providers/ProviderDossiers';
 import {ClusterWorkspace} from './features/clusters/ClusterWorkspace';
 import {DemoSignIn,DemoScenario} from './DemoSignIn';
@@ -77,6 +78,7 @@ export function App(){
  {releases.data&&releases.data.items.length>0&&<label>Analytical snapshot<select value={snapshot} onChange={event=>setSnapshot(event.target.value)}>{releases.data.items.map(item=><option key={item.snapshot_id} value={item.snapshot_id}>{item.channel} · {item.scope.program} · {item.scope.provider_role} · {item.snapshot_id}</option>)}</select></label>}
  {creating&&<p role="status">Creating pinned case…</p>}{creationError&&<p role="alert">{creationError}{pendingCreation.current&&<button disabled={creating} onClick={()=>void createCase()}>Retry case creation</button>}</p>}
  <CaseWorklist reviewer={session.roles.includes('reviewer')} active={view==='Cases'} currentId={caseId} headingRef={worklistHeading} showAllInitially={session.actualDataDemo} revision={worklistRevision} onCaseOpened={openCase}/>
+ {view==='Cases'&&session.roles.includes('administrator')&&<Metrics/>}
  {view==='Cases'&&<form onSubmit={event=>{event.preventDefault();openCase(caseDraft.toLowerCase());}}><label>Case ID<input value={caseDraft} onChange={event=>setCaseDraft(event.target.value)} required pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"/></label><button>Open case</button></form>}
  {caseId&&<div hidden={view!=='Cases'}><CaseWorkspace headingRef={caseHeading} onWorklist={()=>worklistHeading.current?.focus()} key={caseId} caseId={caseId} onCaseUpdated={()=>setWorklistRevision(n=>n+1)}/></div>}
  {view==='Providers'&&<RelationshipGraph/>}
