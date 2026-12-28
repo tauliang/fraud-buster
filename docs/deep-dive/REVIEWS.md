@@ -26,6 +26,22 @@ resolution. Unresolved adjudications and both first opinions stay in history.
 A changed source or person binding removes current verification. Corrected
 evidence retires affected rounds and retains earlier snapshots.
 
+## Restart a stale line review
+
+If an identity binding changes and the evidence is unchanged, the current
+assignee can open **97530 investigation steps** → **Line review** and locate
+the stale line. Verify the two reviewers and adjudicator, enter their accounts
+and choose **Restart independent review**. This action is unavailable to a
+blinded reviewer, including an assignee taking a first pass. If necessary,
+reassign the case to an authorized person outside the blinded pair.
+
+The replacement stays on the same line and needs two new opinions. The earlier
+round remains in history. An undisclosed opinion stays private. Service decisions are stored at the episode level. Restarting a disclosed
+round reopens any supported-service or billing-error finding for volume,
+even if another line may have supported it. Reassess that question after
+the new opinions are resolved. The identifier decision stays in place. For changed evidence, link the corrected edition and
+recheck the affected line before assigning a new review.
+
 ## Reading verified differences
 
 The signed difference is final net paid minus the payer's allowable amount.

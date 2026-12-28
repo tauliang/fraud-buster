@@ -79,7 +79,7 @@ def event(cursor, case, actor, body, before, *, event_parameters=None):
     return case
 
 
-def create_case(connection, actor, key, body):
+def create_case(connection, actor, key, body, *, settings=None):
     person=principal(actor);review_role(person)
     if not isinstance(key,str) or not 1<=len(key)<=128 or key.strip()!=key:
         raise ValueError('Invalid idempotency key')
@@ -114,6 +114,9 @@ def create_case(connection, actor, key, body):
         case={'contract_version':1,'case_id':str(uuid4()),'version':1,'state':'open','disposition':None,
               'assignee':'' if normalized.get('unassigned') else normalized['assignee'] or person.sub,'title':normalized['title'],'signals':items,
               'notes':[],'readiness':None,'approval_basis_hash':None,'last_event_sequence':1}
+        from fraud_scout.automation.routing import check_assignment
+        if case['assignee']:
+            check_assignment(cursor,settings,case,case['assignee'])
         cursor.execute('''INSERT INTO review_case(case_id,principal_id,idempotency_key,body_hash,original_response,state,assignee,version,payload)
             VALUES(%s,%s,%s,%s,%s,'open',%s,1,%s)''',(case['case_id'],person.sub,key,digest,Jsonb(case),case['assignee'],Jsonb(case)))
         for item in items: insert_signal(cursor,case['case_id'],item,person.sub)

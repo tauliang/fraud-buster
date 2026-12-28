@@ -24,6 +24,7 @@ from fraud_scout.cases.limits import Capacity, MAX_EXPORT_BYTES, export_budget
 
 POLICY='case_scope_after_both_v1'
 MAX_ROUNDS=100
+MAX_RESOLUTIONS=20
 QUESTION='Case-wide conclusion on the frozen material, including all recorded assessments'
 
 
@@ -177,6 +178,10 @@ def _round(cursor,case,person,round_id):
 def _live(row,case,settings):
     if row['retired_at'] is not None or row['material_hash']!=material_basis(case):
         raise IdempotencyConflict('Independent material basis has changed; start a fresh round')
+    from fraud_scout.automation.routing import eligible, policy
+    if policy(settings):
+        for participant in row['participants']:
+            eligible(settings,case,{},participant['sub'],reviewer=True)
     bindings=[resolve_person(settings,b['sub']) for b in row['participants']]
     if bindings!=row['participants'] or len({b['person_id'] for b in bindings})!=2:
         raise Forbidden('Person authority changed; start a fresh round')
@@ -277,6 +282,9 @@ def start_independent_review(connection,case_id,actor,command,*,settings=None):
         if person.sub!=case['assignee']:
             raise Forbidden('Only the assigned reviewer can start review')
         _version(case,body)
+        from fraud_scout.automation.routing import check_access, check_reviewers
+        check_access(cursor,settings,case,person)
+        check_reviewers(cursor,settings,case,body['reviewers'])
         participants=[resolve_person(settings,sub) for sub in body['reviewers']]
         if participants[0]['person_id']==participants[1]['person_id']:
             raise Forbidden('Two distinct verified people are required')
@@ -298,6 +306,8 @@ def _decision(connection,case_id,round_id,actor,command,settings,resolution):
     body=(Resolution if resolution else Submission).model_validate(command).model_dump(exclude_none=True);operation='resolution' if resolution else 'submission'
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         case=deepcopy(get_case(connection,case_id,actor,lock=True));row=_round(cursor,case,person,round_id)
+        from fraud_scout.automation.routing import check_access
+        check_access(cursor,settings,case,person,reviewer=True)
         prior=_retry(cursor,case,person,body,settings,operation,round_id)
         if prior:
             return prior
@@ -322,7 +332,7 @@ def _decision(connection,case_id,round_id,actor,command,settings,resolution):
                 raise Forbidden('A distinct third person must adjudicate')
             if resolutions and resolutions[-1]['opinion']['status']=='resolved':
                 raise IdempotencyConflict('Disagreement already resolved')
-            if len(resolutions)>=20:
+            if len(resolutions)>=MAX_RESOLUTIONS:
                 raise IdempotencyConflict('Resolution limit reached')
             cursor.execute('INSERT INTO independent_resolution(record_id,round_id,binding,opinion,accepted_version) VALUES(%s,%s,%s,%s,%s)',(identity,round_id,Jsonb(binding),Jsonb(opinion),case['version']+1))
             status='resolution_recorded'
@@ -376,12 +386,38 @@ def independent_preflight(connection,case_id,actor,*,budget_bytes=MAX_EXPORT_BYT
         return size
 
 
-def independent_review_view(connection,case_id,actor,*,settings=None,budget_bytes=MAX_EXPORT_BYTES):
+def _viewer_action(cursor, row, result, binding):
+    """Offer only the caller's next decision on a live, verified round."""
+    participants = row['participants']
+    reasons = result['block_reasons']
+    if reasons == ['awaiting_independent_submissions'] and binding in participants:
+        # Check only this account's immutable submission. No opinion or counts
+        # are read, including whether the other reviewer has acted.
+        cursor.execute('SELECT 1 FROM independent_submission WHERE round_id=%s AND slot=%s',
+                       (row['round_id'], participants.index(binding)))
+        if cursor.fetchone() is None:
+            return 'submit'
+    if (reasons == ['unresolved_disagreement'] and len(result['resolutions']) < MAX_RESOLUTIONS
+            and binding['person_id'] not in {p['person_id'] for p in participants}):
+        return 'adjudicate'
+    return None
+
+
+def independent_review_view(connection,case_id,actor,*,settings=None,budget_bytes=MAX_EXPORT_BYTES,
+                            include_viewer_action=False):
     # Every material/protocol writer takes this same case lock. Hold it through
     # scope authorization, byte preflight and complete disclosure materialization.
     with connection.transaction():
         person=principal(actor);case=get_case(connection,case_id,actor,lock=True)
         independent_preflight(connection,case_id,actor,budget_bytes=budget_bytes)
+        try:
+            binding = resolve_person(settings, person.sub)
+        except Forbidden:
+            binding = None
+        # Only the protected interactive GET opts in. Export snapshots must
+        # remain independent of the account requesting them.
+        actionable = (include_viewer_action and binding is not None and 'reviewer' in person.roles
+                      and case['state'] == 'in_review')
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute('SELECT round_id,policy,source_version,material_hash,participants,disclosed_at,retired_at,case_worklist_scopes(material) AS scopes FROM independent_round WHERE case_id=%s ORDER BY started_at DESC',(case_id,));rows=cursor.fetchall();rounds=[]
             for row in rows:
@@ -395,11 +431,12 @@ def independent_review_view(connection,case_id,actor,*,settings=None,budget_byte
                     result['public_material_hash']=canonical_id('independent_public_material_v1',result['frozen_material'])
                     if resolutions:result['status']='resolution_recorded'
                     result.update(disclosed_at=row['disclosed_at'].isoformat(),participants=[_public_binding(b) for b in row['participants']],submissions=[dict(record_id=str(s['record_id']),slot=s['slot'],**s['opinion'],accepted_version=s['accepted_version']) for s in submissions],resolutions=[dict(record_id=str(r['record_id']),binding=_public_binding(r['binding']),**r['opinion'],accepted_version=r['accepted_version']) for r in resolutions],agreement=submissions[0]['opinion']['outcome']==submissions[1]['opinion']['outcome'])
+                if actionable and result['round_id'] == case.get('independent_review', {}).get('round_id'):
+                    action = _viewer_action(cursor, row, result, binding)
+                    if action:
+                        result['viewer_action'] = action
                 rounds.append(result)
-        eligible=True
-        try:resolve_person(settings,person.sub)
-        except Forbidden:eligible=False
-        result={'contract_version':1,'policy':POLICY,'case_id':case_id,'case_version':case['version'],'human_identity_eligible':eligible,'rounds':rounds}
+        result={'contract_version':1,'policy':POLICY,'case_id':case_id,'case_version':case['version'],'human_identity_eligible':binding is not None,'rounds':rounds}
         if len(json.dumps(result,ensure_ascii=False).encode('utf-8'))>budget_bytes:
             raise Capacity('Independent review exceeds the output budget')
         return result

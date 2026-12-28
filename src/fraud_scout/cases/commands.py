@@ -61,6 +61,15 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise Forbidden('Reviewer role is required')
         if case['version']!=body['expected_version']:
             raise StaleVersion('Case version has changed')
+        from fraud_scout.automation.routing import check_access, check_assignment, handoff
+        if kind in {'assign','claim'}:
+            check_assignment(cursor,settings,case,params.get('assignee',person.sub))
+        if not administrator and kind in {'assign','claim','request_external_readiness','approve_readiness'}:
+            binding = check_access(cursor,settings,case,person,reviewer=kind=='approve_readiness')
+            if kind=='approve_readiness' and binding and case['readiness']:
+                submitter = resolve_person(settings,case['readiness']['submitter'])
+                if submitter['person_id']==binding['person_id']:
+                    raise Forbidden('Readiness requires a distinct verified person')
         allowed={s['bundle_id'] for s in case['signals']}|{s['bundle_id'] for s in case.get('cluster_refs',[])}|{s['bundle_id'] for s in case.get('provider_refs',[])}
         allowed|={s['supplement_id'] for s in case.get('supplements',[])}
         if not set(body['evidence_refs'])<=allowed:
@@ -160,6 +169,8 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         # Persist a digest-addressed command without duplicating uploaded bytes in audit.
         audit_params={k:v for k,v in params.items() if k!='content_base64'} if kind=='attach_supplement' else None
         result=event(cursor,case,person.sub,body,before,event_parameters=audit_params)
+        if kind in {'assign','claim','unassign'}:
+            handoff(cursor,settings,case,person.sub,body['reason'])
         if kind=='approve_readiness':
             cursor.execute('''INSERT INTO review_approval(approval_id,case_id,reviewer,submitter,case_version,basis_hash)
                 VALUES(%s,%s,%s,%s,%s,%s)''',(result['event_id'],case_id,person.sub,case['readiness']['submitter'],result['version'],params['basis_hash']))

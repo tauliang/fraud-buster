@@ -1,0 +1,11 @@
+.dd-jumps {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding-block:14px;
+  border-bottom:1px solid var(--line);
+}
+.dd-jumps p { flex-basis:100%; margin:0 0 4px; color:var(--muted) }
+.dd-jumps button { margin:0; color:var(--teal); background:#eff7f7; border-color:#aacbc8 }
+.dd-step { scroll-margin-block-start:1rem }
+.dd-step:focus { outline:3px solid var(--teal); outline-offset:4px; border-radius:4px }

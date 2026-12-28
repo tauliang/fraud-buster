@@ -9,6 +9,9 @@ from fraud_scout.automation.surveillance import poll
 
 def tick(connection, actor, settings):
     from fraud_scout.automation.intake import consume
+    if settings.get('person_authority_file'):
+        from fraud_scout.cases.independent import FilePersonAuthority
+        settings=settings|dict(person_authority=FilePersonAuthority(settings['person_authority_file']))
     result = poll(connection, actor, settings=settings)
     if result['status']=='complete':
         result['intake']=consume(connection,result['event_id'],actor)

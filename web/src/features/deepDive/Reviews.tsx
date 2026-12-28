@@ -17,7 +17,7 @@ const opinion=z.object({
 const review=z.object({
   round_id:z.string(),line_id:z.string(),status:z.string(),material,
   disclosed_at:z.string().nullable(),opinions:z.array(opinion),resolutions:z.array(opinion),
-  can_vote:z.boolean(),can_adjudicate:z.boolean(),difference_cents:cents,prior_difference_cents:cents,
+  can_vote:z.boolean(),can_adjudicate:z.boolean(),can_restart:z.boolean().optional(),difference_cents:cents,prior_difference_cents:cents,
 });
 const decision=z.object({outcome:z.string(),rationale:z.string(),contrary:z.string(),
   indicator:z.string().nullable(),indicator_date:z.string().nullable()});
@@ -38,24 +38,25 @@ type Props={data:ReviewsData,apply:Apply,editable:boolean};
 const words=(value:string)=>value.replaceAll('_',' ');
 const findings=['supported_service','billing_error','missing_evidence','investigation_needed'];
 
-function Assignment({data,apply}:Pick<Props,'data'|'apply'>){
-  return <form onSubmit={event=>{
+function Assignment({lines,apply,previous}:{lines:ReviewsData['eligible_lines'],apply:Apply,previous?:Row}){
+  return <form aria-label={previous?'Restart review of '+previous.line_id:'Assign a line'} onSubmit={event=>{
     event.preventDefault();
     const fields=new FormData(event.currentTarget);
-    apply('review_start',{line_id:fields.get('line'),reviewers:[fields.get('first'),fields.get('second')],
-      adjudicator:fields.get('third')});
+    apply('review_start',{line_id:previous?.line_id??fields.get('line'),reviewers:[fields.get('first'),fields.get('second')],
+      adjudicator:fields.get('third'),...(previous?{replaces_round_id:previous.round_id}:{})});
   }}>
+    {previous&&<p>Verify the three accounts again. Restarting keeps the old record, requires two fresh opinions and leaves undisclosed votes private.</p>}
     <div className="dd-fields">
-      <label>Examined line<select name="line" required>
-        {data.eligible_lines.map(line=><option key={line.line_id} value={line.line_id}>
+      {!previous&&<label>Examined line<select name="line" required>
+        {lines.map(line=><option key={line.line_id} value={line.line_id}>
           {line.line_id} · {line.month}
         </option>)}
-      </select></label>
+      </select></label>}
       <label>First reviewer<input name="first" required maxLength={256}/></label>
       <label>Second reviewer<input name="second" required maxLength={256}/></label>
       <label>Adjudicator<input name="third" required maxLength={256}/></label>
     </div>
-    <button>Start independent review</button>
+    <button>{previous?'Restart independent review':'Start independent review'}</button>
   </form>;
 }
 
@@ -92,7 +93,7 @@ function Vote({row,apply}:{row:Row,apply:Apply}){
   </form>;
 }
 
-function Round({row,apply}:{row:Row,apply:Apply}){
+function Round({row,apply,editable}:{row:Row,apply:Apply,editable:boolean}){
   const m=row.material;
   return <article aria-label={'Review of '+m.line_id}>
     <h4>{m.line_id} · {words(row.status)}</h4>
@@ -117,7 +118,8 @@ function Round({row,apply}:{row:Row,apply:Apply}){
         <p>{vote.rationale}</p>
         <details><summary>Citations · {vote.citations.length}</summary>{vote.citations.join(' · ')}</details>
       </div>)}
-    </div>:<p>Both first opinions remain private until both reviewers submit.</p>}
+    </div>:<p>{row.status==='superseded'?'This round ended without disclosure. Any submitted opinion remains private.':'Both first opinions remain private until both reviewers submit.'}</p>}
+    {editable&&row.status==='stale'&&row.can_restart&&<Assignment previous={row} lines={[]} apply={apply}/>}
     {(row.can_vote||row.can_adjudicate)&&<Vote row={row} apply={apply}/>}
   </article>;
 }
@@ -181,8 +183,8 @@ export function Reviews({data,apply,editable}:Props){
   return <section aria-label="Independent review">
     <h3>Independent review</h3>
     <p>Two distinct people check the same evidence. An independent adjudicator handles disagreements.</p>
-    {editable&&data.eligible_lines.length>0&&!rounds.some(r=>r.status==='collecting')&&<Assignment data={data} apply={apply}/>}
-    {rounds.map(row=><Round key={row.round_id} row={row} apply={apply}/>)}
+    {editable&&data.eligible_lines.length>0&&!rounds.some(r=>!r.disclosed_at&&r.status!=='superseded')&&<Assignment lines={data.eligible_lines} apply={apply}/>}
+    {rounds.map(row=><Round key={row.round_id} row={row} editable={editable} apply={apply}/>)}
     {t&&<>
       <h4>Verified differences on examined lines</h4>
       <p>{t.verified_lines} verified · Signed total {money(t.verified_difference_cents)}

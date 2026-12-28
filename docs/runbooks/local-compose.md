@@ -26,10 +26,12 @@ Only `127.0.0.1:8080` is published. PostgreSQL, API and workers remain private. 
 
 ## Follow a fictional lead
 
-1. Choose **Try fictional analyst**. Select the R001 lead ending in September 2018 and inspect its baseline, scoring months and source preview. Submit contributing-row and role co-occurrence queries; use **Refresh query** to observe automatic worker completion.
-2. Create a case, save a factual observation, interpretation and evidence request, then triage and start review. Request a second review with a conclusion.
-3. Copy the case ID, sign out and choose **Try fictional reviewer**. Open the case under **Cases** and approve readiness. The submitter cannot approve it.
-4. Return as the analyst. Request a pinned export and refresh its status. Select the other analytical snapshot or save a material note; the case keeps its attached snapshot, and the saved note invalidates the earlier approval. Download the earlier export to exercise browser hash/byte verification.
+This exercise covers one signal and a second readiness review. For provider dossiers, cluster assessments and independent opinions, see the [analyst workflow](analyst-workflow.md).
+
+1. Choose **Try fictional analyst**. Inspect the R001 lead ending in September 2018. Check its baseline and scoring months, then choose **Show source preview**. Try **View contributing rows** and **View role co-occurrence** one at a time. Use **Refresh query** to see each result.
+2. Choose **Create case with this signal**. Record the case ID. Separate the factual observation in **Review note** from your **Interpretation** and **Evidence request**. Enter a **Decision rationale** for each action. Choose **Save review note**, **Triage case** and **Start review** in order. Enter a **Readiness conclusion** and choose **Request second review**.
+3. Sign out and choose **Try fictional reviewer**. Under **Cases**, select **Awaiting review** and **Apply case filters**. Open the matching case and check its ID, evidence and conclusion. Enter a **Decision rationale** and choose **Approve readiness**. The submitter cannot approve it.
+4. Return as the analyst. Open the same case under **Assigned to me**. Choose **Request pinned export**, then **Refresh export** until complete. Change the analytical snapshot and confirm the case retains its attached snapshot. Save a new material note with a rationale to invalidate the approval. Download the earlier export to check its version and verify its contents.
 5. Under **Providers**, use prescribing NPI `1999999984`, raw NDC `00123456789`, and February 2020. Unknown counterparties stay in coverage instead of becoming invented edges. Status reconciliation shows the observed reference date and separate Medicare/Medicaid context.
 6. The starting-points panel provides the fictional proposal ID. Open it under **Link review** as the reviewer. Accepting or rejecting it records an identity-view version and preserves the missing source NPI. Live matching, monetary analysis and model promotion remain gated.
 

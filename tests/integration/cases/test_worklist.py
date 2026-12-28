@@ -144,8 +144,14 @@ def test_missing_scope_metadata_denies_filtered_discovery(api_env,change):
 
 def test_priority_and_assignment_preserve_requested_and_approved_basis(api_env):
     e=api_env;c=create(e);c=command(e,c,'triage');c=command(e,c,'start_review');c=command(e,c,'request_external_readiness',conclusion='Independent review needed')
-    assert listing(e,filters=dict(view='awaiting-review'))['total']==1
+    pending = listing(e,filters=dict(view='awaiting-review'))
+    assert pending['total'] == 1
+    assert pending['items'][0]['awaiting_readiness'] is True
+    assert 'readiness' not in pending['items'][0]
+    assert listing(e)['items'][0] == pending['items'][0]
     c=command(e,c,'approve_readiness',actor(e,'reviewer',['reviewer']),basis_hash=c['approval_basis_hash'])
+    assert 'awaiting_readiness' not in listing(e)['items'][0]
+    assert listing(e,filters=dict(view='awaiting-review'))['total'] == 0
     original=c['approval_basis_hash'];c=command(e,c,'set_priority',priority='urgent');c=command(e,c,'unassign')
     assert c['readiness'] and c['approval_basis_hash']==original and c['state']=='ready_for_external_review'
     c=command(e,c,'claim',actor(e,'next'));c=command(e,c,'assign',actor(e,'next'),assignee='last')

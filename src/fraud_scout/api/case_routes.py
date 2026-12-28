@@ -21,7 +21,7 @@ def register_cases(app,auth):
     @app.post('/v1/cases')
     async def create(request:Request):
         who=auth(request).model_dump();key=request.headers.get('Idempotency-Key')
-        result=create_case(request.state.connection,who,key,await request.json())
+        result=create_case(request.state.connection,who,key,await request.json(),settings=app.state.settings)
         return JSONResponse(envelope(request,result),status_code=201,headers={'Location':'/v1/cases/'+result['case_id']})
 
     @app.get('/v1/cases/{case_id}')
@@ -52,13 +52,13 @@ def register_cases(app,auth):
 
     @app.get('/v1/exports/{job_id}/download')
     def download(job_id:str,request:Request):
-        content=download_export(request.state.connection,job_id,auth(request).model_dump())
+        content=download_export(request.state.connection,job_id,auth(request).model_dump(),settings=app.state.settings)
         return Response(content,media_type='application/json',headers={
             'Content-Disposition':f'attachment; filename="case-export-{job_id}.json"','Cache-Control':'no-store'})
 
     @app.get('/v1/exports/{job_id}/summary')
     def summary(job_id:str,request:Request):
-        content=download_summary_export(request.state.connection,job_id,auth(request).model_dump())
+        content=download_summary_export(request.state.connection,job_id,auth(request).model_dump(),settings=app.state.settings)
         return Response(content,media_type='text/html',headers={
             'Content-Disposition':f'attachment; filename="case-export-{job_id}.html"',
             'Cache-Control':'no-store','Content-Security-Policy':CSP,'X-Content-Type-Options':'nosniff'})

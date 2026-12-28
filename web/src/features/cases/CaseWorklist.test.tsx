@@ -31,3 +31,46 @@ it('leaves modified and auxiliary related-case link activation to the browser',a
  for(const options of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1}]){expect(fireEvent.click(link,options)).toBe(true);expect(opened).not.toHaveBeenCalled();}
  expect(link).toHaveAttribute('href','#cases/'+reviewCase().case_id);await userEvent.click(link);expect(opened).toHaveBeenCalledWith(reviewCase().case_id);
 });
+it('shows which in-review cases need readiness review and clears edits and pagination in the current queue',async()=>{
+ const urls:string[]=[];
+ const item={...reviewCase(),priority:'urgent',awaiting_readiness:true,state:'in_review'};
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
+  urls.push(url);return Response.json(envelope({items:[item],total:2,next_cursor:'another'}));
+ }));
+ render(<CaseWorklist currentId={item.case_id}/>);
+ expect(await screen.findByText('Awaiting readiness review')).toBeVisible();
+ expect(screen.getByRole('link',{name:item.title})).toHaveAttribute('aria-current','location');
+ await userEvent.selectOptions(screen.getByLabelText('Worklist view'),'awaiting-review');
+ await userEvent.type(screen.getByLabelText('HCPCS code'),'97530');
+ expect(screen.getByText(/Filters changed/)).toBeVisible();
+ await userEvent.click(screen.getByRole('button',{name:'Apply case filters'}));
+ expect(await screen.findByText(/Only submitted readiness requests/)).toBeVisible();
+ await userEvent.click(await screen.findByRole('button',{name:'Next case page'}));
+ expect(urls.at(-1)).toContain('cursor=another');
+ await userEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+ expect(urls.at(-1)).toBe('/v1/cases?view=awaiting-review');
+ expect(screen.queryByText(/Filters changed/)).toBeNull();
+ expect(screen.getByLabelText('HCPCS code')).toHaveValue('');
+});
+it('distinguishes assigned private opinions from readiness and cannot combine them with closed cases',async()=>{
+ const s=fixture();
+ const {rerender}=render(<CaseWorklist/>);
+ expect(screen.queryByRole('option',{name:'My first passes'})).toBeNull();
+ rerender(<CaseWorklist reviewer/>);
+ await userEvent.selectOptions(screen.getByLabelText('Case state'),'closed');
+ await userEvent.selectOptions(screen.getByLabelText('Case disposition'),'duplicate');
+ await userEvent.selectOptions(screen.getByLabelText('Worklist view'),'first-pass');
+ expect(screen.getByLabelText('Case state')).toBeDisabled();
+ expect(screen.getByLabelText('Case disposition')).toBeDisabled();
+ await userEvent.click(screen.getByRole('button',{name:'Apply case filters'}));
+ expect(s.urls.at(-1)).toBe('/v1/cases?view=first-pass');
+ expect(await screen.findByText(/These cases need your first opinion/)).toBeVisible();
+});
+it('explains the verified identity requirement without presenting denied private work as an empty queue',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({code:'forbidden'},{status:403})));
+ render(<CaseWorklist reviewer/>);
+ await userEvent.selectOptions(screen.getByLabelText('Worklist view'),'first-pass');
+ await userEvent.click(screen.getByRole('button',{name:'Apply case filters'}));
+ expect(await screen.findByText(/requires a reviewer account with a current verified identity/)).toBeVisible();
+ expect(screen.queryByText(/No authorized cases/)).toBeNull();
+});

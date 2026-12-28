@@ -97,3 +97,25 @@ it('requires a dated indicator and contrary evidence for a concern on the cited 
   await user.click(screen.getByRole('button',{name:'Record decision'}));
   expect(apply).toHaveBeenCalledWith('review_decision',expect.objectContaining({question_id:'identifiers',citation:null}));
 });
+
+it('only lets an authorized owner restart the pinned stale line and keeps past votes concealed',async()=>{
+  const apply=vi.fn(),user=userEvent.setup();
+  const stale={...pending,can_vote:false,status:'stale',opinions:[vote]};
+  const data=reviewsSchema.parse({...empty,rounds:[{...stale,can_restart:true}]});
+  const {rerender}=render(<Reviews data={data} apply={apply} editable={false}/>);
+  expect(screen.queryByLabelText('First reviewer')).toBeNull();
+  rerender(<Reviews data={{...empty,rounds:[stale]}} apply={apply} editable/>);
+  expect(screen.queryByLabelText('First reviewer')).toBeNull();
+  rerender(<Reviews data={data} apply={apply} editable/>);
+  expect(screen.queryByLabelText('Examined line')).toBeNull();
+  expect(screen.queryByText(vote.rationale)).toBeNull();
+  const form=within(screen.getByRole('form',{name:'Restart review of line-A'}));
+  await user.type(form.getByLabelText('First reviewer'),'r2');
+  await user.type(form.getByLabelText('Second reviewer'),'r3');
+  await user.type(form.getByLabelText('Adjudicator'),'r1');
+  await user.click(form.getByRole('button',{name:'Restart independent review'}));
+  expect(apply).toHaveBeenCalledWith('review_start',{line_id:'line-A',replaces_round_id:'round',reviewers:['r2','r3'],adjudicator:'r1'});
+  rerender(<Reviews data={{...empty,rounds:[{...stale,status:'superseded'}]}} apply={apply} editable/>);
+  expect(screen.getByText(/ended without disclosure/)).toBeVisible();
+  expect(screen.queryByText(vote.rationale)).toBeNull();
+});

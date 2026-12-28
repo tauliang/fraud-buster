@@ -168,6 +168,14 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
         now = settings.get("dive_clock", lambda: datetime.now(UTC))()
         state.setdefault("requests", registry.draft_requests(case["assignee"]))
         registry.require_scopes(person, state["requests"])
+        from fraud_scout.automation.routing import eligible, policy
+        if policy(settings):
+            eligible(settings,case,state,person.sub,reviewer=bool(command and command.action in
+                     {'review_vote','review_adjudicate'}))
+        if command and command.action=='review_start' and policy(settings):
+            from fraud_scout.automation.routing import check_reviewers
+            selection = reviews.Start.model_validate(command.parameters)
+            check_reviewers(cur,settings,case,selection.reviewers)
         editable = case["assignee"] == person.sub and case["state"] != "closed"
         context = dict(identity=resolve_person(settings,person.sub), case=case, person=person,
                        settings=settings, proof=proof)

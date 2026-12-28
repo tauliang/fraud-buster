@@ -114,6 +114,9 @@ test('97530 simulation tracks both findings through review, correction and dated
     await expect(view.getByText('511 / 511',{exact:true})).toBeVisible();
     await expect(view.getByText('0 / 2,439',{exact:true})).toBeVisible();
     await expect(view.getByText('10.36×')).toBeVisible();
+    await view.getByRole('navigation',{name:'97530 investigation steps'}).getByRole('button',{name:'Published lines'}).press('Enter');
+    await expect(view.getByRole('group',{name:'Published lines'})).toBeFocused();
+    await expect(page).toHaveURL(new RegExp('#cases/'+demo.case_id+'$'));
     await view.getByRole('button',{name:'Source for Nov 2022'}).click();
     await expect(view.getByText('Nov 2022 · 3 source rows')).toBeVisible();
     await view.getByRole('button',{name:'Source for Dec 2022'}).click();

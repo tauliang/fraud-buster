@@ -24,6 +24,7 @@ class Start(_Strict):
     line_id: LineId
     reviewers: list[Account] = Field(min_length=2, max_length=2)
     adjudicator: Account
+    replaces_round_id: Token | None = None
 
 
 class Opinion(_Strict):
@@ -117,14 +118,23 @@ def _material(context, line_id):
                 assessment_id=assessment['assessment_id'], material=neutral)
 
 
-def _live(item, context):
+def _same_material(item, context):
     try:
-        if item['basis'] != _material(context, item['line_id']):
-            return False
+        return item['basis'] == _material(context, item['line_id'])
+    except ValueError:
+        return False
+
+
+def _current_people(item, context):
+    try:
         return all(_binding(resolve_person(context['settings'], b['sub'])) == b
                    for b in [*item['participants'], item['adjudicator']])
-    except (Forbidden, ValueError):
+    except Forbidden:
         return False
+
+
+def _live(item, context):
+    return _same_material(item, context) and _current_people(item, context)
 
 
 def invalidate(state, now):
@@ -152,16 +162,39 @@ def _start(state, command, now, context):
     rounds = state.setdefault('reviews', [])
     if len(rounds) >= 100:
         raise ValueError('Review history reached its limit')
-    if any(not r['retired_at'] and (not r['disclosed_at'] or r['line_id'] == command.line_id) for r in rounds):
+    previous = None
+    if command.replaces_round_id:
+        if blind(state, context):
+            raise Forbidden('Only an unblinded assignee may replace a stale review')
+        previous = next((r for r in rounds if r['round_id'] == command.replaces_round_id), None)
+        if (not previous or previous['retired_at'] or previous['line_id'] != command.line_id
+                or _current_people(previous, context) or not _same_material(previous, context)):
+            raise ValueError('Restart only a stale review of the same current evidence')
+    if any(r is not previous and not r['retired_at']
+           and (not r['disclosed_at'] or r['line_id'] == command.line_id) for r in rounds):
         raise ValueError('Finish the pending review or select a different examined line')
+    from fraud_scout.automation.routing import eligible, policy
+    if policy(context['settings']):
+        for sub in [*command.reviewers, command.adjudicator]:
+            eligible(context['settings'],context['case'],state,sub,reviewer=True)
     people = [_binding(resolve_person(context['settings'], sub))
               for sub in [*command.reviewers, command.adjudicator]]
     if len({b['person_id'] for b in people}) != 3:
         raise Forbidden('Choose two distinct reviewers and a separate adjudicator')
     basis = _material(context, command.line_id)
-    rounds.append(dict(round_id=str(uuid4()), line_id=command.line_id, basis=basis,
+    replacement = dict(round_id=str(uuid4()), line_id=command.line_id, basis=basis,
                        participants=people[:2], adjudicator=people[2], started_at=now.isoformat(),
-                       disclosed_at=None, retired_at=None, opinions=[], resolutions=[]))
+                       disclosed_at=None, retired_at=None, opinions=[], resolutions=[])
+    if previous:
+        # Retire only after validation. The old participant bindings and sealed votes stay intact.
+        previous['retired_at'] = now.isoformat()
+        replacement['replaces_round_id'] = previous['round_id']
+        decisions = state.get('decisions', {})
+        if previous['disclosed_at'] and decisions.get('volume', {}).get('outcome') in ('supported_service', 'billing_error'):
+            del decisions['volume']
+            if 'questions' in state:
+                state['questions']['volume'].update(status='contested', citation=None)
+    rounds.append(replacement)
 
 
 def _submit(state, command, now, context):
@@ -328,11 +361,18 @@ def project(state, context):
     assigned = _assigned(context)
     actor = _binding(context['identity'])
     visible = []
-    for item in state.get('reviews', []):
+    rounds = state.get('reviews', [])
+    pending = {r['round_id'] for r in rounds if not r['disclosed_at'] and not r['retired_at']}
+    may_restart = assigned and not hidden and context['case']['state'] != 'closed' and len(rounds) < 100
+    for item in rounds:
         if hidden and (item['disclosed_at'] or item['retired_at']):
             continue
         if assigned or actor in item['participants'] or (item['disclosed_at'] and actor == item['adjudicator']):
-            visible.append(_round(item, context))
+            row = _round(item, context)
+            if (may_restart and row['status'] == 'stale' and not pending - {row['round_id']}
+                    and _same_material(item, context)):
+                row['can_restart'] = True
+            visible.append(row)
 
     result = dict(rounds=visible, eligible_lines=[], sources=[], totals=None, decisions={}, urgent=[])
     if hidden:

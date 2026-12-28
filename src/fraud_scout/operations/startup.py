@@ -22,6 +22,10 @@ def load_settings(env):
     settings=validate_settings(values)
     if env.get('FRAUD_SCOUT_PERSON_AUTHORITY_FILE'):
         settings['person_authority_file']=env['FRAUD_SCOUT_PERSON_AUTHORITY_FILE']
+    if env.get('FRAUD_SCOUT_ROUTING_POLICY_FILE'):
+        from fraud_scout.automation.routing import policy
+        settings['routing_policy']=json.loads(Path(env['FRAUD_SCOUT_ROUTING_POLICY_FILE']).read_text())
+        policy(settings)
     if env.get('FRAUD_SCOUT_DRAFT_TRIAL_FILE'):
         settings['draft_trial_file']=env['FRAUD_SCOUT_DRAFT_TRIAL_FILE']
     if settings['auth_mode']!='oidc':raise ValueError('Shared service entrypoint requires OIDC')

@@ -1,5 +1,7 @@
 # Analyst workspace
 
+Follow the [analyst workflow](../docs/runbooks/analyst-workflow.md) to investigate a lead, document findings, hand it to an independent reviewer and preserve a decision. The [local walkthrough](../docs/runbooks/local-compose.md#follow-a-fictional-lead) uses fictional cases.
+
 Use Node 24.19.0 (`.node-version`) and the committed npm lockfile:
 
 ```sh

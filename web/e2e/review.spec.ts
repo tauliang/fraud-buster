@@ -15,7 +15,10 @@ test('test_review_conflict_and_old_evidence',async({page,request})=>{
  await page.getByRole('button',{name:'Reapply review note'}).click();await expect(page.getByLabel('Review note')).toHaveValue('');
  await control(request,'activate',identity.analyst);await page.getByLabel('Analytical snapshot').selectOption(identity.new_snapshot);
  await expect(page.getByText('Pinned snapshot: '+identity.snapshot,{exact:true})).toBeVisible();
- await decision(page,'Triage case','Accept the scoped count lead');await decision(page,'Start review','Inspect original records');
+ await decision(page,'Triage case','Accept the scoped count lead');
+ await expect(page.getByRole('button',{name:'Start review',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Decision rationale')).toHaveValue('');
+ await decision(page,'Start review','Inspect original records');
  await page.getByRole('region',{name:'Case workspace',exact:true}).getByRole('combobox',{name:'Disposition',exact:true}).selectOption('no_issue');await decision(page,'Close case','Synthetic explanation reconciles the released counts');await expect(page.getByText('State: closed',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Request pinned export'}).click();await expect(page.getByText('Export queued',{exact:true})).toBeVisible();await decision(page,'Reopen case','Add evidence after the export was pinned');await page.getByLabel('Review note').fill('Later material correction');await decision(page,'Save review note','Record later evidence');await expect(page.getByText(/This export represents an earlier version/)).toBeVisible();await control(request,'build',identity.analyst);await page.getByRole('button',{name:'Refresh export'}).click();
  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download verified export'}).click();const download=await downloaded;const content=JSON.parse(await readFile((await download.path())!,'utf8'));
@@ -23,11 +26,48 @@ test('test_review_conflict_and_old_evidence',async({page,request})=>{
  expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
 });
 
+test('keyboard worklist round trip keeps the pinned case, filters and unsaved note at desktop and mobile widths',async({page,request})=>{
+ const id=await create(page,request,await bootstrap(request));
+ const jumps=page.getByRole('navigation',{name:'Case sections'});
+ const heading=page.getByRole('heading',{name:/Case workspace/});
+ const note=page.getByRole('textbox',{name:'Review note',exact:true});
+ const link=page.locator('a[href="#cases/'+id+'"]');
+ await jumps.getByRole('button',{name:'Notes',exact:true}).press('Enter');
+ await expect(page.getByRole('heading',{name:'Review notes',exact:true})).toBeFocused();
+ await note.fill('Confirm the dates before making a decision.');
+ await jumps.getByRole('button',{name:'Back to worklist'}).press('Enter');
+ await expect(page.getByRole('heading',{name:'Case worklist'})).toBeFocused();
+ await page.getByLabel('HCPCS code',{exact:true}).fill('A0001');
+ await page.getByRole('button',{name:'Apply case filters'}).click();
+ await expect(link).toHaveAttribute('aria-current','location');
+ await expect(link).toHaveAccessibleName('Count review · A0001 · 2018-01 – 2018-09');
+ await expect(link).toHaveAccessibleDescription('Case '+id.slice(0,8));
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:844});
+  await link.press('Enter');
+  await expect(heading).toBeFocused();
+  await expect(page).toHaveURL(new RegExp('#cases/'+id+'$'));
+  await expect(note).toHaveValue('Confirm the dates before making a decision.');
+  await expect(page.getByLabel('HCPCS code',{exact:true})).toHaveValue('A0001');
+  await heading.evaluate(el=>el.scrollIntoView({block:'start'}));
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({path:'test-results/workflow-'+width+'.png'});
+  await jumps.getByRole('button',{name:'Enter rationale'}).press('Enter');
+  await expect(page.getByLabel('Decision rationale')).toBeFocused();
+  await jumps.getByRole('button',{name:'Back to worklist'}).press('Enter');
+ }
+});
+
 test('second reviewer approval is distinct and material edits invalidate it',async({page,request})=>{
  const identity=await bootstrap(request);const id=await create(page,request,identity);
  await decision(page,'Triage case','Accept review');await decision(page,'Start review','Read pinned evidence');await page.getByLabel('Readiness conclusion').fill('Ready for independent evidence review');await decision(page,'Request second review','Freeze attached evidence');
  await expect(page.getByRole('button',{name:'Approve readiness'})).toHaveCount(0);
- await page.getByRole('button',{name:'Sign out'}).click();await login(page,identity.reviewer);await page.getByRole('button',{name:'Cases',exact:true}).click();await page.getByLabel('Case ID').fill(id);await page.getByRole('button',{name:'Open case'}).click();await decision(page,'Approve readiness','Independent review of frozen basis');await expect(page.getByText('State: ready_for_external_review',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Sign out'}).click();await login(page,identity.reviewer);await page.getByRole('button',{name:'Cases',exact:true}).click();
+ await page.getByLabel('Worklist view').selectOption('awaiting-review');
+ await page.getByRole('button',{name:'Apply case filters'}).click();
+ const row=page.getByRole('row').filter({has:page.locator('a[href="#cases/'+id+'"]')});
+ await expect(row.getByText('Awaiting readiness review')).toBeVisible();
+ await row.getByRole('link').click();await decision(page,'Approve readiness','Independent review of frozen basis');await expect(page.getByText('State: ready_for_external_review',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Sign out'}).click();await login(page,identity.analyst);await page.getByRole('button',{name:'Cases',exact:true}).click();await page.getByLabel('Case ID').fill(id);await page.getByRole('button',{name:'Open case'}).click();await page.getByLabel('Review note').fill('Additional evidence changes the assertion');await decision(page,'Save review note','Record material change');
  await expect(page.getByText('Readiness approval invalidated by material change',{exact:true})).toBeVisible();await expect(page.getByText('State: in_review',{exact:true})).toBeVisible();
 });
