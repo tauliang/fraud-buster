@@ -88,6 +88,77 @@ it('refreshes protected qualification on explicit canonical reload even at the s
   return original(url,init);
  }));
  render(<CaseWorkspace caseId={CASE_ID}/>);expect(await screen.findByText(/Qualified independent review/)).toBeVisible();
+ await userEvent.click(screen.getByRole('button',{name:'Assessment'}));
+ expect(screen.getByRole('group',{name:'Provider assessment'})).toHaveFocus();
+ await userEvent.click(screen.getByRole('button',{name:'First passes'}));
+ expect(screen.getByRole('group',{name:'Case-wide review'})).toHaveFocus();
+ await userEvent.type(screen.getByLabelText('Decision rationale'),'Current evidence');
+ await userEvent.type(screen.getByLabelText('Readiness conclusion'),'Review now');
+ const submit=screen.getByRole('button',{name:'Request second review'});
+ expect(submit).toBeEnabled();
  qualified=false;await userEvent.click(screen.getByRole('button',{name:'Reload case'}));
- expect(await screen.findByText(/Historical opinions are stale/)).toBeVisible();expect(screen.getByText(/Not qualified/)).toBeVisible();expect(protectedReads).toBe(2);expect(screen.getByText('Case version: 6')).toBeVisible();
+ expect(await screen.findByText(/Historical opinions are stale/)).toBeVisible();expect(screen.getByText(/Not qualified/)).toBeVisible();expect(protectedReads).toBe(2);expect(submit).toBeDisabled();expect(screen.getByText('Case version: 6')).toBeVisible();
+});
+it('keeps section jumps inside the pinned case and requires an intentional disposition and a new rationale per action',async()=>{
+ const s=fixture();s.value.priority='urgent';
+ window.history.replaceState(null,'','#cases/'+CASE_ID);
+ render(<CaseWorkspace caseId={CASE_ID}/>);await ready();
+ for(const [button,label,role] of [
+  ['Pinned evidence','Pinned case evidence','group'],['Requests','Case records','group'],
+  ['Notes','Review notes','heading'],['Decision','Readiness and disposition','heading'],
+  ['History','Audit history','heading'],['Exports','Case packets','group']
+ ]){
+  await userEvent.click(screen.getByRole('button',{name:button}));
+  expect(screen.getByRole(role,{name:label})).toHaveFocus();
+ }
+ await userEvent.click(screen.getByRole('button',{name:'Overview'}));
+ expect(screen.getByRole('heading',{name:/Case workspace/})).toHaveFocus();
+ expect(window.location.hash).toBe('#cases/'+CASE_ID);
+ expect(screen.getByLabelText('Operational priority')).toHaveValue('urgent');
+ expect(screen.getByLabelText('Supplement file')).toBeEnabled();
+ await userEvent.click(screen.getByRole('button',{name:'Enter rationale'}));
+ const why=screen.getByLabelText('Decision rationale');
+ expect(why).toHaveFocus();await userEvent.type(why,'Check repeat billing');
+ expect(screen.getByRole('button',{name:'Set case priority'})).toBeDisabled();
+ const close=screen.getByRole('button',{name:'Close case'});
+ expect(close).toBeDisabled();
+ await userEvent.selectOptions(screen.getByLabelText('Disposition'),'duplicate');
+ await userEvent.type(screen.getByLabelText('Duplicate case ID'),CASE_ID.toUpperCase());
+ expect(close).toBeDisabled();
+ await userEvent.click(screen.getByRole('button',{name:'Triage case'}));
+ expect(await screen.findByText(/Start review, then test/)).toBeVisible();
+ expect(why).toHaveValue('');
+ expect(screen.getByRole('button',{name:'Start review'})).toBeDisabled();
+ expect(s.calls).toHaveLength(1);
+});
+it('requires reconsideration after a stale close without losing a draft or applying an old decision',async()=>{
+ const s=fixture({stale:true});render(<CaseWorkspace caseId={CASE_ID}/>);await ready();
+ await userEvent.type(screen.getByLabelText('Review note'),'Facts to reconcile');
+ await userEvent.selectOptions(screen.getByLabelText('Disposition'),'data_defect');
+ await action('Close case');
+ s.stale=false;s.value.version=3;
+ await userEvent.click(await screen.findByRole('button',{name:'Load latest case'}));
+ await userEvent.click(await screen.findByRole('button',{name:'Cancel stale command'}));
+ expect(screen.getByLabelText('Disposition')).toHaveValue('');
+ expect(screen.getByLabelText('Review note')).toHaveValue('Facts to reconcile');
+ expect(screen.getByRole('button',{name:'Close case'})).toBeDisabled();
+ expect(s.calls).toHaveLength(1);
+});
+it('keeps unresolved 97530 cases separate and never offers no issue for a data defect',async()=>{
+ const s=fixture();s.value.state='in_review';s.value.provider_refs_version=1;
+ s.value.provider_refs=[{dossier_id:'d'.repeat(64),bundle_id:'e'.repeat(64),subject:{npi:'1234567893',role:'billing',program:'Medicaid',code:'97530'},window:{start_month:'2022-11',end_month:'2023-08'},scope:{...scope,cohort:'deep-dive-97530'},required_scopes:[scope],bundle:{}}];
+ render(<CaseWorkspace caseId={CASE_ID}/>);
+ await screen.findByText(/Resolve both 97530 questions/);
+ expect(screen.queryByRole('button',{name:'Attach signal'})).toBeNull();
+ await userEvent.type(screen.getByLabelText('Decision rationale'),'Document source defect');
+ await userEvent.selectOptions(screen.getByLabelText('Disposition'),'data_defect');
+ const close=screen.getByRole('button',{name:'Close case'});
+ expect(close).toBeDisabled();
+ s.value.deep_summary={identifiers:{status:'data_defect'},volume:{status:'explained'}};
+ s.value.deep_verified=true;
+ await userEvent.click(screen.getByRole('button',{name:'Reload case'}));
+ await screen.findByText('Latest case version 1 loaded.');
+ expect(screen.queryByRole('option',{name:'no issue'})).toBeNull();
+ await userEvent.selectOptions(screen.getByLabelText('Disposition'),'data_defect');
+ expect(close).toBeEnabled();
 });

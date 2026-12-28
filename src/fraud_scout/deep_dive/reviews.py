@@ -24,6 +24,7 @@ class Start(_Strict):
     line_id: LineId
     reviewers: list[Account] = Field(min_length=2, max_length=2)
     adjudicator: Account
+    replaces_round_id: Token | None = None
 
 
 class Opinion(_Strict):
@@ -43,6 +44,8 @@ class Decision(_Strict):
     question_id: Literal['identifiers', 'volume']
     outcome: Finding | Literal['reporting_defect']
     citation: Token | None
+    review_round_ids: list[Token] = Field(default_factory=list,max_length=100)
+    claim_roots: list[LineId] = Field(default_factory=list,max_length=100)
     rationale: Text
     contrary: Text
     indicator: Literal['dated_alteration', 'repeated_after_warning'] | None = None
@@ -117,22 +120,34 @@ def _material(context, line_id):
                 assessment_id=assessment['assessment_id'], material=neutral)
 
 
-def _live(item, context):
+def _same_material(item, context):
     try:
-        if item['basis'] != _material(context, item['line_id']):
-            return False
-        return all(_binding(resolve_person(context['settings'], b['sub'])) == b
-                   for b in [*item['participants'], item['adjudicator']])
-    except (Forbidden, ValueError):
+        return item['basis'] == _material(context, item['line_id'])
+    except ValueError:
         return False
 
 
-def invalidate(state, now):
+def _current_people(item, context):
+    try:
+        return all(_binding(resolve_person(context['settings'], b['sub'])) == b
+                   for b in [*item['participants'], item['adjudicator']])
+    except Forbidden:
+        return False
+
+
+def _live(item, context):
+    return _same_material(item, context) and _current_people(item, context)
+
+
+def invalidate(state, now, *, question=None, source=None):
     """Retire dependent decisions on correction. Never disclose abandoned first passes."""
     for item in state.get('reviews', []):
-        if item['retired_at'] is None:
+        if item['retired_at'] is None and (not source or source in item['basis']['sources']):
             item['retired_at'] = now.isoformat()
-    state['decisions'] = {}
+    if question is None:
+        state['decisions'] = {}
+    else:
+        state.get('decisions',{}).pop(question,None)
 
 
 def _available(material):
@@ -152,16 +167,42 @@ def _start(state, command, now, context):
     rounds = state.setdefault('reviews', [])
     if len(rounds) >= 100:
         raise ValueError('Review history reached its limit')
-    if any(not r['retired_at'] and (not r['disclosed_at'] or r['line_id'] == command.line_id) for r in rounds):
+    previous = None
+    if command.replaces_round_id:
+        if blind(state, context):
+            raise Forbidden('Only an unblinded assignee may replace a stale review')
+        previous = next((r for r in rounds if r['round_id'] == command.replaces_round_id), None)
+        if (not previous or previous['retired_at'] or previous['line_id'] != command.line_id
+                or _current_people(previous, context) or not _same_material(previous, context)):
+            raise ValueError('Restart only a stale review of the same current evidence')
+    if any(r is not previous and not r['retired_at']
+           and (not r['disclosed_at'] or r['line_id'] == command.line_id) for r in rounds):
         raise ValueError('Finish the pending review or select a different examined line')
+    from fraud_scout.automation.routing import eligible, policy
+    if policy(context['settings']):
+        for sub in [*command.reviewers, command.adjudicator]:
+            eligible(context['settings'],context['case'],state,sub,reviewer=True)
     people = [_binding(resolve_person(context['settings'], sub))
               for sub in [*command.reviewers, command.adjudicator]]
     if len({b['person_id'] for b in people}) != 3:
         raise Forbidden('Choose two distinct reviewers and a separate adjudicator')
     basis = _material(context, command.line_id)
-    rounds.append(dict(round_id=str(uuid4()), line_id=command.line_id, basis=basis,
+    replacement = dict(round_id=str(uuid4()), line_id=command.line_id, basis=basis,
                        participants=people[:2], adjudicator=people[2], started_at=now.isoformat(),
-                       disclosed_at=None, retired_at=None, opinions=[], resolutions=[]))
+                       disclosed_at=None, retired_at=None, opinions=[], resolutions=[])
+    if previous:
+        # Retire only after validation. The old participant bindings and sealed votes stay intact.
+        previous['retired_at'] = now.isoformat()
+        replacement['replaces_round_id'] = previous['round_id']
+        decisions = state.get('decisions', {})
+        finding = decisions.get('volume', {})
+        supporting = finding.get('review_round_ids')
+        if (previous['disclosed_at'] and finding.get('outcome') in ('supported_service', 'billing_error')
+                and (not supporting or previous['round_id'] in supporting)):
+            del decisions['volume']
+            if 'questions' in state:
+                state['questions']['volume'].update(status='contested', citation=None)
+    rounds.append(replacement)
 
 
 def _submit(state, command, now, context):
@@ -201,6 +242,33 @@ def _submit(state, command, now, context):
             item['disclosed_at'] = now.isoformat()
 
 
+def _support(state, context, outcome, citation, ids, roots):
+    # A pre-upgrade client may omit the ID only when exactly one active line exists.
+    active = [r for r in state.get('reviews', []) if not r['retired_at']]
+    if not ids and len(active)==1:
+        ids=[active[0]['round_id']]
+    selected=[r for r in active if r['round_id'] in ids]
+    lines=[r['line_id'] for r in selected]
+    if (not selected or len(selected)!=len(ids) or (roots and sorted(roots)!=sorted(lines))):
+        raise ValueError('Identify exact supporting line reviews')
+    for item in selected:
+        projected=_round(item,context)
+        if (projected['status']!='resolved' or projected['outcome']!=outcome
+                or citation not in item['basis']['sources'].values()):
+            raise ValueError('The cited edition and outcome must match each selected line review')
+    return selected
+
+
+def _editions(context, selected, citation):
+    versions={}
+    for name,ref in context['active'].items():
+        edition=ref.edition()
+        if edition.evidence_id==citation or any(name in r['basis']['sources'] for r in selected):
+            versions[name]=dict(evidence_id=edition.evidence_id,digest=edition.payload_hash,
+                                source_version=edition.version,finding_id=edition.finding_id)
+    return versions
+
+
 def _decide(state, decision, now, context):
     key = decision.question_id
     sources = {ref.edition().evidence_id: ref for ref in context['active'].values() if ref.question_id == key}
@@ -214,11 +282,17 @@ def _decide(state, decision, now, context):
             raise ValueError('Document independent, dated conduct evidence and contrary findings')
     elif decision.indicator or decision.indicator_date:
         raise ValueError('Reserve conduct indicators for authorized investigation')
+    selected=[]
     if decision.outcome in ('supported_service', 'billing_error'):
-        rounds = project(state, context)['rounds']
-        if not any(r['status'] == 'resolved' and r['outcome'] == decision.outcome for r in rounds):
-            raise ValueError('This service decision requires a current independent finding')
-    state.setdefault('decisions', {})[key] = decision.model_dump() | dict(at=now.isoformat())
+        selected=_support(state,context,decision.outcome,decision.citation,
+                          decision.review_round_ids,decision.claim_roots)
+    elif decision.review_round_ids or decision.claim_roots:
+        raise ValueError('Only service findings can cite line reviews')
+    state.setdefault('decisions', {})[key] = decision.model_dump() | dict(
+        at=now.isoformat(),finding_id=key,review_round_ids=[r['round_id'] for r in selected],
+        claim_roots=[r['line_id'] for r in selected],
+        rules={r['line_id']:r['basis']['material']['rule_version'] for r in selected},
+        editions=_editions(context,selected,decision.citation))
 
 
 def change(state, action, params, now, context):
@@ -312,6 +386,17 @@ def ready(state, context):
     for question, decision in decisions.items():
         if decision['outcome'] == 'missing_evidence' or sources.get(decision['citation']) != question:
             return False
+        if decision['outcome'] in ('supported_service','billing_error'):
+            if not decision.get('review_round_ids') or not decision.get('claim_roots'):
+                return False
+            try:
+                selected=_support(state,context,decision['outcome'],decision['citation'],
+                                  decision['review_round_ids'],decision['claim_roots'])
+            except ValueError:
+                return False
+            if (_editions(context,selected,decision['citation']) != decision.get('editions') or
+                    {r['line_id']:r['basis']['material']['rule_version'] for r in selected} != decision.get('rules')):
+                return False
     for item in state.get('reviews', []):
         if item['retired_at']:
             continue
@@ -328,11 +413,18 @@ def project(state, context):
     assigned = _assigned(context)
     actor = _binding(context['identity'])
     visible = []
-    for item in state.get('reviews', []):
+    rounds = state.get('reviews', [])
+    pending = {r['round_id'] for r in rounds if not r['disclosed_at'] and not r['retired_at']}
+    may_restart = assigned and not hidden and context['case']['state'] != 'closed' and len(rounds) < 100
+    for item in rounds:
         if hidden and (item['disclosed_at'] or item['retired_at']):
             continue
         if assigned or actor in item['participants'] or (item['disclosed_at'] and actor == item['adjudicator']):
-            visible.append(_round(item, context))
+            row = _round(item, context)
+            if (may_restart and row['status'] == 'stale' and not pending - {row['round_id']}
+                    and _same_material(item, context)):
+                row['can_restart'] = True
+            visible.append(row)
 
     result = dict(rounds=visible, eligible_lines=[], sources=[], totals=None, decisions={}, urgent=[])
     if hidden:

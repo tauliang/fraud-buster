@@ -32,6 +32,111 @@ def submit(e,s,c,r,sub,outcome='explained',**changes):
     return submit_independent_review(e['db'],c['case_id'],r['round_id'],actor(e,sub,['reviewer']),body,settings=s),body
 
 
+
+def viewer_round(e, c, sub, role='reviewer'):
+    url = f"/v1/cases/{c['case_id']}/independent-reviews"
+    response = e['client'].get(url, headers={'Authorization':'Bearer '+e['token'](**actor(e, sub, [role]))})
+    assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
+    return response.json()['rounds'][0]
+
+
+def test_first_pass_queue_only_lists_the_current_accounts_own_unfinished_work(trusted, provider_input):
+    e, settings, path = trusted
+    c = reviewing(e, provider_input)
+    r = start(e, settings, c)
+
+    def queue(sub, role='reviewer', status=200, **changes):
+        who = actor(e, sub, [role]) | changes
+        response = e['client'].get('/v1/cases?view=first-pass',
+            headers={'Authorization':'Bearer '+e['token'](**who)})
+        assert response.status_code == status
+        if status == 200:
+            assert response.headers['cache-control'] == 'no-store'
+            page = response.json()
+            assert page['total'] == len(page['items'])
+            for item in page['items']:
+                assert set(item)=={'case_id','version','title','state','assignee','priority','disposition'}
+            return [item['case_id'] for item in page['items']]
+
+    assert queue('r1') == queue('r2') == [c['case_id']]
+    assert queue('r1',data_scopes=[]) == queue('alias') == queue('r3') == []
+    queue('r1',role='analyst',status=403)
+    queue('unknown',status=403)
+    submit(e, settings, c, r, 'r1')
+    assert queue('r1') == []
+    assert queue('r2') == [c['case_id']]
+    entries = json.loads(path.read_text())
+    for person in entries['bindings']:
+        if person['sub']=='r2':
+            person['revision']='2'
+    path.write_text(json.dumps(entries))
+    assert queue('r2') == []
+    new = start(e, settings, current(e,c), reviewers=['r1','r3'])
+    assert queue('r2') == []
+    assert queue('r1') == queue('r3') == [c['case_id']]
+    submit(e, settings, c, new, 'r1')
+    submit(e, settings, c, new, 'r3')
+    assert queue('r1') == queue('r3') == []
+
+
+def test_sealed_action_is_account_specific_and_never_exported(trusted, provider_input, monkeypatch):
+    import fraud_scout.cases.independent as module
+    e, s, _ = trusted
+    c = reviewing(e, provider_input)
+    r = start(e, s, c)
+
+    def no_opinions(*args):
+        raise AssertionError('A sealed review must not read opinion rows')
+
+    with monkeypatch.context() as check:
+        check.setattr(module, '_opinions', no_opinions)
+        first = viewer_round(e, c, 'r1')
+        assert first['viewer_action'] == 'submit'
+        assert first == viewer_round(e, c, 'r2')
+        neutral = {k:v for k,v in first.items() if k != 'viewer_action'}
+        assert not {'participants', 'submissions', 'slot', 'agreement', 'resolutions'} & neutral.keys()
+        assert neutral == viewer_round(e, c, 'alias') == viewer_round(e, c, 'r3')
+        assert neutral == viewer_round(e, c, 'r1', 'analyst') == viewer_round(e, c, 'unknown')
+        who = actor(e, 'r1', ['reviewer'])
+        assert 'viewer_action' not in independent_review_view(e['db'], c['case_id'], who, settings=s)['rounds'][0]
+        job = request_export(e['db'], c['case_id'], who, current(e, c)['version'], settings=s)
+        basis = e['db'].execute('SELECT basis FROM export_job WHERE job_id=%s', (job['job_id'],)).fetchone()[0]
+        assert 'viewer_action' not in json.dumps(basis)
+    submit(e, s, c, r, 'r1')
+    assert viewer_round(e, c, 'r1') == neutral
+    assert viewer_round(e, c, 'r3') == neutral
+    assert viewer_round(e, c, 'r2') == first
+    submit(e, s, c, r, 'r2')
+    assert 'viewer_action' not in viewer_round(e, c, 'r3')
+
+
+def test_only_distinct_third_reviewer_can_act_on_open_disagreement(trusted, provider_input, monkeypatch):
+    import fraud_scout.cases.independent as module
+    e, s, _ = trusted
+    c = reviewing(e, provider_input)
+    r = start(e, s, c)
+    submit(e, s, c, r, 'r1')
+    submit(e, s, c, r, 'r2', outcome='data_defect')
+    assert viewer_round(e, c, 'r3')['viewer_action'] == 'adjudicate'
+    for sub in ('r1', 'r2', 'alias', 'reviewer', 'unknown'):
+        assert 'viewer_action' not in viewer_round(e, c, sub)
+    assert 'viewer_action' not in viewer_round(e, c, 'r3', 'analyst')
+    who = actor(e, 'r3', ['reviewer'])
+    def resolve(status):
+        body = dict(command_id=str(uuid4()), expected_version=current(e, c)['version'], status=status,
+                    outcome='data_defect', rationale='Synthetic record', evidence_refs=[c['provider_refs'][0]['bundle_id']])
+        resolve_disagreement(e['db'], c['case_id'], r['round_id'], who, body, settings=s)
+    resolve('unresolved')
+    assert viewer_round(e, c, 'r3')['viewer_action'] == 'adjudicate'
+    with monkeypatch.context() as capped:
+        capped.setattr(module, 'MAX_RESOLUTIONS', 1)
+        assert 'viewer_action' not in viewer_round(e, c, 'r3')
+        with pytest.raises(IdempotencyConflict):
+            resolve('resolved')
+    resolve('resolved')
+    assert 'viewer_action' not in viewer_round(e, c, 'r3')
+
+
 def test_pending_concealment_frozen_export_and_latest_second_submit(trusted,provider_input):
     from test_records import execute
     e,s,_=trusted;c=reviewing(e,provider_input)
@@ -67,6 +172,7 @@ def test_alias_missing_identity_stale_and_material_invalidation(trusted,provider
     with pytest.raises(StaleVersion):submit(e,s,c,r,'r2',expected_version=c['version'])
     c=command(e,current(e,c),'add_note',note='Material correction')
     with pytest.raises(IdempotencyConflict):submit(e,s,c,r,'r2')
+    assert 'viewer_action' not in viewer_round(e, c, 'r2')
     assert submit_independent_review(e['db'],c['case_id'],r['round_id'],actor(e,'r1',['reviewer']),b,settings=s)==ack
     assert 'submissions' not in independent_review_view(e['db'],c['case_id'],actor(e),settings=s)['rounds'][0]
 
@@ -119,6 +225,7 @@ def test_first_binding_rechecked_before_second_submission(trusted,provider_input
         if change=='alias' and b['sub']=='r2':b['person_id']='p1'
     path.write_text(json.dumps(entries))
     with pytest.raises(Forbidden):submit(e,s,c,r,'r2')
+    assert 'viewer_action' not in viewer_round(e, c, 'r2')
     view=independent_review_view(e['db'],c['case_id'],actor(e),settings=s)['rounds'][0]
     assert 'submissions' not in view and not view['qualified']
 

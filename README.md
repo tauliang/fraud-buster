@@ -2,7 +2,7 @@
 
 **Which changes in Medicaid billing deserve a closer look, and what evidence would resolve them?** Fraud Scout helps program integrity analysts trace unusual billing patterns to the public HHS records behind them, test alternative explanations and document what to request next.
 
-[Executive brief](docs/EXECUTIVE_BRIEF.md) · [Six-page decision memo](docs/SIX_PAGER.pdf) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
+[Executive brief](docs/EXECUTIVE_BRIEF.md) · [Six-page decision memo](docs/SIX_PAGER.pdf) · [Analyst workflow](docs/runbooks/analyst-workflow.md) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
 
 ## Watch a case review
 
@@ -10,6 +10,7 @@ These demos use historical HHS Medicaid data and simulated analyst actions. You 
 
 | Demo | Length | What you'll see |
 | --- | ---: | --- |
+| [Exception-driven investigation](docs/automation/demo/Exception-Driven.mp4) | 3:21 | See how the [masked 97530 and 97110 replay](docs/automation/demo/README.md) prepares evidence and unsent requests, flags missing support and preserves human decisions. Separate simulations cover corrections, duplicate review and disagreement. |
 | [Fraud Intelligence III](docs/playbook/demo/Fraud-Intelligence-III.mp4) | 6:11 | Discover 97110 from the 97530 lead. Check why 5,315 of 5,363 lines lack servicing IDs, compare other billers and prepare an unsent request for both codes. [Transcript and verification](docs/playbook/demo/Fraud-Intelligence-III.md) · [Captions](docs/playbook/demo/Fraud-Intelligence-III.vtt) |
 | [97530 Deep Dive](docs/playbook/demo/97530-Deep-Dive.mp4) | 7:38 | See why the real Medicaid lead remains open. Compare a reporting correction with an independently checked billing error in separate simulations. [Transcript and verification](docs/playbook/demo/97530-Deep-Dive.md) · [Captions](docs/playbook/demo/97530-Deep-Dive.vtt) |
 | [Fraud Playbook II](docs/playbook/demo/Case-Worklist-Demo_20261219.mp4) | 6:17 | Trace a billing surge that coincided with missing servicing IDs, inspect a lead the 6× rule would drop and follow the evidence through independent review. [Chapters and transcript](docs/playbook/demo/Case-Worklist-Demo_20261219.md) |
@@ -36,7 +37,7 @@ For one billing provider, the median monthly count of released claim lines for s
 | [Sustained growth in 2018–2023](docs/implementation/1210_ACCEPTANCE.md#real-source-execution) | 73,466 windows | A billing identifier can appear in several nine-month windows. There were 16,324 distinct billing identifiers. |
 | [Cases checked against the original data](docs/implementation/EPIC93.md#verification-status) | 24 of 24 | Two rankings selected examples for the walkthrough. Repeating the import preserved the cases and their history. |
 
-**Proposed next step** — sponsor a controlled retrospective evaluation. No independent human review rounds have been completed for the demonstration cases. The sample cannot establish a detection rate, financial loss or savings. The [separate network analysis](docs/implementation/1210_ACCEPTANCE.md#current-full-data-attempt) stopped at its graph limit. No fraud ring has been established. Fraud Scout is an independent project. No HHS or CMS endorsement is implied.
+**Proposed next step** — sponsor a controlled retrospective evaluation. No independent human review rounds have been completed for the demonstration cases. The sample cannot establish a detection rate, financial loss or savings. The [original network analysis](docs/implementation/1210_ACCEPTANCE.md#current-full-data-attempt) stopped at its graph limit. A [separate replay](docs/intelligence/NETWORK.md) processed the blocked 10,335-node neighborhood. The broader campaign remains incomplete. No evidence links that neighborhood to the 97530 case or establishes a fraud ring. Fraud Scout is an independent project. No HHS or CMS endorsement is implied.
 
 ## What the Fraud Playbook adds
 
@@ -54,7 +55,7 @@ The [review study](docs/playbook/REVIEW.md) will compare independently supported
 
 ## Original case worklist chapters
 
-The [original recording in PR #94](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) requires repository access. The current demo opens directly on **All authorized cases**.
+The [original recording in PR #94](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) requires repository access. The [24-case historical demonstration](docs/runbooks/REAL_DATA_DEMO.md#browser-walkthrough-and-recording) opens on **All authorized cases**. In the fictional demo, start on **Leads** or choose **Cases** to see **Assigned to me**.
 
 | Time | What to look for |
 | --- | --- |

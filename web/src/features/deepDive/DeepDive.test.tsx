@@ -1,5 +1,5 @@
 import {ledger} from "../../test/ledger";
-import {render,screen} from '@testing-library/react';
+import {render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {it,expect,vi} from 'vitest';
 import {setup} from '../../test/deep';
@@ -47,4 +47,60 @@ it('keeps simulated denominators separate until matching growth evidence is link
  render(<DeepDive caseId="three" version={1}/>);
  expect(await screen.findByText('Simulated payments and reviews')).toBeVisible();
  expect(screen.getByText(/needs growth evidence/)).toBeVisible();
+});
+
+const related={
+  digest:'v1',latest:'v1',linked:null,superseded:false,pairs:[],
+  provider:{status:'unavailable',cutoff:'2026-12-20',requests:[],limitations:[],events:[],comparisons:[]},
+};
+const reports={recommendation:null,exports:[],followup:[]};
+it('moves keyboard focus only to available steps and preserves the case route and unsaved work',async()=>{
+  const user=userEvent.setup();
+  window.history.replaceState(null,'','/#cases/one');
+  const data={...fixture(),related,payments:ledger,clinical:{sample:null,outcomes:[],summary:null},reports};
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json(data)));
+  render(<DeepDive caseId="one" version={1}/>);
+  const nav=await screen.findByRole('navigation',{name:'97530 investigation steps'});
+  expect(nav).toHaveTextContent(/case controls for assignment and closure/);
+  expect(screen.getByText(/No additional code/)).toBeVisible();
+  const steps=within(nav).getAllByRole('button');
+  expect(steps.map(b=>b.textContent)).toEqual([
+    'Published lines','Questions','Evidence requests','Payments','Clinical sample','Line review','Drafts and follow-up',
+  ]);
+  await user.click(screen.getByText(/Where did/));
+  const note=screen.getAllByLabelText('Reason and next step')[0];
+  await user.clear(note);
+  await user.type(note,'Check the source.');
+  for(const step of steps){
+    step.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('group',{name:step.textContent!})).toHaveFocus();
+    expect(step.getAttribute('aria-controls')).toBe(document.activeElement?.id);
+  }
+  expect(screen.getAllByLabelText('Reason and next step')[0]).toHaveValue('Check the source.');
+  expect(window.location.hash).toBe('#cases/one');
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('opens the code comparison and does not advertise unavailable question or report panels',async()=>{
+  const data=fixture() as any;
+  const months=data.source.months.map((month:object)=>({...month,follow_up:false}));
+  const pair={episode:'first',series:['97530','97110'].map(code=>({code,months,median:78.5,pattern:'partial_loss',recovery:null})),
+    comparison:{peers:{both_complete:null,both_growth:null,suppressed:true},published_codes:2,complete_codes:2,
+      controls:{complete:0,full_surge:0,surge_lines:0,surge_usable:0,incomplete_codes:0,incomplete_surge_missing:0}}};
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json({...data,investigation:null,related:{...related,pairs:[pair]}})));
+  render(<DeepDive caseId="one" version={1}/>);
+  const nav=await screen.findByRole('navigation',{name:'97530 investigation steps'});
+  expect(within(nav).getAllByRole('button').map(b=>b.textContent)).toEqual(['Published lines','Compare codes','Line review']);
+  await userEvent.click(within(nav).getByRole('button',{name:'Compare codes'}));
+  expect(screen.getByRole('group',{name:'Compare codes'})).toHaveFocus();
+  expect(screen.getByRole('region',{name:'Related billing changes'})).toBeVisible();
+});
+it('exposes only independent review when restricted, even if other data is populated',async()=>{
+  const data={...fixture(),restricted:true,related,payments:ledger,reports};
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json(data)));
+  render(<DeepDive caseId="one" version={1}/>);
+  expect(await screen.findByRole('region',{name:'Independent review'})).toBeVisible();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  expect(screen.queryByText(/case controls|No additional code|Billing rose|Two questions|Restricted evidence|Simulated payments|Recommendation and exports/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Record a decision/)).not.toBeInTheDocument();
 });

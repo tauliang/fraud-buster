@@ -1,0 +1,7 @@
+# Reviewing a cited draft
+
+Open a cited exhibit to check the claim and publication date. The fixed template distinguishes monthly observations, calculations, contrary evidence, unresolved questions, unsent requests and limits. Compare the proposed and edited next step. Edits select vetted wording so they cannot introduce unsupported figures, identifiers or citations. Reject the draft if the choices are inappropriate. Attestation records internal wording only. It neither approves the case nor sends anything.
+
+The [existing trial](../playbook/DRAFTS.md) is optional and disabled by default. Eligibility requires independent disclosure and a current exhibit approval. The local adapter receives two counts and may choose one question. No generated prose is rendered. Unapproved, invalid and timed-out attempts fall back to the same verified template, with the reason recorded. An unverified packet itself cannot produce a brief. Never show a draft or the model suggestion to a blinded first-pass reviewer.
+
+The review endpoint binds each internal decision to the locked case version, packet digest and authenticated assignee. Review time counts focused, visible seconds while the control is open. It is a workload proxy, not independently measured active investigator time. Corrections count a change from the initial next step. Report preparation counts eligible verified drafts divided by eligible packets before any approval. The target is 90%. An unavailable model does not change this denominator.

@@ -88,7 +88,11 @@ def examine(state, command, now, context):
 
 def apply(state, command, now, context):
     try:
-        if command.action == "link_pair":
+        if command.action == "payment_disposition":
+            from fraud_scout.automation.payments import record
+            record(state, command.parameters, now, context)
+            reviews.invalidate(state, now)
+        elif command.action == "link_pair":
             if not comparison.link(state, context["comparison"], command.parameters):
                 return False
             reviews.invalidate(state, now)
@@ -111,11 +115,11 @@ def apply(state, command, now, context):
                 return False
             state["requests"] = requests
             if command.parameters["status"] == "received":
-                reviews.invalidate(state, now)
+                source_type = context["catalog"][command.parameters["evidence_id"]].source_type
+                reviews.invalidate(state, now, question=command.parameters["question_id"], source=source_type)
                 q = state["questions"][command.parameters["question_id"]]
                 if q["citation"]:
                     q.update(status="contested", citation=None)
-                source_type = context["catalog"][command.parameters["evidence_id"]].source_type
                 if source_type in {"claims","growth"}:
                     state.pop("sample",None)
                     state.pop("outcomes",None)
@@ -164,6 +168,14 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
         now = settings.get("dive_clock", lambda: datetime.now(UTC))()
         state.setdefault("requests", registry.draft_requests(case["assignee"]))
         registry.require_scopes(person, state["requests"])
+        from fraud_scout.automation.routing import eligible, policy
+        if policy(settings):
+            eligible(settings,case,state,person.sub,reviewer=bool(command and command.action in
+                     {'review_vote','review_adjudicate'}))
+        if command and command.action=='review_start' and policy(settings):
+            from fraud_scout.automation.routing import check_reviewers
+            selection = reviews.Start.model_validate(command.parameters)
+            check_reviewers(cur,settings,case,selection.reviewers)
         editable = case["assignee"] == person.sub and case["state"] != "closed"
         context = dict(identity=resolve_person(settings,person.sub), case=case, person=person,
                        settings=settings, proof=proof)
@@ -199,6 +211,10 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
                 raise ValueError("Export uses saved case data only")
             reports.freeze(cur, state, context, now)
         elif command and (superseded or apply(state, command, now, context)):
+            if command.action=="request" and command.parameters.get("status")=="received":
+                from fraud_scout.automation.reassessment import receipt
+                receipt(cur,case,state,context["catalog"][command.parameters["evidence_id"]],
+                        person.sub,settings,now)
             cur.execute("INSERT INTO dive_revision(case_id,version,actor,action,payload) VALUES(%s,%s,%s,%s,%s)",
                         (case_id, case["version"]+1, person.sub, command.action, Jsonb(state)))
             if command.action not in {"approve","milestone","recommend"}:

@@ -2,7 +2,7 @@
 
 ## Navigation and context
 
-Primary navigation: Data health, Leads, Providers, Cases, Runs. Maintain a visible analytical snapshot selector with source coverage and release dates. Cases instead show their own pinned evidence snapshots. Switching global context does not alter an open case; the user can explicitly inspect a newer related signal alongside the original.
+See the [analyst workflow](../runbooks/analyst-workflow.md) for the operating procedure. **Data health** and **Leads** cover release quality and signals. **Providers**, **Provider dossiers** and **Clusters** cover relationships, individual evidence and group evidence. **Cases** holds assigned work, first passes and readiness requests. **Runs** and **Link review** serve operational and identity review tasks. The analytical snapshot selector changes exploration. Open cases retain their pinned evidence.
 
 Use words and icons together for status. Distinguish a completed analysis with no signals, unavailable history, blocked capability, failed execution and partial results. Every count states its unit and denominator. Do not display an aggregate dollar total across HCPCS and NDC.
 
@@ -14,9 +14,9 @@ Operator actions such as retry and policy activation are permission-controlled. 
 
 ## Lead queue
 
-Provide queue tabs for source issues, analytical anomalies and status reconciliation. Filters include snapshot, rule, provider role, code/cohort, observation interval and eligibility. The table displays subject/role, trigger description, observation window, coverage, priority factors, evidence status and related-case count. Queue ordering follows the versioned detection contract.
+The analyst chooses source issues, analytical anomalies or status reconciliation. The anomaly queue groups windows by lead family and supports rule and provider NPI filters within a snapshot. Each row identifies a provider, role, code, observation window and eligibility.
 
-Group overlapping growth signals under their lead family with an expandable list of windows. The group summary states the number of individual signals and chosen representative; attaching a case requires selecting actual signal IDs. Do not replace old instances with the newest one.
+**Inspect** loads the evidence and related cases for one window. This avoids querying every row on the page and keeps the relationship to the selected signal explicit. Returning to the lead list restores keyboard focus. A change of page, tab, filter or snapshot clears the selection. Case creation pins the selected signal ID. Code and dates identify a new signal case in the worklist, with a short case ID to distinguish repeated titles.
 
 Pagination pins snapshot and filters. Loading preserves filter context. A server failure offers retry; it does not render an empty queue. A genuinely empty completed result states the evaluated population and coverage. A blocked result shows missing prerequisites and any independently available screens.
 
@@ -30,17 +30,19 @@ Provider history is role-aware. Show source observations, reference observation 
 
 ## Case workspace
 
-The case header shows state, assignee, version and evidence basis. Tabs contain attached signals, evidence, review notes, decision and audit history. Notes can reference a source row, exhibit or external document. Separate factual observation, interpretation and evidence request fields to help reviewers assess assertions.
+The queue keeps filters and paging in memory across tab changes. **Assigned to me** tracks ownership. **My first passes** lists a reviewer's outstanding case-wide assignments. **Awaiting review** contains submitted readiness requests. Both review queues use the in-review state. Opening a row preserves the case URL across section jumps and **Back to worklist**. Signing out clears local drafts and filters.
 
-Case actions follow [the service transition table](API_AND_CASE_SERVICE.md). Closure requires a disposition and rationale. Readiness shows the frozen basis awaiting a second reviewer. A material edit clearly invalidates an earlier approval. Export readiness does not imply an external referral has been sent.
+The workspace displays the current state, owner, urgency, version and disposition. Role and state determine the next step. Keyboard-accessible buttons move focus to the pinned evidence, requests, provider assessments, first passes, notes, decision, audit history and exports as applicable. Separate 97530 navigation remains inside the investigation.
 
-Optimistic conflict handling: preserve the analyst's unsaved draft, fetch the latest case, display what changed and let the analyst reapply the command deliberately. Never silently overwrite a competing decision or automatically retry a state transition with a new version. Drafts are not evidence until saved; shared deployment drafts should avoid unrestricted browser persistence of sensitive notes.
+Case actions follow [the service transition table](API_AND_CASE_SERVICE.md). Enter a fresh rationale for each action. An acknowledged save clears the submitted rationale. A lost response can be retried with the original identifier and payload. A version conflict requires an explicit reload and comparison. Only an eligible editor may reapply the original review note. Reconsider a stale disposition, assignment or approval against current evidence.
+
+Closure requires a deliberate disposition. A duplicate references a different authorized case. The 97530 workflow also requires verified findings for both questions. Provider readiness requires current qualified independent review and a verified person. The server rechecks access, identities and the frozen basis on write. Approval and export do not send a referral.
 
 ## Runs and exports
 
 A run view shows durable request ID, resolved revisions/configuration, stage, evaluation outcomes and result snapshot. Progress reflects completed assets/partitions, not a fabricated overall percentage. Retry creates or attaches an execution attempt with the same resolved inputs; changing configuration makes a new request.
 
-Export view lists pinned case version, included bundles, hash verification, completion state and download expiry. Failed packaging shows an actionable error. A case edited during packaging displays that the export represents an earlier version and offers a new export command.
+The export panel shows the pinned case version, job status and verification result. Downloads require authentication. Failed packaging shows an actionable error. A case edited during packaging displays that the export represents an earlier version and offers a new export command.
 
 ## Accessibility and UI verification
 

@@ -81,3 +81,99 @@ it('prefills explicitly, protects existing drafts and never records a suggestion
  expect(screen.getByLabelText('Requested records')).toHaveValue(draft.records);
  expect(props.onCommand).not.toHaveBeenCalled();
 });
+
+it.each([
+ ['draft',['draft','requested','unavailable']],
+ ['requested',['requested','received','unavailable']],
+ ['received',['received','resolved','unavailable']],
+ ['unavailable',['unavailable','requested']],
+ ['resolved',['resolved','requested']],
+] as const)('shows valid next steps from %s and allows same-status edits',async(status,choices)=>{
+ const item={...record,status,response_ids:['received','resolved'].includes(status)?[supplement.supplement_id]:[]};
+ const onCommand=vi.fn();
+ render(<EvidenceRequests caseId="case" requests={[item]} supplements={[supplement]} canEdit disabled={false} scopes={[scope]} onCommand={onCommand}/>);
+ const select=screen.getByLabelText<HTMLSelectElement>('Request status for Who adjudicated?');
+ expect([...select.options].map(o=>o.value)).toEqual(choices);
+ const save=screen.getByRole('button',{name:'Update request'});
+ expect(save).toBeDisabled();
+ await userEvent.type(screen.getByLabelText('Due date for Who adjudicated?'),'2027-01-02');
+ await userEvent.click(save);
+ expect(onCommand).toHaveBeenCalledWith('update_evidence_request',expect.objectContaining({status,due_date:'2027-01-02'}));
+});
+
+it('shows how to get a response before marking the request received',async()=>{
+ const props={caseId:'case',requests:[record],canEdit:true,disabled:false,scopes:[scope],onCommand:vi.fn()};
+ const {rerender}=render(<EvidenceRequests {...props} supplements={[]}/>);
+ await userEvent.selectOptions(screen.getByLabelText('Request status for Who adjudicated?'),'received');
+ const save=screen.getByRole('button',{name:'Update request'});
+ expect(save).toBeDisabled();
+ expect(save).toHaveAccessibleDescription(/Attach a supplemental record/);
+ rerender(<EvidenceRequests {...props} supplements={[supplement]}/>);
+ expect(save).toHaveAccessibleDescription(/Link at least one response/);
+ await userEvent.click(screen.getByLabelText('Link response: Later context'));
+ expect(save).toBeEnabled();
+ await userEvent.clear(screen.getByLabelText('Owner for Who adjudicated?'));
+ expect(save).toBeDisabled();
+ expect(save).toHaveAccessibleDescription(/owner/);
+});
+
+it('prevents reusing a prior outcome automatically when reopening a resolved request',async()=>{
+ const item={...record,status:'resolved',response_ids:[supplement.supplement_id],outcome_reason:'Records complete'};
+ const onCommand=vi.fn();
+ render(<EvidenceRequests caseId="case" requests={[item]} supplements={[supplement]} canEdit disabled={false} scopes={[scope]} onCommand={onCommand}/>);
+ expect(screen.getByText('Outcome: Records complete')).toBeVisible();
+ await userEvent.selectOptions(screen.getByLabelText('Request status for Who adjudicated?'),'requested');
+ const save=screen.getByRole('button',{name:'Update request'});
+ expect(save).toBeDisabled();
+ expect(save).toHaveAccessibleDescription(/reopen/);
+ await userEvent.type(screen.getByLabelText('Outcome reason for Who adjudicated?'),'Correction received');
+ await userEvent.click(save);
+ expect(onCommand).toHaveBeenCalledWith('update_evidence_request',expect.objectContaining({status:'requested',outcome_reason:'Correction received'}));
+});
+
+it('accepts an explicit reason for unavailability and never submits a no-op',async()=>{
+ const item={...record,status:'draft'};
+ const onCommand=vi.fn();
+ render(<EvidenceRequests caseId="case" requests={[item]} supplements={[supplement]} canEdit disabled={false} scopes={[scope]} onCommand={onCommand}/>);
+ const save=screen.getByRole('button',{name:'Update request'});
+ await userEvent.click(screen.getByLabelText('Link response: Later context'));
+ expect(save).toBeEnabled();
+ await userEvent.click(screen.getByLabelText('Link response: Later context'));
+ await userEvent.click(save);
+ expect(onCommand).not.toHaveBeenCalled();
+ await userEvent.selectOptions(screen.getByLabelText('Request status for Who adjudicated?'),'unavailable');
+ expect(save).toBeDisabled();
+ expect(save).toHaveAccessibleDescription(/unavailable/);
+ await userEvent.type(screen.getByLabelText('Outcome reason for Who adjudicated?'),'Source retired');
+ await userEvent.click(save);
+ expect(onCommand).toHaveBeenCalledWith('update_evidence_request',expect.objectContaining({status:'unavailable',outcome_reason:'Source retired'}));
+});
+
+it('preserves prior reasons on edits and detects response changes even with the same count',async()=>{
+ const second={...supplement,supplement_id:'c'.repeat(64),title:'Correction'};
+ const item={...record,status:'unavailable',outcome_reason:'Source absent',response_ids:[supplement.supplement_id]};
+ const onCommand=vi.fn();
+ render(<EvidenceRequests caseId="case" requests={[item]} supplements={[supplement,second]} canEdit disabled={false} scopes={[scope]} onCommand={onCommand}/>);
+ const save=screen.getByRole('button',{name:'Update request'});
+ await userEvent.type(screen.getByLabelText('Outcome reason for Who adjudicated?'),'Source absent');
+ expect(save).toBeDisabled();
+ await userEvent.clear(screen.getByLabelText('Outcome reason for Who adjudicated?'));
+ await userEvent.click(screen.getByLabelText('Link response: Later context'));
+ await userEvent.click(screen.getByLabelText('Link response: Correction'));
+ await userEvent.click(save);
+ expect(onCommand).toHaveBeenCalledWith('update_evidence_request',expect.objectContaining({response_ids:[second.supplement_id]}));
+ expect(onCommand.mock.calls[0][1]).not.toHaveProperty('outcome_reason');
+ await userEvent.selectOptions(screen.getByLabelText('Request status for Who adjudicated?'),'requested');
+ expect(save).toBeEnabled();
+});
+
+it('enforces the response limit while letting an analyst replace a linked file',async()=>{
+ const files=Array.from({length:101},(_,i)=>({...supplement,supplement_id:i.toString(16).padStart(64,'0'),title:'Document '+i}));
+ const item={...record,status:'received',response_ids:files.slice(0,100).map(s=>s.supplement_id)};
+ render(<EvidenceRequests caseId="case" requests={[item]} supplements={files} canEdit disabled={false} scopes={[scope]} onCommand={vi.fn()}/>);
+ const add=screen.getByLabelText('Link response: Document 100');
+ expect(add).toBeDisabled();
+ expect(screen.getByText(/up to 100 responses/)).toBeVisible();
+ await userEvent.click(screen.getByLabelText('Link response: Document 0'));
+ expect(add).toBeEnabled();
+});

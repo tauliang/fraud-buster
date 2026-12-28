@@ -27,4 +27,8 @@ def register_independent(app,auth):
 
     @app.get('/v1/cases/{case_id}/independent-reviews')
     def view(case_id:str,request:Request):
-        return result(request,independent_review_view(request.state.connection,case_id,auth(request).model_dump(),settings=app.state.settings,budget_bytes=app.state.settings.get('independent_review_limit_bytes',100*1024**2)))
+        return result(request, independent_review_view(
+            request.state.connection, case_id, auth(request).model_dump(), settings=app.state.settings,
+            budget_bytes=app.state.settings.get('independent_review_limit_bytes', 100*1024**2),
+            include_viewer_action=True,
+        ))

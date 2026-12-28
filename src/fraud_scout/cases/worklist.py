@@ -6,12 +6,13 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from fraud_scout.api.auth import principal
 from fraud_scout.api.cursors import encode, decode
+from fraud_scout.contracts.errors import Forbidden
 from fraud_scout.contracts.identity import canonical_id
 
 
 class Filters(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
-    view: Literal['mine', 'unassigned', 'awaiting-review'] | None = None
+    view: Literal['mine', 'unassigned', 'awaiting-review', 'first-pass'] | None = None
     state: Literal['open', 'triaged', 'in_review', 'ready_for_external_review', 'closed'] | None = None
     assignee: str | None = Field(default=None, min_length=1, max_length=256)
     priority: Literal['normal', 'low', 'high', 'urgent'] | None = None
@@ -41,7 +42,7 @@ class Related(BaseModel):
         return self
 
 
-def _page(connection, actor, filters, cursor, limit, secret, related=None):
+def _page(connection, actor, filters, cursor, limit, secret, related=None, *, settings=None):
     person = principal(actor)
     person.require_action('read')
     if type(limit) is not int or not 1 <= limit <= 100:
@@ -49,6 +50,13 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None):
     scopes = sorted((s.model_dump() for s in person.data_scopes), key=lambda s: tuple(s.values()))
     binding = dict(actor=person.sub, scopes=canonical_id('case_scopes', dict(scopes=scopes)),
                    filters=canonical_id('case_filters', dict(filters=filters, related=related)), sort='case_queue_ordinal_v1')
+    view = filters.get('view')
+    if view == 'first-pass':
+        from fraud_scout.cases.independent import resolve_person
+        if 'reviewer' not in person.roles:
+            raise Forbidden('Independent review requires the reviewer role')
+        reviewer = resolve_person(settings, person.sub)
+        binding['reviewer'] = canonical_id('case_reviewer', reviewer)
     last = decode(secret, cursor, binding) if cursor else 0
     # Materialization also keeps malformed unauthorized origin metadata away
     # from the JSON filters; PostgreSQL may reorder ordinary WHERE predicates.
@@ -62,12 +70,31 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None):
     if filters.get('priority'):
         clauses.append("COALESCE(c.payload->>'priority','normal')=%s")
         values.append(filters['priority'])
-    view = filters.get('view')
     if view in {'mine', 'unassigned'}:
         clauses.append('c.assignee=%s')
         values.append(person.sub if view == 'mine' else '')
     elif view == 'awaiting-review':
         clauses.append("c.state='in_review' AND c.payload->'readiness'->>'submitter' IS NOT NULL")
+    elif view == 'first-pass':
+        # Match the whole live binding, including its revision. Inspect only the
+        # caller's slot. Neither the peer's activity nor opinions affect this list.
+        clauses.append("""
+            c.state='in_review' AND EXISTS (
+                SELECT 1 FROM independent_round r
+                CROSS JOIN (VALUES (0), (1)) AS mine(slot)
+                WHERE r.case_id=c.case_id AND r.retired_at IS NULL AND r.disclosed_at IS NULL
+                  AND r.participants->mine.slot = %s::jsonb
+                  AND NOT EXISTS (
+                      SELECT 1 FROM independent_submission s
+                      WHERE s.round_id=r.round_id AND s.slot=mine.slot
+                  )
+            ) AND NOT EXISTS (
+                SELECT 1 FROM independent_round history
+                WHERE history.case_id=c.case_id
+                  AND (%s::jsonb @> case_worklist_scopes(history.material)) IS NOT TRUE
+            )
+        """)
+        values.extend([Jsonb(reviewer), Jsonb(scopes)])
     # Each provider/code/window conjunction refers to the same pinned observation.
     origin_filters = {k: filters[k] for k in ('billing_npi', 'code', 'end_month') if filters.get(k)}
     if origin_filters:
@@ -94,6 +121,9 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None):
     rows = rows[:limit]
     summaries = [{key: row['payload'][key] for key in ('case_id', 'version', 'title', 'state', 'assignee', 'disposition')} | dict(priority=row['payload'].get('priority', 'normal')) for row in rows]
     for row, summary in zip(rows, summaries):
+        # Expose only the routing signal. The submitter and conclusion stay in the case.
+        if summary['state'] == 'in_review' and row['payload'].get('readiness'):
+            summary['awaiting_readiness'] = True
         if 'deep_summary' in row['payload']:
             summary['deep_summary'] = row['payload']['deep_summary']
         elif row['payload'].get('provider_refs'):
@@ -104,10 +134,10 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None):
                 next_cursor=encode(secret, binding | dict(last=rows[-1]['queue_ordinal'])) if more else None)
 
 
-def list_cases(connection, actor, filters=None, cursor=None, limit=50, *, secret):
+def list_cases(connection, actor, filters=None, cursor=None, limit=50, *, secret, settings=None):
     """Return authorized summaries and total; edits do not change queue order."""
     normalized = Filters.model_validate(filters or {}).model_dump(exclude_none=True)
-    return _page(connection, actor, normalized, cursor, limit, secret)
+    return _page(connection, actor, normalized, cursor, limit, secret, settings=settings)
 
 
 def related_cases(connection, actor, filters, cursor=None, limit=50, *, secret):

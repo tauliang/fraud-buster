@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useId,useState,type ReactNode} from 'react';
 import {z} from 'zod';
 import {Handoffs,handoffTrace} from './Handoffs';
 import {Payments,paymentsSchema} from './Payments';
@@ -12,6 +12,7 @@ import {useResource} from '../../api/useResource';
 import {Questions, type Investigation, type Apply} from './Questions';
 import {Comparison,relatedSchema} from './Comparison';
 import './deep.css';
+import './deep-navigation.css';
 
 const totals = z.object({released_lines:z.number(),identified_lines:z.number()});
 const month = totals.extend({
@@ -65,7 +66,18 @@ function Timeline({source:s}:{source:Episode}){
   </>;
 }
 
+type Step={label:string, content:ReactNode};
+
+function jumpToStep(id:string){
+  const target=document.getElementById(id)!;
+  const comparison=target.querySelector<HTMLDetailsElement>('details.related');
+  if(comparison)comparison.open=true;
+  target.focus({preventScroll:true});
+  target.scrollIntoView?.({block:'start'});
+}
+
 export function DeepDive({caseId,version,onChange}:{caseId:string,version:number,onChange?:()=>void}){
+  const prefix=useId();
   const path='/v1/cases/'+encodeURIComponent(caseId)+'/deep-dive';
   const view=useResource(path+version,signal=>request(path,schema,{signal}));
   const [busy,setBusy]=useState(false);
@@ -83,26 +95,48 @@ export function DeepDive({caseId,version,onChange}:{caseId:string,version:number
   };
   if(view.error)return <p role="alert">{view.error.message} <button onClick={view.retry}>Retry episode</button></p>;
   if(!view.data)return <p role="status">Verifying episode…</p>;
-  const {source}=view.data;
+  const {source,restricted,related,investigation,choices,today,evidence,handoffs,payments,volume,clinical,reviews,reports}=view.data;
+  const editable=!restricted&&view.data.editable;
+  const context:Step[]=[];
+  const work:Step[]=[];
+  if(!restricted){
+    const comparison=related&&<Comparison data={related} editable={editable} apply={apply}/>;
+    context.push({label:'Published lines',content:<>
+      <Timeline source={source}/>
+      {!related?.pairs.length&&comparison}
+    </>});
+    if(related?.pairs.length)context.push({label:'Compare codes',content:comparison});
+    if(investigation){
+      work.push(
+        {label:'Questions',content:<Questions state={investigation} apply={apply} choices={choices} editable={editable} today={today}/>},
+        {label:'Evidence requests',content:<Evidence data={evidence} apply={apply} editable={editable}/>},
+      );
+      if(handoffs)work.push({label:'Reporting handoffs',content:<Handoffs trace={handoffs}/>});
+      if(payments)work.push({label:'Payments',content:<>
+        {source.classification==='synthetic'&&<p className="dd-notice"><b>Simulated payments and reviews</b> · This small training ledger has its own denominators. It cannot establish a payment for any HHS line.</p>}
+        <Payments data={payments}/>
+        {!volume&&<p>Volume analysis needs growth evidence for the current claims version.</p>}
+      </>});
+      if(volume)work.push({label:'Billing growth',content:<Volume data={volume}/>});
+      if(clinical)work.push({label:'Clinical sample',content:<Clinical data={clinical} apply={apply} editable={editable}/>});
+    }
+  }
+  work.push({label:'Line review',content:<Reviews data={reviews} apply={apply} editable={editable}/>});
+  if(!restricted&&reports)work.push({label:'Drafts and follow-up',content:<Reports data={reports} apply={apply} editable={editable} path={path} version={view.data.version}/>});
+
+  // Build the controls and their destinations from the same authorized steps.
+  const id=(label:string)=>prefix+'-'+label.replaceAll(' ','-');
+  const panel=({label,content}:Step)=><div key={label} className="dd-step" role="group" aria-label={label} id={id(label)} tabIndex={-1}>{content}</div>;
   return <section className="deep" aria-label="97530 investigation">
     <div className="dd-head"><h2>97530 deep dive</h2><b>{source.classification==='historical'?'HHS Medicaid · '+source.release:'Synthetic simulation'}</b></div>
-    {!view.data.restricted&&view.data.related&&<fieldset disabled={busy} className="dd-actions">
-      <Comparison data={view.data.related} editable={view.data.editable} apply={apply}/>
-    </fieldset>}
-    {!view.data.restricted&&<Timeline source={source}/>}
+    {!restricted&&<>
+      <nav className="dd-jumps" aria-label="97530 investigation steps">
+        <p>Check missing servicing IDs and billing growth separately. Use the case controls for assignment and closure.</p>
+        {[...context,...work].map(({label})=><button key={label} type="button" aria-controls={id(label)} onClick={()=>jumpToStep(id(label))}>{label}</button>)}
+      </nav>
+      <fieldset disabled={busy} className="dd-actions">{context.map(panel)}</fieldset>
+    </>}
     {error&&<p role="alert">{error} <button onClick={view.retry}>Refresh investigation</button></p>}
-    <fieldset disabled={busy} key={view.data.version} className="dd-actions">
-      {view.data.investigation&&<><Questions state={view.data.investigation} apply={apply} choices={view.data.choices} editable={view.data.editable} today={view.data.today}/>
-      <Evidence data={view.data.evidence} apply={apply} editable={view.data.editable}/>
-      {view.data.handoffs&&<Handoffs trace={view.data.handoffs}/>}
-      {source.classification==='synthetic'&&view.data.payments&&<p className="dd-notice"><b>Simulated payments and reviews</b> · This small training ledger has its own denominators. It cannot establish a payment for any HHS line.</p>}
-      {view.data.payments&&<Payments data={view.data.payments}/>}
-      {view.data.payments&&!view.data.volume&&<p>Volume analysis needs growth evidence for the current claims version.</p>}
-      {view.data.volume&&<Volume data={view.data.volume}/>}
-      {view.data.clinical&&<Clinical data={view.data.clinical} apply={apply} editable={view.data.editable}/>}
-      </>}
-      <Reviews data={view.data.reviews} apply={apply} editable={view.data.editable}/>
-      {view.data.reports&&<Reports data={view.data.reports} apply={apply} editable={view.data.editable} path={path} version={view.data.version}/>}
-    </fieldset>
+    <fieldset disabled={busy} key={view.data.version} className="dd-actions">{work.map(panel)}</fieldset>
   </section>;
 }

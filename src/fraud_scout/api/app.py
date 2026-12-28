@@ -66,6 +66,20 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_worklist(app,auth,secret)
     from fraud_scout.api.case_routes import register_cases
     register_cases(app,auth)
+    from fraud_scout.automation.intake import register_intake
+    register_intake(app,auth)
+    from fraud_scout.automation.preparation import register_preparation
+    register_preparation(app,auth)
+    from fraud_scout.automation.metrics_routes import register_metrics
+    register_metrics(app,auth)
+    from fraud_scout.automation.brief_routes import register_briefs
+    register_briefs(app,auth)
+    from fraud_scout.automation.links import register_links
+    register_links(app,auth)
+    from fraud_scout.api.payment_routes import register_payments
+    register_payments(app,auth)
+    from fraud_scout.api.request_routes import register_requests
+    register_requests(app,auth)
     from fraud_scout.api.record_routes import register_records
     register_records(app,auth)
     from fraud_scout.api.linkage_routes import register_linkage

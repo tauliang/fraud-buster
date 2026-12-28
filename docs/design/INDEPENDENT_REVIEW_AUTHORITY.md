@@ -85,3 +85,19 @@ participates in the existing input/output budgets and export hash.
 A historical receipt remains a safe immutable acknowledgment and does not assert
 fresh qualification. Software fixtures and demonstration actions do not prove
 that actual independent human reviewers have participated.
+
+## Finding an assigned first pass
+
+A reviewer can select **My first passes** in **Cases**. The corresponding
+`GET /v1/cases?view=first-pass` requires a current verified binding for the
+signed-in account. The queue checks the active round, the caller's own
+unsubmitted slot, access to the case and the scope of every frozen round
+before counting or paging. It returns ordinary case summaries. A task in
+this list means an assignment exists. The protected case view checks the
+other bindings and current evidence before offering a decision.
+
+Only the protected interactive GET may add `viewer_action` to the current
+round. Its values are `submit` and `adjudicate`. The field is absent when
+neither action is available and is excluded from frozen exports. The separate
+`awaiting-review` view tracks submitted readiness requests. Its optional
+`awaiting_readiness` flag carries no conclusion or reviewer identity.

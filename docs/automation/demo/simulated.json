@@ -1,0 +1,73 @@
+{
+  "classification": "synthetic",
+  "disagreement": {
+    "assigned": true,
+    "disposition": null,
+    "disputed": 1,
+    "next_action": "An independent adjudicator must resolve the conflicting opinions.",
+    "opinions": 2,
+    "private_first_opinion": true,
+    "requests_sent": 0,
+    "status": "open",
+    "verified_cents": null
+  },
+  "late_correction": {
+    "affected": [
+      "volume"
+    ],
+    "assigned": true,
+    "current_verified_cents": null,
+    "disposition": null,
+    "duplicate_tasks": 0,
+    "identifier_review_preserved": true,
+    "next_action": "Recheck the superseded claim before relying on an amount.",
+    "overdue": 1,
+    "previously_verified_lines": 1,
+    "requests_sent": 0,
+    "status": "open"
+  },
+  "mapping": {
+    "assigned": true,
+    "conversion_checks_supported": 6,
+    "disposition": null,
+    "line_change": 0,
+    "next_action": "Obtain final payer and service records.",
+    "requests_sent": 0,
+    "restored_ids": {
+      "97110": 2876,
+      "97530": 2439
+    },
+    "status": "open",
+    "volume": "unresolved"
+  },
+  "replacement": {
+    "assigned": true,
+    "code": "97110",
+    "confirmation_available": false,
+    "disposition": null,
+    "event_chain": [
+      {
+        "code": "97530",
+        "kind": "submitted"
+      },
+      {
+        "code": "97530",
+        "kind": "paid"
+      },
+      {
+        "code": "97110",
+        "kind": "replaced"
+      }
+    ],
+    "excluded_same_day": [
+      "97530"
+    ],
+    "next_action": "Review the two roots with the payer and check encounter evidence.",
+    "qualifying_roots": 2,
+    "requests_sent": 0,
+    "revoked_access_blocked": true,
+    "status": "open",
+    "status_detail": "possible_repeat",
+    "verified_cents": null
+  }
+}

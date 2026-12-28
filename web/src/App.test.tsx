@@ -33,7 +33,7 @@ it('offers retry for failed snapshot discovery and rejects failed run reads',asy
 });
 
 it('creates an exact pinned case, retries lost acknowledgment and opens cases by ID',async()=>{
- const state=mockApi({caseCreationFails:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByRole('button',{name:'Retry case creation'});state.caseCreationFails=false;await userEvent.click(screen.getByRole('button',{name:'Retry case creation'}));await screen.findByRole('heading',{name:/Case workspace/});expect(state.caseRequests[0].body).toBe(state.caseRequests[1].body);expect(state.caseRequests[0].headers).toEqual(state.caseRequests[1].headers);
+ const state=mockApi({caseCreationFails:true});render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await userEvent.click(await screen.findByRole('button',{name:/Inspect/}));await userEvent.click(await screen.findByRole('button',{name:'Create case with this signal'}));await screen.findByRole('button',{name:'Retry case creation'});state.caseCreationFails=false;await userEvent.click(screen.getByRole('button',{name:'Retry case creation'}));await screen.findByRole('heading',{name:/Case workspace/});expect(JSON.parse(state.caseRequests[0].body).title).toBe('Count review · A0001 · 2018-01 – 2018-09');expect(state.caseRequests[0].body).toBe(state.caseRequests[1].body);expect(state.caseRequests[0].headers).toEqual(state.caseRequests[1].headers);
  await userEvent.type(screen.getByLabelText('Review note'),'kept in memory');await userEvent.click(screen.getByRole('button',{name:'Leads'}));await userEvent.click(screen.getByRole('button',{name:'Cases'}));expect(screen.getByLabelText('Review note')).toHaveValue('kept in memory');await userEvent.type(screen.getByLabelText('Case ID'),reviewCase().case_id);await userEvent.click(screen.getByRole('button',{name:'Open case'}));
 });
 it('reports safe sign-in transport failures and fences late case creation after sign-out',async()=>{
@@ -85,7 +85,7 @@ it('reopens the same related case after navigating from its workspace to Leads w
  const state=mockApi(),original=globalThis.fetch,c=reviewCase();window.history.replaceState(null,'','#cases/'+c.case_id);
  vi.stubGlobal('fetch',vi.fn(async(url:string,init:RequestInit)=>url.startsWith('/v1/related-cases?')?Response.json(envelope({items:[{...c,priority:'normal'}],total:1,next_cursor:null})):original(url,init)));
  render(<App/>);await userEvent.click(screen.getByRole('button',{name:'Use configured local identity'}));await screen.findByRole('heading',{name:/Case workspace/});await userEvent.type(screen.getByLabelText('Review note'),'Retained case A draft');
- await userEvent.click(screen.getByRole('button',{name:'Leads'}));expect(await screen.findByRole('heading',{name:'Leads'})).toBeVisible();const link=await screen.findByRole('link',{name:c.title});expect(link).toHaveAttribute('href',window.location.hash);
+ await userEvent.click(screen.getByRole('button',{name:'Leads'}));expect(await screen.findByRole('heading',{name:'Leads'})).toBeVisible();await userEvent.click(await screen.findByRole('button',{name:/^Inspect 123/}));const link=await screen.findByRole('link',{name:c.title});expect(link).toHaveAttribute('href',window.location.hash);
  await userEvent.click(link);await waitFor(()=>expect(screen.getByRole('button',{name:'Cases'})).toHaveAttribute('aria-current','page'));expect(screen.getByRole('heading',{name:/Case workspace/})).toBeVisible();expect(screen.getByLabelText('Review note')).toHaveValue('Retained case A draft');expect(window.location.hash).toBe('#cases/'+c.case_id);expect(state.urls.filter((url:string)=>url==='/v1/cases/'+c.case_id)).toHaveLength(1);
 });
 
@@ -206,6 +206,13 @@ it('updates the filtered worklist after a claim without losing the open case', a
   await userEvent.click(screen.getByRole('button', {name: 'Apply case filters'}));
   await userEvent.click(await screen.findByRole('link', {name: item.title}));
   expect(await screen.findByText('Assignee: Unassigned')).toBeVisible();
+  await userEvent.click(screen.getByRole('button',{name:'Back to worklist'}));
+  expect(screen.getByRole('heading',{name:'Case worklist'})).toHaveFocus();
+  await userEvent.click(screen.getByRole('button',{name:'Leads'}));
+  await userEvent.click(screen.getByRole('button',{name:'Cases'}));
+  expect(screen.getByLabelText('Worklist view')).toHaveValue('unassigned');
+  await userEvent.click(await screen.findByRole('link',{name:item.title}));
+  expect(screen.getByRole('heading',{name:/Case workspace/})).toHaveFocus();
   await userEvent.type(await screen.findByLabelText('Decision rationale'), 'Demo review');
   await userEvent.click(screen.getByRole('button', {name: 'Claim case'}));
 

@@ -1,0 +1,114 @@
+{
+  "checks": {
+    "applicable": 30,
+    "executed": 2,
+    "overrides": 0,
+    "skipped": 28,
+    "target_pct": 80
+  },
+  "cited_draft": true,
+  "classification": "historical",
+  "codes": [
+    "97530",
+    "97110"
+  ],
+  "comparison": {
+    "baseline_start": "2022-06",
+    "billers_including_index": {
+      "both_complete": 2291,
+      "both_full_before": 2065,
+      "both_full_before_then_missing_each_month": 2,
+      "both_growth": 1,
+      "both_growth_and_change": 1,
+      "excluded_incomplete": 16141,
+      "excluded_invalid": 1
+    },
+    "classification": "historical",
+    "codes": {
+      "97110": {
+        "august": {
+          "identified_lines": 72,
+          "invalid_lines": 0,
+          "missing_id_lines": 700,
+          "released_lines": 772
+        },
+        "baseline": {
+          "identified_lines": 785,
+          "invalid_lines": 0,
+          "missing_id_lines": 0,
+          "released_lines": 785
+        },
+        "baseline_median": 145.5,
+        "march_through_july": {
+          "identified_lines": 0,
+          "invalid_lines": 0,
+          "missing_id_lines": 4194,
+          "released_lines": 4194
+        },
+        "scoring": {
+          "identified_lines": 48,
+          "invalid_lines": 0,
+          "missing_id_lines": 2876,
+          "released_lines": 2924
+        }
+      },
+      "97530": {
+        "august": {
+          "identified_lines": 62,
+          "invalid_lines": 0,
+          "missing_id_lines": 559,
+          "released_lines": 621
+        },
+        "baseline": {
+          "identified_lines": 511,
+          "invalid_lines": 0,
+          "missing_id_lines": 0,
+          "released_lines": 511
+        },
+        "baseline_median": 78.5,
+        "march_through_july": {
+          "identified_lines": 0,
+          "invalid_lines": 0,
+          "missing_id_lines": 3566,
+          "released_lines": 3566
+        },
+        "scoring": {
+          "identified_lines": 0,
+          "invalid_lines": 0,
+          "missing_id_lines": 2439,
+          "released_lines": 2439
+        }
+      }
+    },
+    "contract_version": 1,
+    "joint_scoring": {
+      "missing_id_lines": 5315,
+      "released_lines": 5363
+    },
+    "limitation": "Retrospective, exploratory comparison of published lines. The lead remains unresolved. No fraud probability or payment action follows.",
+    "onset": "2022-12",
+    "other_codes": {
+      "complete": 30,
+      "full_surge": 30,
+      "incomplete_codes": 77,
+      "incomplete_surge_missing": 2694,
+      "surge_lines": 26552,
+      "surge_usable": 26552
+    },
+    "release": "2026-02-09",
+    "rule": "R001",
+    "rule_version": "1",
+    "window_end": "2023-02"
+  },
+  "deliveries": 2,
+  "drafts": 2,
+  "effective_packets": 1,
+  "elapsed_seconds": 114.53,
+  "facts": 5,
+  "gaps": 5,
+  "payment_status": "unavailable",
+  "publisher_sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+  "quality": "attention",
+  "requests_sent": 0,
+  "status": "open"
+}

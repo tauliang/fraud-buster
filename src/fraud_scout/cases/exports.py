@@ -46,6 +46,9 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         if not scopes:
             raise IntegrityFailure('Case has no pinned evidence scopes')
         for scope in scopes:person.require_scope(scope)
+        from fraud_scout.automation.routing import check_access, policy
+        if policy(settings):
+            check_access(cursor,settings,get_case(connection,case_id,actor),person)
         from fraud_scout.cases.independent import independent_preflight,independent_review_view
         review_bytes=independent_preflight(connection,case_id,actor,budget_bytes=budget)
         if metadata['version']!=expected_version:
@@ -100,9 +103,13 @@ def get_export(connection,job_id,actor):
     return response(row)|{'current_case_version':current['version']}
 
 
-def download_export(connection,job_id,actor,*,summary=False):
+def download_export(connection,job_id,actor,*,summary=False,settings=None):
     with connection.transaction():
         row=authorized_export(connection,job_id,actor)
+        from fraud_scout.automation.routing import check_access, policy
+        if policy(settings):
+            with connection.cursor(row_factory=dict_row) as cur:
+                check_access(cur,settings,get_case(connection,str(row['case_id']),actor),principal(actor))
         if row['state']!='complete':
             raise IdempotencyConflict('Export is not complete')
         if any(not verify_bundle(item['bundle']) for item in row['basis']['case']['signals']) or not verify_cluster_refs(row['basis']['case']) or not verify_provider_refs(row['basis']['case']) or not verify_supplements(row['basis']['case']):
@@ -122,5 +129,5 @@ def download_export(connection,job_id,actor,*,summary=False):
         return content
 
 
-def download_summary_export(connection,job_id,actor):
-    return download_export(connection,job_id,actor,summary=True)
+def download_summary_export(connection,job_id,actor,*,settings=None):
+    return download_export(connection,job_id,actor,summary=True,settings=settings)
