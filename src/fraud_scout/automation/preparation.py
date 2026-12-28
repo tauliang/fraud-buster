@@ -1,0 +1,87 @@
+"""Prepare versioned, scoped evidence. Reading a stale packet never refreshes authority."""
+from fastapi import Request
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from fraud_scout.api.auth import principal
+from fraud_scout.api.catalog import CatalogReads, public
+from fraud_scout.automation import intake, packet
+from fraud_scout.cases.service import get_case, review_role
+from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_scout.contracts.identity import canonical_id
+
+
+def prepare(conn, cid, actor, context):
+    with conn.transaction():
+        case=get_case(conn,cid,actor,lock=True)
+        ctx=context | {'case_id':cid,'actor':actor,'case':case,'owner':case['assignee']}
+        evidence=packet.build(case,ctx)
+        data=dict(case_id=cid,version=case['version'],packet=evidence)
+        digest=canonical_id('preparation',data)
+        data['digest']=digest
+        conn.execute("""INSERT INTO automation_packet(case_id,version,digest,payload)
+            VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING""",(cid,case['version'],digest,Jsonb(data)))
+        return data
+
+
+def latest(conn,case_id,actor):
+    person=principal(actor)
+    review_role(person)
+    case=get_case(conn,case_id,actor)
+    if case.get('provider_refs') and case['assignee']!=person.sub:
+        return None
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT payload,digest FROM automation_packet WHERE case_id=%s AND version=%s
+            ORDER BY created_at DESC LIMIT 1""",(case_id,case['version']))
+        row=cur.fetchone()
+    if not row:
+        return None
+    data=row['payload']
+    if (canonical_id('preparation',{k:v for k,v in data.items() if k!='digest'})!=row['digest']
+            or data['digest']!=row['digest'] or not packet.verify(data['packet'])):
+        raise IntegrityFailure('Prepared case failed verification')
+    for fact in data['packet']['facts']:
+        for scope in fact['scopes']:
+            person.require_scope(scope)
+    return data
+
+
+def observations(conn,snapshot,actor):
+    publication=CatalogReads(conn).snapshot(snapshot,principal(actor))
+    rows={}
+    for unit in publication['evaluation']['units']:
+        npi,program,code=unit['subject']
+        ev=unit['evaluation']
+        for period in ('baseline','scoring'):
+            for month,value in zip(ev[period+'_months'],ev[period+'_counts'],strict=True):
+                if value is not None:
+                    rows[npi,program,code,month]=dict(npi=npi,program=program,code=code,month=month,count=value)
+    return list(rows.values())
+
+
+def dispatch(conn,event_id,actor,settings):
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT DISTINCT i.case_id,r.snapshot_id FROM automation_intake i
+            JOIN surveillance_run r USING(event_id) JOIN review_case c USING(case_id)
+            WHERE event_id=%s AND i.action IN ('created','linked','replay') AND c.state!='closed'
+            ORDER BY i.case_id""",(event_id,))
+        work=cur.fetchall()
+    if not work:
+        return 0
+    rows=observations(conn,work[0]['snapshot_id'],actor)
+    for item in work:
+        cid=str(item['case_id'])
+        prepare(conn,cid,actor,dict(as_of=settings['as_of'],observations=rows,
+                                     custodians=settings.get('custodians',{})))
+    return len(work)
+
+
+def register_preparation(app,auth):
+    @app.get('/v1/cases/{case_id}/automation')
+    def read(case_id:str,request:Request):
+        actor=auth(request).model_dump()
+        conn=request.state.connection
+        with conn.transaction():
+            get_case(conn,case_id,actor,lock=True)
+            data=latest(conn,case_id,actor)
+            return dict(contract_version=1,request_id=request.state.request_id,
+                        windows=intake.history(conn,case_id,actor),**public(data or {}))

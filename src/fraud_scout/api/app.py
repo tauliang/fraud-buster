@@ -68,6 +68,8 @@ def create_app(settings:dict[str,object],services:dict[str,object])->FastAPI:
     register_cases(app,auth)
     from fraud_scout.automation.intake import register_intake
     register_intake(app,auth)
+    from fraud_scout.automation.preparation import register_preparation
+    register_preparation(app,auth)
     from fraud_scout.api.record_routes import register_records
     register_records(app,auth)
     from fraud_scout.api.linkage_routes import register_linkage

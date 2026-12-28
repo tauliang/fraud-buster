@@ -12,6 +12,8 @@ def tick(connection, actor, settings):
     result = poll(connection, actor, settings=settings)
     if result['status']=='complete':
         result['intake']=consume(connection,result['event_id'],actor)
+        from fraud_scout.automation.preparation import dispatch
+        result['prepared']=dispatch(connection,result['event_id'],actor,settings)
     return result
 
 
