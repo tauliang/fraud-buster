@@ -58,3 +58,19 @@ it('lets the analyst retry, accept and acknowledge without editing a decision',a
  await userEvent.click(await screen.findByText('Acknowledge'));
  expect(await screen.findByText('No matching tasks.')).toBeVisible();
 });
+
+it('requires an explicit reassessment reason for changed evidence',async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(Response.json(envelope({items:[{...handoff,kind:'reassessment'}]})))
+  .mockResolvedValueOnce(Response.json(envelope({status:'completed'})))
+  .mockResolvedValueOnce(Response.json(envelope({items:[]})));
+ vi.stubGlobal('fetch',fetch);
+ render(<TaskInbox/>);
+ await userEvent.click(screen.getByText('Review tasks'));
+ const save=await screen.findByText('Record reassessment');
+ expect(save).toBeDisabled();
+ await userEvent.type(screen.getByLabelText('Verification rationale'),'New evidence checked');
+ await userEvent.click(save);
+ expect(fetch.mock.calls[1][0]).toContain('/reassess');
+ expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({version:3,reason:'New evidence checked'});
+ expect(await screen.findByText('No matching tasks.')).toBeVisible();
+});

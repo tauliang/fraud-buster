@@ -119,3 +119,23 @@ it('only lets an authorized owner restart the pinned stale line and keeps past v
   expect(screen.getByText(/ended without disclosure/)).toBeVisible();
   expect(screen.queryByText(vote.rationale)).toBeNull();
 });
+
+it('ties a service decision to the selected resolved line and excludes unrelated outcomes',async()=>{
+  const apply=vi.fn(),user=userEvent.setup();
+  const row={...pending,can_vote:false,status:'resolved',outcome:'billing_error',disclosed_at:'2026-01-20',
+    opinions:[vote,{...vote,slot:2}]};
+  const data=reviewsSchema.parse({...empty,rounds:[row,{...row,line_id:'line-B',round_id:'B',outcome:'supported_service'}]});
+  render(<Reviews data={data} apply={apply} editable/>);
+  await user.click(screen.getByText(/Record a decision/));
+  await user.selectOptions(screen.getByLabelText('Question'),'volume');
+  await user.selectOptions(screen.getByLabelText('Decision'),'billing_error');
+  const choice=screen.getByLabelText('Supporting line review');
+  expect(within(choice).queryByText(/line-B/)).toBeNull();
+  await user.selectOptions(choice,'round');
+  await user.selectOptions(screen.getByLabelText('Current evidence'),'src');
+  await user.type(screen.getByLabelText('Supporting findings'),'Unit check');
+  await user.type(screen.getByLabelText('Contrary findings'),'Care supported');
+  await user.click(screen.getByRole('button',{name:'Record decision'}));
+  expect(apply).toHaveBeenCalledWith('review_decision',expect.objectContaining({
+    review_round_ids:['round'],claim_roots:['line-A'],citation:'src'}));
+});

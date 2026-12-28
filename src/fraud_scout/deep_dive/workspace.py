@@ -115,11 +115,11 @@ def apply(state, command, now, context):
                 return False
             state["requests"] = requests
             if command.parameters["status"] == "received":
-                reviews.invalidate(state, now)
+                source_type = context["catalog"][command.parameters["evidence_id"]].source_type
+                reviews.invalidate(state, now, question=command.parameters["question_id"], source=source_type)
                 q = state["questions"][command.parameters["question_id"]]
                 if q["citation"]:
                     q.update(status="contested", citation=None)
-                source_type = context["catalog"][command.parameters["evidence_id"]].source_type
                 if source_type in {"claims","growth"}:
                     state.pop("sample",None)
                     state.pop("outcomes",None)
@@ -211,6 +211,10 @@ def operate(connection, case_id, person, settings, command=None, *, download=Non
                 raise ValueError("Export uses saved case data only")
             reports.freeze(cur, state, context, now)
         elif command and (superseded or apply(state, command, now, context)):
+            if command.action=="request" and command.parameters.get("status")=="received":
+                from fraud_scout.automation.reassessment import receipt
+                receipt(cur,case,state,context["catalog"][command.parameters["evidence_id"]],
+                        person.sub,settings,now)
             cur.execute("INSERT INTO dive_revision(case_id,version,actor,action,payload) VALUES(%s,%s,%s,%s,%s)",
                         (case_id, case["version"]+1, person.sub, command.action, Jsonb(state)))
             if command.action not in {"approve","milestone","recommend"}:

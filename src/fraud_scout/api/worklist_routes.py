@@ -39,3 +39,12 @@ def register_worklist(app, auth, secret):
                          await bounded_json(request),settings=app.state.settings)
         return JSONResponse(dict(contract_version=1,request_id=request.state.request_id,**result),
                             headers={'Cache-Control':'no-store'})
+
+    @app.post('/v1/tasks/{task_id}/reassess')
+    async def reassess(task_id:str, request: Request):
+        from fraud_scout.api.record_routes import bounded_json
+        from fraud_scout.automation.reassessment import resolve
+        result = resolve(request.state.connection,task_id,auth(request).model_dump(),
+                         await bounded_json(request),settings=app.state.settings)
+        return JSONResponse(dict(contract_version=1,request_id=request.state.request_id,**result),
+                            headers={'Cache-Control':'no-store'})

@@ -15,11 +15,11 @@ const opinion=z.object({
   citations:z.array(z.string()),accepted_at:z.string(),resolved:z.boolean().optional(),
 });
 const review=z.object({
-  round_id:z.string(),line_id:z.string(),status:z.string(),material,
+  round_id:z.string(),line_id:z.string(),status:z.string(),outcome:z.string().nullish(),material,
   disclosed_at:z.string().nullable(),opinions:z.array(opinion),resolutions:z.array(opinion),
   can_vote:z.boolean(),can_adjudicate:z.boolean(),can_restart:z.boolean().optional(),difference_cents:cents,prior_difference_cents:cents,
 });
-const decision=z.object({outcome:z.string(),rationale:z.string(),contrary:z.string(),
+const decision=z.object({claim_roots:z.array(z.string()).optional(),outcome:z.string(),rationale:z.string(),contrary:z.string(),
   indicator:z.string().nullable(),indicator_date:z.string().nullable()});
 const totals=z.object({
   verified_lines:count,positive_cents:cents,negative_cents:cents,verified_difference_cents:cents,
@@ -128,11 +128,16 @@ function Decisions({data,apply}:Pick<Props,'data'|'apply'>){
   const [key,setKey]=useState<QuestionId>('identifiers');
   const [outcome,setOutcome]=useState('');
   const choices=key==='identifiers'?findings.slice(2):findings;
+  const service=outcome==='billing_error'||outcome==='supported_service';
+  const support=data.rounds.filter(r=>r.status==='resolved' && r.outcome===outcome);
   return <details><summary>Record a decision on one question</summary>
     <form onSubmit={event=>{
       event.preventDefault();
       const f=Object.fromEntries(new FormData(event.currentTarget));
-      apply('review_decision',{...f,question_id:key,outcome,citation:f.citation||null});
+      const row=support.find(r=>r.round_id===f.round);
+      delete f.round;
+      const evidence=service && row ? {review_round_ids:[row.round_id],claim_roots:[row.line_id]} : {};
+      apply('review_decision',{...f,...evidence,question_id:key,outcome,citation:f.citation||null});
     }}>
       <label>Question<select value={key} onChange={e=>{setKey(e.target.value as QuestionId);setOutcome('');}}>
         <option value="identifiers">Missing identifiers</option><option value="volume">Billing growth</option>
@@ -141,6 +146,11 @@ function Decisions({data,apply}:Pick<Props,'data'|'apply'>){
         <option value="">Choose a decision</option>
         {['reporting_defect',...choices].map(value=><option key={value} value={value}>{words(value)}</option>)}
       </select></label>
+      {service && <label>Supporting line review<select required name="round" key={outcome}
+        defaultValue={support.length===1?support[0].round_id:''}>
+        <option value="">Choose a resolved line</option>
+        {support.map(r=><option key={r.round_id} value={r.round_id}>{r.line_id} · {r.round_id}</option>)}
+      </select></label>}
       <label>Current evidence<select name="citation" required={outcome!=='missing_evidence'}>
         <option value="">Evidence needed</option>
         {data.sources.filter(s=>s.question_id===key).map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
@@ -194,6 +204,7 @@ export function Reviews({data,apply,editable}:Props){
     </>}
     {Object.entries(data.decisions).map(([key,d])=><article key={key}>
       <h4>{titles[key as QuestionId]} · {words(d!.outcome)}</h4>
+      {d!.claim_roots?.length ? <p>Reviewed lines · {d!.claim_roots.join(', ')}</p> : null}
       <p>{d!.rationale}</p><p>Contrary findings · {d!.contrary}</p>
       {d!.indicator&&<p>{words(d!.indicator)} · {d!.indicator_date}</p>}
     </article>)}

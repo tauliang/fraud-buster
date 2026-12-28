@@ -26,8 +26,10 @@ function ResponseButtons({task, refresh}:{task:Task; refresh:()=>void}) {
     setBusy(true);
     setError('');
     try {
-      await request('/v1/tasks/'+task.task_id, z.object({status:z.string()}), {
-        method:'POST',body:JSON.stringify({action,version:task.version,reason:action==='decline'?reason:''}),
+      const check=action==='reassess';
+      const payload=check?{version:task.version,reason}:{action,version:task.version,reason:action==='decline'?reason:''};
+      await request('/v1/tasks/'+task.task_id+(check?'/reassess':''), z.object({status:z.string()}), {
+        method:'POST',body:JSON.stringify(payload),
       });
       refresh();
     } catch (e) {
@@ -41,6 +43,9 @@ function ResponseButtons({task, refresh}:{task:Task; refresh:()=>void}) {
       <button type="button" disabled={busy} onClick={()=>send('accept')}>Accept</button>
       <label>Reason for declining<input value={reason} maxLength={1000} onChange={e=>setReason(e.target.value)}/></label>
       <button type="button" disabled={busy || !reason.trim()} onClick={()=>send('decline')}>Decline</button>
+    </> : ['reassessment','proposed_reopening'].includes(task.kind) ? <>
+      <label>Verification rationale<input value={reason} maxLength={1000} onChange={e=>setReason(e.target.value)}/></label>
+      <button type="button" disabled={busy || !reason.trim()} onClick={()=>send('reassess')}>Record reassessment</button>
     </> : <button type="button" disabled={busy} onClick={()=>send('acknowledge')}>Acknowledge</button>}
   </>;
 }

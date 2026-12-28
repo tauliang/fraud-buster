@@ -4,7 +4,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
 from fraud_scout.api.catalog import CatalogReads, public
-from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing
+from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing, reassessment
 from fraud_scout.cases.service import get_case, review_role
 from fraud_scout.contracts.errors import IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -79,6 +79,7 @@ def dispatch(conn,event_id,actor,settings):
     for item in work:
         cid=str(item['case_id'])
         routing.route(conn,cid,actor,settings=settings)
+        reassessment.observe(conn,cid,actor,settings.get('editions',{}).get(cid,[]),settings=settings)
         prepare(conn,cid,actor,dict(as_of=settings['as_of'],observations=rows,
                                      custodians=settings.get('custodians',{})))
     return len(work)

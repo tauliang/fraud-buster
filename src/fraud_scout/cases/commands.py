@@ -61,6 +61,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             raise Forbidden('Reviewer role is required')
         if case['version']!=body['expected_version']:
             raise StaleVersion('Case version has changed')
+        if kind in {'close','request_external_readiness','approve_readiness'}:
+            from fraud_scout.automation.reassessment import require_current
+            require_current(cursor,case)
         from fraud_scout.automation.routing import check_access, check_assignment, handoff
         if kind in {'assign','claim'}:
             check_assignment(cursor,settings,case,params.get('assignee',person.sub))
