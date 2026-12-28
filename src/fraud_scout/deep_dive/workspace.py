@@ -88,7 +88,11 @@ def examine(state, command, now, context):
 
 def apply(state, command, now, context):
     try:
-        if command.action == "link_pair":
+        if command.action == "payment_disposition":
+            from fraud_scout.automation.payments import record
+            record(state, command.parameters, now, context)
+            reviews.invalidate(state, now)
+        elif command.action == "link_pair":
             if not comparison.link(state, context["comparison"], command.parameters):
                 return False
             reviews.invalidate(state, now)

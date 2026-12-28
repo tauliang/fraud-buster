@@ -4,7 +4,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
 from fraud_scout.api.catalog import CatalogReads, public
-from fraud_scout.automation import intake, packet, hypotheses, inputs, requests
+from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments
 from fraud_scout.cases.service import get_case, review_role
 from fraud_scout.contracts.errors import IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -17,7 +17,9 @@ def prepare(conn, cid, actor, context):
         ctx=inputs.with_supplements(case,ctx)
         evidence=packet.build(case,ctx)
         data=dict(case_id=cid,version=case['version'],packet=evidence)
-        data["hypotheses"]=hypotheses.evaluate(evidence)
+        report=payments.reconcile(ctx)
+        data["payments"]=payments.summary(report)
+        data["hypotheses"]=hypotheses.evaluate(evidence,payments=report if report['evidence_refs'] else None)
         data["requests"]=requests.prepare(evidence,data["hypotheses"],ctx)
         digest=canonical_id('preparation',data)
         data['digest']=digest
