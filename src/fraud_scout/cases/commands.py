@@ -103,6 +103,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 raise IdempotencyConflict('Current verification is required')
         if episode and kind in {'attach_provider', 'attach_signal'}:
             raise IdempotencyConflict('The verified episode must remain a standalone case')
+        if kind in {'request_external_readiness','approve_readiness'}:
+            from fraud_scout.automation.preparation import guard_handoff
+            guard_handoff(connection,case,actor)
         state=target(case['state'],kind);record_material=False
         if kind in {'create_evidence_request','update_evidence_request','attach_supplement'}:
             record_material=apply_record_command(case,person,kind,params,settings)

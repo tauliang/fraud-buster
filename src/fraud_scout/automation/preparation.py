@@ -4,7 +4,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
 from fraud_scout.api.catalog import CatalogReads, public
-from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing, reassessment
+from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing, reassessment, quality
 from fraud_scout.cases.service import get_case, review_role
 from fraud_scout.contracts.errors import IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -22,6 +22,8 @@ def prepare(conn, cid, actor, context):
         data["hypotheses"]=hypotheses.evaluate(evidence,payments=report if report['evidence_refs'] else None)
         data["requests"]=requests.prepare(evidence,data["hypotheses"],ctx)
         data["links"]=links.find(conn,case,actor)
+        report_args=[case,evidence,data['hypotheses'],data['requests'],data['payments'],data['links']]
+        data['quality']=quality.check(*report_args)
         digest=canonical_id('preparation',data)
         data['digest']=digest
         conn.execute("""INSERT INTO automation_packet(case_id,version,digest,payload)
@@ -95,3 +97,16 @@ def register_preparation(app,auth):
             data=latest(conn,case_id,actor)
             return dict(contract_version=1,request_id=request.state.request_id,
                         windows=intake.history(conn,case_id,actor),**public(data or {}))
+
+
+def guard_handoff(conn,case,actor):
+    # Recheck evidence inside the command transaction, even between scheduled ticks.
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute('SELECT 1 FROM automation_packet WHERE case_id=%s LIMIT 1',(case['case_id'],))
+        if not cur.fetchone():
+            return
+    data=latest(conn,case['case_id'],actor)
+    if not data:
+        raise IntegrityFailure('A current preparation is required. Refresh the packet.')
+    quality.require(quality.check(case,data['packet'],data['hypotheses'],data['requests'],
+                                  data['payments'],data['links'],context={'handoff':True}))
