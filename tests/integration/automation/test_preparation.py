@@ -17,6 +17,7 @@ def test_packet(api_env,operator,policy):
     assert 'payments' in data
     assert 'links' in data
     assert 'quality' in data
+    assert 'brief' in data
     path='/v1/cases/'+cid+'/automation'
     read=api_env['client'].get(path)
     assert read.status_code==200,read.text[:200]

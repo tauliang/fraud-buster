@@ -4,7 +4,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
 from fraud_scout.api.catalog import CatalogReads, public
-from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing, reassessment, quality
+from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links, routing, reassessment, quality, brief
 from fraud_scout.cases.service import get_case, review_role
 from fraud_scout.contracts.errors import IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -24,6 +24,10 @@ def prepare(conn, cid, actor, context):
         data["links"]=links.find(conn,case,actor)
         report_args=[case,evidence,data['hypotheses'],data['requests'],data['payments'],data['links']]
         data['quality']=quality.check(*report_args)
+        try:
+            data['brief']=brief.prepare(*report_args,data['quality'],context=ctx)
+        except IntegrityFailure:
+            data['brief']=None
         digest=canonical_id('preparation',data)
         data['digest']=digest
         conn.execute("""INSERT INTO automation_packet(case_id,version,digest,payload)
@@ -93,8 +97,11 @@ def register_preparation(app,auth):
         actor=auth(request).model_dump()
         conn=request.state.connection
         with conn.transaction():
-            get_case(conn,case_id,actor,lock=True)
+            case=get_case(conn,case_id,actor,lock=True)
             data=latest(conn,case_id,actor)
+            if data:
+                data['editable']=case['assignee']==actor['sub'] and case['state']=='in_review'
+                data['brief']=brief.project(data.get('brief'),blinded=False)
             return dict(contract_version=1,request_id=request.state.request_id,
                         windows=intake.history(conn,case_id,actor),**public(data or {}))
 
