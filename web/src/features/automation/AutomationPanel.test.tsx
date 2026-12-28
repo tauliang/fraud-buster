@@ -6,7 +6,7 @@ import {request} from '../../api/client';
 vi.mock('../../api/client',()=>({request:vi.fn()}));
 it('loads grouped alerts and reopens a corrected case only after acknowledgement',async()=>{
  const onSaved=vi.fn();
- vi.mocked(request).mockResolvedValueOnce({version:3,windows:[{signal_id:'sid',action:'linked',reason:'same period',start_month:'2018-01',end_month:'2018-09'}],packet:{},hypotheses:{},requests:[]})
+ vi.mocked(request).mockResolvedValueOnce({version:3,windows:[{signal_id:'sid',action:'linked',reason:'same period',start_month:'2018-01',end_month:'2018-09'}],packet:{},hypotheses:{},requests:[],links:{}})
  .mockResolvedValueOnce({case_id:'new'});
  render(<AutomationPanel caseId="sample" version={3} onSaved={onSaved}/>);
  expect(await screen.findByText(/same period/)).toBeInTheDocument();

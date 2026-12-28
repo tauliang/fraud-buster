@@ -1,3 +1,4 @@
+import {RelationshipPanel} from './RelationshipPanel';
 import {PaymentPanel} from './PaymentPanel';
 import {RequestPanel} from './RequestPanel';
 import {HypothesisPanel} from './HypothesisPanel';
@@ -9,7 +10,7 @@ import {EvidencePanel} from './EvidencePanel';
 
 const windowSchema=z.object({signal_id:z.string(),start_month:z.string(),end_month:z.string(),
   reason:z.string(),action:z.string()});
-const response=z.object({version:z.number().optional(),packet:z.unknown(),payments:z.unknown(),requests:z.unknown(),hypotheses:z.unknown(),windows:z.array(windowSchema)});
+const response=z.object({version:z.number().optional(),packet:z.unknown(),links:z.unknown(),payments:z.unknown(),requests:z.unknown(),hypotheses:z.unknown(),windows:z.array(windowSchema)});
 type Props={caseId:string, version:number,onSaved:()=>void};
 
 function Correction({path,id,version,onSaved}:{path:string,id:string,version:number,onSaved:()=>void}){
@@ -48,5 +49,6 @@ export function AutomationPanel({caseId,version,onSaved}:Props){
   {!!data.hypotheses&&<HypothesisPanel hypotheses={data.hypotheses}/>}
   {!!data.requests&&<RequestPanel requests={data.requests} caseId={caseId} onSaved={onSaved}/>}
   {!!data.payments&&<PaymentPanel caseId={caseId}/>}
+  {!!data.links&&<RelationshipPanel links={data.links} version={version} caseId={caseId} onSaved={onSaved}/>}
  </section>;
 }

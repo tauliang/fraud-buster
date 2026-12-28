@@ -4,7 +4,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from fraud_scout.api.auth import principal
 from fraud_scout.api.catalog import CatalogReads, public
-from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments
+from fraud_scout.automation import intake, packet, hypotheses, inputs, requests, payments, links
 from fraud_scout.cases.service import get_case, review_role
 from fraud_scout.contracts.errors import IntegrityFailure
 from fraud_scout.contracts.identity import canonical_id
@@ -21,6 +21,7 @@ def prepare(conn, cid, actor, context):
         data["payments"]=payments.summary(report)
         data["hypotheses"]=hypotheses.evaluate(evidence,payments=report if report['evidence_refs'] else None)
         data["requests"]=requests.prepare(evidence,data["hypotheses"],ctx)
+        data["links"]=links.find(conn,case,actor)
         digest=canonical_id('preparation',data)
         data['digest']=digest
         conn.execute("""INSERT INTO automation_packet(case_id,version,digest,payload)
@@ -47,6 +48,8 @@ def latest(conn,case_id,actor):
     for fact in data['packet']['facts']:
         for scope in fact['scopes']:
             person.require_scope(scope)
+    if 'links' in data:
+        data['links']=links.find(conn,case,actor)
     return data
 
 
