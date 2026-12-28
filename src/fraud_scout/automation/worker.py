@@ -1,0 +1,36 @@
+"""Operator-owned file only. Credentials and private results stay out of Dagster."""
+import json
+import os
+from pathlib import Path
+import psycopg
+from dagster import Definitions, ScheduleDefinition, job, op
+from fraud_scout.automation.surveillance import poll
+
+
+def tick(connection, actor, settings):
+    return poll(connection, actor, settings=settings)
+
+
+def main():
+    config = json.loads(Path(os.environ['FRAUD_SCOUT_WATCH_FILE']).read_text())
+    with psycopg.connect(os.environ['FRAUD_SCOUT_DATABASE_URL'],autocommit=True) as connection:
+        result = tick(connection,config['actor'],config['settings'])
+    print(json.dumps(result,sort_keys=True))
+    if result['status'] in {'blocked','retry','exhausted','partial'}:
+        raise RuntimeError('Inspect surveillance_run and resolve the reported exception')
+
+
+@op
+def watch_release():
+    main()
+
+
+@job
+def watch_job():
+    watch_release()
+
+
+defs = Definitions(schedules=[ScheduleDefinition(job=watch_job,cron_schedule='*/15 * * * *')])
+
+if __name__=='__main__':
+    main()
