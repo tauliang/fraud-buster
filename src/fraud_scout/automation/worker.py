@@ -8,7 +8,11 @@ from fraud_scout.automation.surveillance import poll
 
 
 def tick(connection, actor, settings):
-    return poll(connection, actor, settings=settings)
+    from fraud_scout.automation.intake import consume
+    result = poll(connection, actor, settings=settings)
+    if result['status']=='complete':
+        result['intake']=consume(connection,result['event_id'],actor)
+    return result
 
 
 def main():
