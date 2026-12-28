@@ -17,6 +17,9 @@ def tick(connection, actor, settings):
         result['intake']=consume(connection,result['event_id'],actor)
         from fraud_scout.automation.preparation import dispatch
         result['prepared']=dispatch(connection,result['event_id'],actor,settings)
+    if settings.get('mode')=='live':
+        from fraud_scout.automation.deadlines import tick as check_deadlines
+        result['deadlines']=check_deadlines(connection,actor,settings=settings)
     return result
 
 
