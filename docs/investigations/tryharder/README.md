@@ -16,7 +16,15 @@ The investigation uses the downloaded HHS public Medicaid HCPCS aggregate, with 
 
 HCPCS source SHA-256: `f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94`. All source rows reconcile to selected rows plus disjoint primary exclusions. Original publisher row groups and row positions remain in the external typed partitions. The measured qualification code commit was `411fb3b6d70943759cb4d0158f9a92eb9a5bbfb6`.
 
-The official OIG current exclusion snapshot was downloaded and pinned: 10,802,977 bytes, SHA-256 `7483d47bc48734f7955095d51d13dd1111b11cc8a60f54ebe894806e6c293c03`. It contained 84,093 records, of which 75,170 lacked a usable structural NPI for exact matching. This snapshot is current-context evidence with incomplete reinstatement/waiver/history coverage; it does not prove a historical payment violation. [Official OIG source](https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv).
+The [OIG exclusion snapshot](https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv) is pinned at 10,802,977 bytes with SHA-256 `7483d47bc48734f7955095d51d13dd1111b11cc8a60f54ebe894806e6c293c03`. Of 84,093 records, 8,924 had a structurally valid NPI. Three of those records carried a waiver indicator.
+
+## Replaying the OIG screen
+
+Rebuild the references and candidates from the pinned CSV under a new protocol. Earlier runs interpreted the text `0` as a waiver and suppressed all exact matches. Preserve their manifests for comparison.
+
+An empty, `0` or `00000000` waiver date clears the automated hold only if the waiver state is blank or the source omits the state column. A populated state, other date value, missing date column or truncated waiver field requires review. A hold does not establish that a waiver applies.
+
+Check the billing and servicing NPIs separately and require the interval to cover the full service month. Count each original source row once when reporting volume across roles. Verify identity, historical coverage, reinstatement, waiver scope and payment records before drawing conclusions from the current snapshot.
 
 ## Qualification limits and findings
 
