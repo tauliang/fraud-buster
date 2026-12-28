@@ -12,6 +12,7 @@ def test_packet(api_env,operator,policy):
     assert db.execute('SELECT count(*) FROM automation_packet').fetchone()==(1,)
     data=preparation.latest(db,cid,operator)
     assert data['packet']['facts'] and data['packet']['gaps']
+    assert 'hypotheses' in data
     path='/v1/cases/'+cid+'/automation'
     read=api_env['client'].get(path)
     assert read.status_code==200,read.text[:200]
