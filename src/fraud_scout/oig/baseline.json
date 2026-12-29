@@ -1,0 +1,113 @@
+{
+  "as_of": "2026-12-29",
+  "start": "2018-01-01",
+  "end": "2024-12-31",
+  "preliminary_from": "2024-01-01",
+  "sources": {
+    "revoked": {
+      "rows": 7547,
+      "sha256": "4e70cc64f1a8a3a091e6d7332566219f031897aa8ab15421d11e2136b80b4f43",
+      "url": "https://opendata.hhs.gov/datasets/medicare-revoked-providers-and-suppliers/",
+      "schema": {
+        "ENRLMT_ID": "string",
+        "NPI": "string",
+        "FIRST_NAME": "string",
+        "MDL_NAME": "string",
+        "LAST_NAME": "string",
+        "ORG_NAME": "string",
+        "MULTIPLE_NPI_FLAG": "string",
+        "STATE_CD": "string",
+        "PROVIDER_TYPE_DESC": "string",
+        "REVOCATION_RSN": "string",
+        "REVOCATION_EFCTV_DT": "date32[day]",
+        "REENROLLMENT_BAR_EXPRTN_DT": "date32[day]"
+      },
+      "known_at": "2026-03-02",
+      "name": "medicare-revoked-providers-and-suppliers.parquet",
+      "bytes": 199274
+    },
+    "enrollment": {
+      "rows": 65970112,
+      "sha256": "c763c53946e5f8822e46db47d2cbd0de09c153c6b7045b57504c461afa2ce92a",
+      "url": "https://opendata.hhs.gov/datasets/medicaid-provider-enrollment-segments/",
+      "schema": {
+        "NPI": "string",
+        "STATE_CD": "string",
+        "ENRL_START_DT": "date32[day]",
+        "ENRL_END_DT": "date32[day]",
+        "ENRL_STATUS_CD": "string",
+        "ENRL_STATUS_DESC": "string",
+        "ENRL_PLAN_CD": "string",
+        "ENRL_PLAN_DESC": "string",
+        "PRVDR_TYPE": "string",
+        "PRVDR_TYPE_DESC": "string"
+      },
+      "known_at": "2026-07-24",
+      "name": "medicaid-provider-enrollment-segments.parquet",
+      "bytes": 195945074
+    },
+    "ndc": {
+      "rows": 21515000,
+      "sha256": "a8fe08f7bde9cb4090df1c9795428b57680f0ad643b9371dbf1490e871b7c782",
+      "url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending-ndc/",
+      "schema": {
+        "BILLING_PROVIDER_NPI_NUM": "string",
+        "PRESCRIBING_PROVIDER_NPI_NUM": "string",
+        "NATIONAL_DRUG_CODE": "string",
+        "CLAIM_FROM_MONTH": "string",
+        "TOTAL_UNIQUE_BENEFICIARIES": "int64",
+        "TOTAL_CLAIM_LINES": "int64",
+        "TOTAL_PAID": "double"
+      },
+      "known_at": "2026-07-24",
+      "name": "medicaid-provider-spending-ndc.parquet",
+      "bytes": 234635252
+    },
+    "hcpcs": {
+      "rows": 238015729,
+      "sha256": "f646d426126638dd0177cb14a86bfe7d7e9ed6b081a3e1c270bfe5070fb3fb94",
+      "url": "https://opendata.hhs.gov/datasets/medicaid-provider-spending/",
+      "schema": {
+        "BILLING_PROVIDER_NPI_NUM": "string",
+        "SERVICING_PROVIDER_NPI_NUM": "string",
+        "HCPCS_CODE": "string",
+        "CLAIM_FROM_MONTH": "string",
+        "TOTAL_PATIENTS": "int64",
+        "TOTAL_CLAIM_LINES": "int64",
+        "TOTAL_PAID": "double"
+      },
+      "known_at": "2026-02-09",
+      "name": "medicaid-provider-spending.parquet",
+      "bytes": 3072545478
+    },
+    "oig": {
+      "rows": 84093,
+      "kind": "exclusion",
+      "known_at": "2026-10-20",
+      "sha256": "7483d47bc48734f7955095d51d13dd1111b11cc8a60f54ebe894806e6c293c03",
+      "source_url": "https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv",
+      "schema": [
+        "LASTNAME",
+        "FIRSTNAME",
+        "MIDNAME",
+        "BUSNAME",
+        "GENERAL",
+        "SPECIALTY",
+        "UPIN",
+        "NPI",
+        "DOB",
+        "ADDRESS",
+        "CITY",
+        "STATE",
+        "ZIP",
+        "EXCLTYPE",
+        "EXCLDATE",
+        "REINDATE",
+        "WAIVERDATE",
+        "WVRSTATE"
+      ],
+      "name": "oig-current.csv",
+      "bytes": 10802977
+    }
+  }
+}
