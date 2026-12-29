@@ -33,7 +33,7 @@
 ### Task 1: Read API and authentication boundary
 
 **Files:**
-- Create: `src/fraud_scout/api/app.py`.
+- Create: `src/fraud_buster/api/app.py`.
 - Test: `tests/integration/api/test_reads.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -60,7 +60,7 @@ assert client.get(changed_filter_cursor_url).status_code == 400
 ### Task 2: Outbox submission and bounded query jobs
 
 **Files:**
-- Create: `src/fraud_scout/jobs/requests.py`.
+- Create: `src/fraud_buster/jobs/requests.py`.
 - Test: `tests/integration/jobs/test_requests.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

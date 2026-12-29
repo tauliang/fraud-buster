@@ -2,7 +2,7 @@
 
 The case starts with two unsent requests covering June 2022 through February 2023. The case assignee can track the servicing ID and billing questions independently. The public record supplies neither a payer nor a state. Never infer either from an address.
 
-* Record a custodian alias, access basis, owner and due date before marking an external request **requested**. This records an action that already happened outside Fraud Scout. The application sends nothing.
+* Record a custodian alias, access basis, owner and due date before marking an external request **requested**. This records an action that already happened outside Fraud Buster. The application sends nothing.
 * For a **blocked** or **unavailable** request, record a reason, owner and next step. Keep the question open. A draft can remain blocked while access or sponsorship is pending.
 * An authorized response can arrive before a request is sent. Link a currently approved reference and record the access basis. **Received** records the server's receipt time. A receipt is no proof of care or payment.
 * Mark a received request **resolved** only with a reason and no conflicting responses. This finishes the request alone. The related question still needs independent review.
@@ -11,7 +11,7 @@ Open **Restricted evidence** and expand either **Servicing ID request** or **Bil
 
 ## Operator setup
 
-Run the registry and protected analysis inside the approved environment. Keep original files and all raw records there. Mount the operator-managed JSON file read-only, outside Git. Set `FRAUD_SCOUT_DEEP_DIVE_FILE` to its absolute path and replace the file atomically. The server rereads up to 8 MiB and 512 records. A missing or malformed file disables new admissions. Use opaque handles that the custodian can resolve. Keep paths, URLs, patient details and free-form record contents out of every metadata field, including reasons.
+Run the registry and protected analysis inside the approved environment. Keep original files and all raw records there. Mount the operator-managed JSON file read-only, outside Git. Set `FRAUD_BUSTER_DEEP_DIVE_FILE` to its absolute path and replace the file atomically. The server rereads up to 8 MiB and 512 records. A missing or malformed file disables new admissions. Use opaque handles that the custodian can resolve. Keep paths, URLs, patient details and free-form record contents out of every metadata field, including reasons.
 
 For a synthetic rehearsal, substitute the synthetic case UUID and an approved source scope in this metadata-only example. The operator must check the source, classification, custodian, scope, service period and independent release date. Historical and synthetic records belong to separate cases. A trusted operator may also supply a protected processing payload governed by the corresponding source contract. That material stays in the protected process. Its contents never enter the saved request.
 
@@ -44,7 +44,7 @@ The caller selects an approved evidence ID. The server binds that ID to the enti
 
 ```sh
 .venv/bin/python -m pytest -q tests/unit/deep_dive/test_dive_registry.py \
-  --cov=fraud_scout.deep_dive.registry --cov-branch --cov-fail-under=80
+  --cov=fraud_buster.deep_dive.registry --cov-branch --cov-fail-under=80
 (cd web && npm run coverage -- src/features/deepDive/Evidence.test.tsx \
   --coverage.include=src/features/deepDive/Evidence.tsx)
 ```

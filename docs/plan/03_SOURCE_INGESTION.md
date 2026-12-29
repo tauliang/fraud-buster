@@ -33,7 +33,7 @@
 ### Task 1: Local imports and adapter contracts
 
 **Files:**
-- Create: `src/fraud_scout/ingestion/importer.py`.
+- Create: `src/fraud_buster/ingestion/importer.py`.
 - Test: `tests/integration/ingestion/test_local_import.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert result['registered'] is False
 ### Task 2: Bounded transfer and resume
 
 **Files:**
-- Create: `src/fraud_scout/ingestion/downloads.py`.
+- Create: `src/fraud_buster/ingestion/downloads.py`.
 - Test: `tests/integration/ingestion/test_downloads.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

@@ -34,14 +34,14 @@ Colima startup also reported that its guest could not enter the host Documents c
 
 ## Lifecycle command and observed result
 
-The test harness creates a random project named `fraud-scout-acceptance-<12 hex digits>` and only removes that project's disposable volumes. Port 18173 was free before startup. The full command is:
+The test harness creates a random project named `fraud-buster-acceptance-<12 hex digits>` and only removes that project's disposable volumes. Port 18173 was free before startup. The full command is:
 
 ```sh
 env -u DOCKER_CONTEXT \
 DOCKER_HOST=unix:///Users/tau/.colima/default/docker.sock \
 PATH=/Users/tau/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH \
 PLAYWRIGHT_BROWSERS_PATH=/private/tmp/1210-ops-playwright \
-FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 FRAUD_SCOUT_ACCEPTANCE_PORT=18173 \
+FRAUD_BUSTER_COMPOSE_ACCEPTANCE=1 FRAUD_BUSTER_ACCEPTANCE_PORT=18173 \
 DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false \
 .venv/bin/python -m pytest tests/integration/deployment/test_lifecycle.py \
   --basetemp=/private/tmp/1210-ops-validation/lifecycle -v -ra
@@ -49,7 +49,7 @@ DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false \
 
 The first attempt's output is preserved at `/private/tmp/1210-ops-validation/lifecycle-pytest.log`; its fixture diagnostics are under `/private/tmp/1210-ops-validation/lifecycle/compose-evidence0`. The retry used the same command and port with `--basetemp=/private/tmp/1210-ops-validation/lifecycle-retry`, preserving the failed attempt separately.
 
-**Retry result: all five tests passed in 168.13 seconds (exit 0), with no skips.** The random disposable project was `fraud-scout-acceptance-6924551ab784` on port 18173. Initial `up --build --wait --wait-timeout 300` took **90.771638292 seconds**, including image builds and startup on fresh test volumes after the PostgreSQL image was pulled. This is not a built-images-only readiness or empty-engine cold-build measurement.
+**Retry result: all five tests passed in 168.13 seconds (exit 0), with no skips.** The random disposable project was `fraud-buster-acceptance-6924551ab784` on port 18173. Initial `up --build --wait --wait-timeout 300` took **90.771638292 seconds**, including image builds and startup on fresh test volumes after the PostgreSQL image was pulled. This is not a built-images-only readiness or empty-engine cold-build measurement.
 
 | Existing acceptance test | Observed result |
 |---|---|
@@ -65,21 +65,21 @@ Passing stdout is preserved at `/private/tmp/1210-ops-validation/lifecycle-retry
 
 ## Cleanup verification
 
-The test harness completed `down --volumes --remove-orphans` for its own random project. Read-only Docker queries then found no remaining acceptance containers and no volumes labeled for `fraud-scout-acceptance-6924551ab784`. Existing non-test images and volumes were retained.
+The test harness completed `down --volumes --remove-orphans` for its own random project. Read-only Docker queries then found no remaining acceptance containers and no volumes labeled for `fraud-buster-acceptance-6924551ab784`. Existing non-test images and volumes were retained.
 
 The guest resolver was restored from its preserved original bytes and compared byte-for-byte before deleting only the temporary backup. Its restored SHA-256 is `60e25c55ab5fe86bf68bc1f3035a87d43b7f02e33c4fa904bf952ecc50015bf5`. `colima stop --profile default` then stopped only the default VM started for this validation. The user Docker context remained `desktop-linux`. No product fix was needed.
 
 ## Fresh native Linux CI check
 
-Historical tryharder run [39527930031](https://github.com/tauliang/fraud-scout/actions/runs/39527930031) and main run [37221536382](https://github.com/tauliang/fraud-scout/actions/runs/37221536382) show `tests` and `local-compose` jobs failing before any step because account payments failed or spending limits needed increasing. They establish an October scheduling failure, not the status of the new branch. No workflow was rerun during this package.
+Historical tryharder run [39527930031](https://github.com/tauliang/fraud-buster/actions/runs/39527930031) and main run [37221536382](https://github.com/tauliang/fraud-buster/actions/runs/37221536382) show `tests` and `local-compose` jobs failing before any step because account payments failed or spending limits needed increasing. They establish an October scheduling failure, not the status of the new branch. No workflow was rerun during this package.
 
-The fresh push of `feat/1210` commit `948d9d3478538408e70df3b14dbd6a89898184b0` created [run 48583593224](https://github.com/tauliang/fraud-scout/actions/runs/48583593224) on December 10 at 15:41:56 UTC. Both jobs actually started at 15:42 UTC. The [local-compose job](https://github.com/tauliang/fraud-scout/actions/runs/48583593224/job/149283744644) **passed all five real lifecycle tests in 166.36 seconds, with no skips**, and uploaded its evidence successfully. Its downloaded browser log separately records **two compiled-browser tests passed in 52.1 seconds**. Startup on fresh disposable volumes took **82.586809199 seconds**, including image builds; this is not a built-images-only readiness measurement. The project was `fraud-scout-acceptance-c5de1ff5484b`, port 18073.
+The fresh push of `feat/1210` commit `948d9d3478538408e70df3b14dbd6a89898184b0` created [run 48583593224](https://github.com/tauliang/fraud-buster/actions/runs/48583593224) on December 10 at 15:41:56 UTC. Both jobs actually started at 15:42 UTC. The [local-compose job](https://github.com/tauliang/fraud-buster/actions/runs/48583593224/job/149283744644) **passed all five real lifecycle tests in 166.36 seconds, with no skips**, and uploaded its evidence successfully. Its downloaded browser log separately records **two compiled-browser tests passed in 52.1 seconds**. Startup on fresh disposable volumes took **82.586809199 seconds**, including image builds; this is not a built-images-only readiness measurement. The project was `fraud-buster-acceptance-c5de1ff5484b`, port 18073.
 
 The job used Ubuntu 24.04 hosted runner image `20261129.29.1` and runner version `2.338.2`. Its log records Linux x86_64 uv/Python and Linux x64 Node runtime downloads, establishing the native Linux platform separately from the earlier macOS arm64 guest. The image's [published software inventory](https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md) lists Docker Client/Server **28.0.4** and Docker Compose **2.38.2**; these version values come from that exact image inventory rather than an added runtime version command. Python was 3.12.14, uv 0.12.22 and Node 24.19.0.
 
-The [redacted lifecycle artifact](https://github.com/tauliang/fraud-scout/actions/runs/48583593224/artifacts/16423013188) (ID `16423013188`, 9,602 bytes) contains startup, service, container and browser records. A local copy is preserved under `/private/tmp/1210-ops-validation/ci-48583593224-artifacts`; the redacted job log is `/private/tmp/1210-ops-validation/ci-48583593224-local-compose.log`. The observed annotation is an action-runtime deprecation warning: the pinned checkout/upload actions target Node 20 and are automatically run on Node 24. It did not fail this job. The historical billing restriction did not prevent this run from executing.
+The [redacted lifecycle artifact](https://github.com/tauliang/fraud-buster/actions/runs/48583593224/artifacts/16423013188) (ID `16423013188`, 9,602 bytes) contains startup, service, container and browser records. A local copy is preserved under `/private/tmp/1210-ops-validation/ci-48583593224-artifacts`; the redacted job log is `/private/tmp/1210-ops-validation/ci-48583593224-local-compose.log`. The observed annotation is an action-runtime deprecation warning: the pinned checkout/upload actions target Node 20 and are automatically run on Node 24. It did not fail this job. The historical billing restriction did not prevent this run from executing.
 
-**The complete run finished successfully for `948d9d3` at 15:54:04 UTC.** Native Linux x86_64 Compose/browser acceptance has executed passing evidence, and the separate [tests job](https://github.com/tauliang/fraud-scout/actions/runs/48583593224/job/149283745244) finished successfully at 15:53:59 UTC. Its final results are:
+**The complete run finished successfully for `948d9d3` at 15:54:04 UTC.** Native Linux x86_64 Compose/browser acceptance has executed passing evidence, and the separate [tests job](https://github.com/tauliang/fraud-buster/actions/runs/48583593224/job/149283745244) finished successfully at 15:53:59 UTC. Its final results are:
 
 | Final hosted check | Executed result |
 |---|---|

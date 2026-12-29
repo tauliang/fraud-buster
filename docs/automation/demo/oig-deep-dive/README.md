@@ -4,7 +4,7 @@
 
 **Two leads require different evidence.** O06 asks whether repeated dental counts came from services, corrections or a reporting join. O03 asks whether the historical billing account was authorized. Both are open. The public data cannot establish individual services, net payments or intent.
 
-The video follows a local investigator in the working Fraud Scout UI. It combines captured browser interactions with longer holds on the same screens for narration. The replay button repeats a verified event against a disposable case database. The initial source scan runs before recording. The actor takes responsibility for reviewing O03 in that database. No live case, referral, outreach or payment was changed.
+The video follows a local investigator in the working Fraud Buster UI. It combines captured browser interactions with longer holds on the same screens for narration. The replay button repeats a verified event against a disposable case database. The initial source scan runs before recording. The actor takes responsibility for reviewing O03 in that database. No live case, referral, outreach or payment was changed.
 
 ## Follow the investigation
 
@@ -22,4 +22,4 @@ Follow the [one-command replay guide](../../oig.md#one-command-historical-accept
 
 [Acceptance record](Acceptance.md) · [Sanitized run receipt](receipt.json) · [Media checksums](media.json) · [Protected response guide](../../oig-receipts.md)
 
-Run `python -m fraud_scout.oig.demo` from an installed source checkout to check the packaged media, chapters, caption order and receipt. The [demo tests](../../../../tests/oig/test_oig_demo.py) also inspect the streams when ffprobe is available.
+Run `python -m fraud_buster.oig.demo` from an installed source checkout to check the packaged media, chapters, caption order and receipt. The [demo tests](../../../../tests/oig/test_oig_demo.py) also inspect the streams when ffprobe is available.

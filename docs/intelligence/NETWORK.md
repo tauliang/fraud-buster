@@ -14,7 +14,7 @@ export PYTHONPATH=src
 work=$(mktemp -d)
 fresh=$(mktemp -d)
 for target in "$work" "$work" "$fresh"; do
-  .venv/bin/python -m fraud_scout.investigations.graph_replay \
+  .venv/bin/python -m fraud_buster.investigations.graph_replay \
     --campaign-root "$CAMPAIGN_ROOT" --work "$target" || exit 1
 done
 ```

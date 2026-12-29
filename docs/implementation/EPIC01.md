@@ -8,7 +8,7 @@ Implemented versioned UTF-8 canonical hashing, revision-set fingerprint normaliz
 
 Story commit: `74a6914` (pushed). D01 identity basis: contract version 1 hashes the independently specified `config` envelope with payload `{a: 1, b: 2}` identically after key reordering. The synthetic `hcpcs`/billing/Medicaid/revision-one fixture changes identity when any scope field changes. The version-1, two-row manifest remains detached after its caller-owned output is mutated.
 
-Verification: Python 3.12.14, `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`.
+Verification: Python 3.12.14, `python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`.
 
 Result: 61 tests passed; 97.50% branch-aware coverage. The initial red run failed because the three contract modules did not yet exist. Fixtures include exact hash-envelope bytes, altered scopes, reordered revision sets, invalid manifests and incomplete/failed checks.
 
@@ -30,4 +30,4 @@ The first full run exposed two fixture problems: a case-sensitive message match 
 
 Independent review found malformed manifest outcomes escaping as TypeError and malformed OIDC ports/whitespace being accepted. Regression tests reproduced both failures before the fixes. Final local verification: **119 tests passed, 98.48% branch-aware coverage**; manifest and runtime modules each reached 100%. No review findings were deferred.
 
-GitHub's Ubuntu CI passed for Story 01.2 at [run 37080483207](https://github.com/tauliang/fraud-scout/actions/runs/37080483207); the same coverage gate runs on every feature push and PR. Live ingestion, application endpoints, container deployment and PostgreSQL connectivity remain later iteration work. This iteration validates configuration and the synthetic analytical stack, not live operation.
+GitHub's Ubuntu CI passed for Story 01.2 at [run 37080483207](https://github.com/tauliang/fraud-buster/actions/runs/37080483207); the same coverage gate runs on every feature push and PR. Live ingestion, application endpoints, container deployment and PostgreSQL connectivity remain later iteration work. This iteration validates configuration and the synthetic analytical stack, not live operation.

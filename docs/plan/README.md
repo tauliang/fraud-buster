@@ -1,6 +1,6 @@
-# Fraud Scout implementation iterations
+# Fraud Buster implementation iterations
 
-The original roadmap covers **19 iterations**. The first 18 defined 36 deliverables. Iteration 19 added six tasks for local Docker deployment. The ledger records the checks at the time of each iteration. Use [current automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml) for the latest build status.
+The original roadmap covers **19 iterations**. The first 18 defined 36 deliverables. Iteration 19 added six tasks for local Docker deployment. The ledger records the checks at the time of each iteration. Use [current automated checks](https://github.com/tauliang/fraud-buster/actions/workflows/ci.yml) for the latest build status.
 
 Later work includes the [population screening and cluster investigation](tryharder/README.md) and the [case review workflow](93_REVIEW_WORKFLOW.md). See [measured campaign results](../implementation/1210_ACCEPTANCE.md) and [case review verification](../implementation/EPIC93.md) for completed work and open questions.
 
@@ -22,13 +22,13 @@ The [GitHub epic/story index](GITHUB_ISSUES.md) links each iteration to its nati
 | 08 | [Evidence bundles and atomic publication](08_EVIDENCE_AND_PUBLICATION.md) | 7 | First complete workflow | Implemented on `feat/epic08` (stories `abc6782`, `39581f5`); [acceptance evidence](../implementation/EPIC08.md): 473 tests, 91.44% coverage, complete source-to-feature reconciliation review fix; live qualification remains a later gate |
 | 09 | [Authorized APIs and durable asynchronous jobs](09_API_AND_DURABLE_JOBS.md) | 8 | First complete workflow | Implemented on `feat/epic09` (stories `6002aa5`, `53b91e4`); [acceptance evidence](../implementation/EPIC09.md): 541 tests, 91.86% coverage, HTTP durability/scope, cancellation and bounded-history review fixes; live OIDC/Dagster deployment and full-source qualification remain later gates |
 | 10 | [Case review transactions and frozen exports](10_CASE_SERVICE.md) | 9 | First complete workflow | Implemented; [evidence](../implementation/EPIC10.md); hosted CI blocked by billing |
-| 11 | [Analyst workspace and first complete workflow](11_ANALYST_APPLICATION.md) | 10 | First complete workflow | Implemented in [PR #65](https://github.com/tauliang/fraud-scout/pull/65); story commits `fd6e38a`/`c834367`, review fixes `cb482b5`; [verification](../implementation/EPIC11.md). Local coverage/build/API/browser gates passed; hosted CI blocked by account billing. |
-| 12 | [Reference observations and R002 status context](12_TEMPORAL_RECONCILIATION.md) | 11 | Context and recovery | Implemented in [PR #66](https://github.com/tauliang/fraud-scout/pull/66) on `feat/epic12`; story commits `6f78b15`/`4401793`, review fixes `c5486ae`; [verification](../implementation/EPIC12.md). Live interpretation remains blocked pending reviewed mapping. |
-| 13 | [Qualified product relationships and bounded graphs](13_RELATIONSHIP_EXPLORATION.md) | 12 | Context and recovery | Implemented in [PR #67](https://github.com/tauliang/fraud-scout/pull/67) on `feat/epic13`; story commits `a0c8a5b`/`144c52e`, review fix `16b0bc5`; [verification](../implementation/EPIC13.md). Live product interpretation remains blocked pending reviewed dated mapping; full-source qualification belongs to iteration 15. |
-| 14 | [Dependency invalidation, backfills and recovery](14_BACKFILLS_AND_RECOVERY.md) | 13 | Context and recovery | Implemented in [PR #68](https://github.com/tauliang/fraud-scout/pull/68) on `feat/epic14`; story commits `6bbc3fa`/`afdb109`, review fix `e835c13`; [verification](../implementation/EPIC14.md). Full-source and deployment recovery qualification remain iteration 15. |
-| 15 | [Deployment, restoration and evaluated pilot](15_PILOT_QUALIFICATION.md) | 14 | Pilot qualification | Tooling implemented in [draft PR #69](https://github.com/tauliang/fraud-scout/pull/69) on `feat/epic15`; story commits `b075ff4`/`684735a`; [verification](../implementation/EPIC15.md). Full-source baseline checks passed; live hosting, full pipeline performance and independent investigator acceptance remain blocked. |
-| 16 | [Conditional monetary cohorts](16_MONETARY_QUALIFICATION.md) | 15 | Conditional extension | Implemented in [PR #70](https://github.com/tauliang/fraud-scout/pull/70) on `feat/epic16`; story commits `0e879d1`/`9788d9f`; [verification](../implementation/EPIC16.md). Live payment interpretation, comparable denominators and approval authority remain gated. |
-| 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Implemented in [PR #71](https://github.com/tauliang/fraud-scout/pull/71) on `feat/epic17`; [verification](../implementation/EPIC17.md). Live experiments and promotion remain blocked pending qualification and independent reviews. |
+| 11 | [Analyst workspace and first complete workflow](11_ANALYST_APPLICATION.md) | 10 | First complete workflow | Implemented in [PR #65](https://github.com/tauliang/fraud-buster/pull/65); story commits `fd6e38a`/`c834367`, review fixes `cb482b5`; [verification](../implementation/EPIC11.md). Local coverage/build/API/browser gates passed; hosted CI blocked by account billing. |
+| 12 | [Reference observations and R002 status context](12_TEMPORAL_RECONCILIATION.md) | 11 | Context and recovery | Implemented in [PR #66](https://github.com/tauliang/fraud-buster/pull/66) on `feat/epic12`; story commits `6f78b15`/`4401793`, review fixes `c5486ae`; [verification](../implementation/EPIC12.md). Live interpretation remains blocked pending reviewed mapping. |
+| 13 | [Qualified product relationships and bounded graphs](13_RELATIONSHIP_EXPLORATION.md) | 12 | Context and recovery | Implemented in [PR #67](https://github.com/tauliang/fraud-buster/pull/67) on `feat/epic13`; story commits `a0c8a5b`/`144c52e`, review fix `16b0bc5`; [verification](../implementation/EPIC13.md). Live product interpretation remains blocked pending reviewed dated mapping; full-source qualification belongs to iteration 15. |
+| 14 | [Dependency invalidation, backfills and recovery](14_BACKFILLS_AND_RECOVERY.md) | 13 | Context and recovery | Implemented in [PR #68](https://github.com/tauliang/fraud-buster/pull/68) on `feat/epic14`; story commits `6bbc3fa`/`afdb109`, review fix `e835c13`; [verification](../implementation/EPIC14.md). Full-source and deployment recovery qualification remain iteration 15. |
+| 15 | [Deployment, restoration and evaluated pilot](15_PILOT_QUALIFICATION.md) | 14 | Pilot qualification | Tooling implemented in [draft PR #69](https://github.com/tauliang/fraud-buster/pull/69) on `feat/epic15`; story commits `b075ff4`/`684735a`; [verification](../implementation/EPIC15.md). Full-source baseline checks passed; live hosting, full pipeline performance and independent investigator acceptance remain blocked. |
+| 16 | [Conditional monetary cohorts](16_MONETARY_QUALIFICATION.md) | 15 | Conditional extension | Implemented in [PR #70](https://github.com/tauliang/fraud-buster/pull/70) on `feat/epic16`; story commits `0e879d1`/`9788d9f`; [verification](../implementation/EPIC16.md). Live payment interpretation, comparable denominators and approval authority remain gated. |
+| 17 | [Conditional anomaly model experiments](17_MODEL_EXPERIMENTS.md) | 15 | Conditional extension | Implemented in [PR #71](https://github.com/tauliang/fraud-buster/pull/71) on `feat/epic17`; [verification](../implementation/EPIC17.md). Live experiments and promotion remain blocked pending qualification and independent reviews. |
 | 18 | [Conditional enriched entity linkage](18_ENTITY_LINKAGE.md) | 15 | Conditional extension | [Implemented fixture boundary; live enrichment blocked](../implementation/EPIC18.md) |
 | 19 | [One-command local Compose](19_LOCAL_COMPOSE.md) | 1–18 | Local evaluation | [Container/browser verification](../implementation/EPIC19.md); [December native Linux and macOS refresh passed](../implementation/1210_OPERATIONS.md) |
 
@@ -49,14 +49,14 @@ Iterations are ordered to minimize shared-interface churn. The default is sequen
 
 | Area | Proposed root | Owner of behavior |
 |---|---|---|
-| Shared contracts/configuration | `src/fraud_scout/contracts/`, `runtime/` | Identity, manifests, exceptions, validated settings |
-| Operational database | `migrations/`, `src/fraud_scout/catalog/` | Constraints, repositories, publication |
-| Source and batch assets | `ingestion/`, `curation/`, `quality/`, `features/`, `pipelines/` under `src/fraud_scout/` | Integrity, original grains, capability populations, dbt/Dagster |
-| Detection/evidence | `src/fraud_scout/detection/`, `evidence/` | Versioned rule evaluation and frozen bundles |
-| Serving/review | `src/fraud_scout/api/`, `jobs/`, `queries/`, `cases/` | Authorization, durable requests, review transactions |
+| Shared contracts/configuration | `src/fraud_buster/contracts/`, `runtime/` | Identity, manifests, exceptions, validated settings |
+| Operational database | `migrations/`, `src/fraud_buster/catalog/` | Constraints, repositories, publication |
+| Source and batch assets | `ingestion/`, `curation/`, `quality/`, `features/`, `pipelines/` under `src/fraud_buster/` | Integrity, original grains, capability populations, dbt/Dagster |
+| Detection/evidence | `src/fraud_buster/detection/`, `evidence/` | Versioned rule evaluation and frozen bundles |
+| Serving/review | `src/fraud_buster/api/`, `jobs/`, `queries/`, `cases/` | Authorization, durable requests, review transactions |
 | Analyst frontend | `web/` | Snapshot-aware views, conflicts, accessibility |
-| Deployment/operations | `deploy/`, `src/fraud_scout/operations/`, `scripts/` | Hosting, measurements, backups and restoration |
-| Conditional extensions | `src/fraud_scout/models/`, `linkage/` | Versioned experiments and reviewed identity candidates |
+| Deployment/operations | `deploy/`, `src/fraud_buster/operations/`, `scripts/` | Hosting, measurements, backups and restoration |
+| Conditional extensions | `src/fraud_buster/models/`, `linkage/` | Versioned experiments and reviewed identity candidates |
 
 Iteration 01 implements the shared contracts, runtime validation and development environment. The other paths establish future responsibilities. Reuse a shared module once introduced; do not create a second implementation in a later iteration.
 

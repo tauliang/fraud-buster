@@ -1,6 +1,6 @@
 # Tryharder: population pipelines, fraud ML and cluster investigation
 
-Status: core software iterations 1–12 implemented; final verification and evidence-dependent acceptance are recorded separately, October 20, 2026. Full-population qualification and feature construction have run; independently corroborated fraud discovery remains unmet. Branch: `feat/tryharder`. Outcome ticket: [#77](https://github.com/tauliang/fraud-scout/issues/77).
+Status: core software iterations 1–12 implemented; final verification and evidence-dependent acceptance are recorded separately, October 20, 2026. Full-population qualification and feature construction have run; independently corroborated fraud discovery remains unmet. Branch: `feat/tryharder`. Outcome ticket: [#77](https://github.com/tauliang/fraud-buster/issues/77).
 
 Read the [design](../../design/TRYHARDER_INVESTIGATION.md) first. It defines cluster credibility, source/manifest contracts, model settings, limits and review requirements. This plan adds ML and relationship-cluster delivery to #77's individual-lead goal. The extra cluster objective is not already an accepted historical finding.
 

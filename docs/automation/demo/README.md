@@ -28,14 +28,14 @@ Use the [local development environment](../../implementation/LOCAL_DEVELOPMENT.m
 
 ~~~sh
 umask 077
-unset FRAUD_SCOUT_TEST_DATABASE_URL
+unset FRAUD_BUSTER_TEST_DATABASE_URL
 export HHS_DATA_ROOT=/absolute/path/to/private/raw
-FRAUD_SCOUT_APPROVED_REPLAY="$HHS_DATA_ROOT" .venv/bin/python -m pytest -q -s --tb=short tests/integration/automation/test_replay.py::test_publisher
+FRAUD_BUSTER_APPROVED_REPLAY="$HHS_DATA_ROOT" .venv/bin/python -m pytest -q -s --tb=short tests/integration/automation/test_replay.py::test_publisher
 ~~~
 
 The command creates a disposable PostgreSQL schema and private artifacts. Set TMPDIR and pytest’s temporary directory to a private local volume when working with approved records. It submits the same case twice and verifies one effective packet. The only published output is an aggregate receipt. Stop on a digest, uniqueness or comparison failure. Restore the approved bytes and retry. Never edit the expected counts to fit a newer release. The [watcher guide](../surveillance.md) describes the separate scheduled path for a ready catalog channel. That path requires preconfigured publication, identity, routing and records policies.
 
-To inspect a historical case interactively, follow the [recording server guide](../../../tests/integration/browser/deep_demo.py) with a private validated bundle and set FRAUD_SCOUT_EXCEPTION_DEMO=1. The server binds to loopback and filters the historical drill-down. Open Cases, select the historical review and scroll to Investigation packet. Compare the two procedure rows, expand Service volume, open an exhibit, inspect both proposed requests and follow a citation from Draft investigation brief. Keep the historical request unsent.
+To inspect a historical case interactively, follow the [recording server guide](../../../tests/integration/browser/deep_demo.py) with a private validated bundle and set FRAUD_BUSTER_EXCEPTION_DEMO=1. The server binds to loopback and filters the historical drill-down. Open Cases, select the historical review and scroll to Investigation packet. Compare the two procedure rows, expand Service volume, open an exhibit, inspect both proposed requests and follow a citation from Draft investigation brief. Keep the historical request unsent.
 
 ## Synthetic exercises
 
@@ -75,7 +75,7 @@ The [metric definitions](../151-metrics.md), [manual baseline protocol](../surve
 
 ## Acceptance index
 
-The [verification record](Verification.md) lists the commit and coverage gate for each story. Each test link below points at executable evidence for its corresponding criterion in [epic #137](https://github.com/tauliang/fraud-scout/issues/137).
+The [verification record](Verification.md) lists the commit and coverage gate for each story. Each test link below points at executable evidence for its corresponding criterion in [epic #137](https://github.com/tauliang/fraud-buster/issues/137).
 
 | Criterion | Implementation and demonstration | Evidence |
 | --- | --- | --- |

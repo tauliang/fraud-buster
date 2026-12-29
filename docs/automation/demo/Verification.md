@@ -4,21 +4,21 @@ Each row records the focused Python test gate before the corresponding push. Cov
 
 | Story | Commit | Python tests passed | Python coverage | UI branch coverage |
 | --- | --- | ---: | ---: | ---: |
-| [#138](https://github.com/tauliang/fraud-scout/issues/138) | e0b574f | 3 | 93.29% | Backend only |
-| [#139](https://github.com/tauliang/fraud-scout/issues/139) | 79d2e20 | 5 | 89.74% | Backend only |
-| [#140](https://github.com/tauliang/fraud-scout/issues/140) | e628622 | 12 | 92.46% | 95.83% |
-| [#141](https://github.com/tauliang/fraud-scout/issues/141) | 7cc0840 | 9 | 96.33% | 90% |
-| [#142](https://github.com/tauliang/fraud-scout/issues/142) | 10be4de | 7 | 90.07% | 96.77% |
-| [#143](https://github.com/tauliang/fraud-scout/issues/143) | dfac9eb | 11 | 94.81% | 93.61% |
-| [#144](https://github.com/tauliang/fraud-scout/issues/144) | 9897157 | 3 | 89.29% | 89.28% |
-| [#145](https://github.com/tauliang/fraud-scout/issues/145) | e8cbde3 | 11 | 93.62% | 96.55% |
-| [#146](https://github.com/tauliang/fraud-scout/issues/146) | 94a84e1 | 8 | 94.58% | Backend only |
-| [#147](https://github.com/tauliang/fraud-scout/issues/147) | 92ae5e5 | 7 | 92.55% | 96.96% |
-| [#148](https://github.com/tauliang/fraud-scout/issues/148) | 44671e1 | 60 | 96.05% | 90.62% |
-| [#149](https://github.com/tauliang/fraud-scout/issues/149) | 37e391f | 12 | 92.56% | 87.5% |
-| [#150](https://github.com/tauliang/fraud-scout/issues/150) | c8b097b | 13 | 95.32% | 100% |
-| [#151](https://github.com/tauliang/fraud-scout/issues/151) | 695d8b6 | 8 | 93.44% | 96.55% |
-| [#152](https://github.com/tauliang/fraud-scout/issues/152) | This delivery | 159 | 94.86% | 95.5% |
+| [#138](https://github.com/tauliang/fraud-buster/issues/138) | e0b574f | 3 | 93.29% | Backend only |
+| [#139](https://github.com/tauliang/fraud-buster/issues/139) | 79d2e20 | 5 | 89.74% | Backend only |
+| [#140](https://github.com/tauliang/fraud-buster/issues/140) | e628622 | 12 | 92.46% | 95.83% |
+| [#141](https://github.com/tauliang/fraud-buster/issues/141) | 7cc0840 | 9 | 96.33% | 90% |
+| [#142](https://github.com/tauliang/fraud-buster/issues/142) | 10be4de | 7 | 90.07% | 96.77% |
+| [#143](https://github.com/tauliang/fraud-buster/issues/143) | dfac9eb | 11 | 94.81% | 93.61% |
+| [#144](https://github.com/tauliang/fraud-buster/issues/144) | 9897157 | 3 | 89.29% | 89.28% |
+| [#145](https://github.com/tauliang/fraud-buster/issues/145) | e8cbde3 | 11 | 93.62% | 96.55% |
+| [#146](https://github.com/tauliang/fraud-buster/issues/146) | 94a84e1 | 8 | 94.58% | Backend only |
+| [#147](https://github.com/tauliang/fraud-buster/issues/147) | 92ae5e5 | 7 | 92.55% | 96.96% |
+| [#148](https://github.com/tauliang/fraud-buster/issues/148) | 44671e1 | 60 | 96.05% | 90.62% |
+| [#149](https://github.com/tauliang/fraud-buster/issues/149) | 37e391f | 12 | 92.56% | 87.5% |
+| [#150](https://github.com/tauliang/fraud-buster/issues/150) | c8b097b | 13 | 95.32% | 100% |
+| [#151](https://github.com/tauliang/fraud-buster/issues/151) | 695d8b6 | 8 | 93.44% | 96.55% |
+| [#152](https://github.com/tauliang/fraud-buster/issues/152) | This delivery | 159 | 94.86% | 95.5% |
 
 ## Broader regression checks
 

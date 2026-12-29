@@ -8,9 +8,9 @@ Work in the protected operator environment. Use the API's trusted storage settin
 
 ```python
 from datetime import date
-from fraud_scout.investigations.io import store_json, load_json
-from fraud_scout.playbook.threshold_study import freeze, report
-from fraud_scout.playbook.review_packets import admit_observation, intake_order
+from fraud_buster.investigations.io import store_json, load_json
+from fraud_buster.playbook.threshold_study import freeze, report
+from fraud_buster.playbook.review_packets import admit_observation, intake_order
 
 plan = freeze(campaign_root, settings=settings, showcase_receipt=receipt,
               cutoff=6, selection_date=date.today().isoformat(), seed=77,

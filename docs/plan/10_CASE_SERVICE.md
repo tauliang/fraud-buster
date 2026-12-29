@@ -33,7 +33,7 @@
 ### Task 1: Transactional case commands
 
 **Files:**
-- Create: `src/fraud_scout/cases/commands.py`.
+- Create: `src/fraud_buster/cases/commands.py`.
 - Test: `tests/integration/cases/test_commands.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -63,7 +63,7 @@ with pytest.raises(Forbidden):
 ### Task 2: Pinned case exports
 
 **Files:**
-- Create: `src/fraud_scout/cases/exports.py`.
+- Create: `src/fraud_buster/cases/exports.py`.
 - Test: `tests/integration/cases/test_exports.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

@@ -33,7 +33,7 @@
 ### Task 1: Deployable services and restore verification
 
 **Files:**
-- Create: `src/fraud_scout/operations/restore.py`.
+- Create: `src/fraud_buster/operations/restore.py`.
 - Test: `tests/integration/operations/test_restore.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert report['case_hashes_match'] is True
 ### Task 2: Full-source benchmark and investigator evaluation
 
 **Files:**
-- Create: `src/fraud_scout/operations/qualification.py`.
+- Create: `src/fraud_buster/operations/qualification.py`.
 - Test: `tests/integration/operations/test_limits.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

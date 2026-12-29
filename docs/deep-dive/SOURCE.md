@@ -10,7 +10,7 @@ Use the [saved campaign and locked environment](../playbook/README.md#replay-the
 umask 077
 export PYTHONPATH="$PWD/src"
 check=$(mktemp -d)
-TMPDIR="$check" .venv/bin/python -m fraud_scout.deep_dive.source \
+TMPDIR="$check" .venv/bin/python -m fraud_buster.deep_dive.source \
   --root "$CAMPAIGN_ROOT" --raw-root "$HHS_DATA_ROOT" > "$check/source.json" &&
   cat "$check/source.json"
 ```
@@ -26,7 +26,7 @@ From an authorized operator process with the application's migrated PostgreSQL c
 ```python
 from os import environ
 from pathlib import Path
-from fraud_scout.deep_dive.source import open_episode
+from fraud_buster.deep_dive.source import open_episode
 
 case = open_episode(
     connection, actor, settings,

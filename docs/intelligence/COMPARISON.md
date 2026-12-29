@@ -3,7 +3,7 @@
 An authorized operator can run this calculation after [discovery](DISCOVERY.md). Use the same trusted case dossier and read-only source. The comparison verifies the history again against the original file before reading the cohort. Run it during protected preparation, outside the interactive request.
 
 ```python
-from fraud_scout.deep_dive.code_comparison import compare
+from fraud_buster.deep_dive.code_comparison import compare
 
 for pair in pairs:
     report = compare(bundle, history, pair["companion"])

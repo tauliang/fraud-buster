@@ -17,7 +17,7 @@ Open the MP4 on GitHub and choose **Download raw file**. In your video player, s
 
 ## Evidence and limits
 
-The recording uses Fraud Scout screens and aggregate calculations from the February 9, 2026 [HHS Medicaid Provider Spending by HCPCS release](https://opendata.hhs.gov/datasets/medicaid-provider-spending/). It covers 2018–2023 and excludes preliminary 2024 windows. We masked provider identifiers and private record references. The narration uses a synthetic voice.
+The recording uses Fraud Buster screens and aggregate calculations from the February 9, 2026 [HHS Medicaid Provider Spending by HCPCS release](https://opendata.hhs.gov/datasets/medicaid-provider-spending/). It covers 2018–2023 and excludes preliminary 2024 windows. We masked provider identifiers and private record references. The narration uses a synthetic voice.
 
 - **97530** shows what the [monthly history](../ATTRIBUTION_UI.md) adds. All 511 baseline lines had a usable servicing ID. The next 2,439 had none. Across all billers for this code, 22 of 52,046 eligible windows were flagged in 2022 and 56 of 59,018 in 2023. Those annual rates cannot explain any individual biller’s activity.
 - **80053** shows how the [threshold replay](../COMPARISON.md) can split one episode. The minimum-to-median ratios for the windows ending in March, April and May 2019 were 6.12×, 5.70× and 6.03×.
@@ -29,7 +29,7 @@ No records request was sent. No private claims or patient files were used. The [
 
 ### 00:00 · The December change
 
-One Medicaid biller went from 147 claim lines in November to 569 in December. That same month, the IDs linking those lines to servicing providers disappeared. What would you check first? Let’s follow the evidence in Fraud Scout.
+One Medicaid biller went from 147 claim lines in November to 569 in December. That same month, the IDs linking those lines to servicing providers disappeared. What would you check first? Let’s follow the evidence in Fraud Buster.
 
 ### 00:18 · Read the billing pattern
 
@@ -49,11 +49,11 @@ For a persistent gap, I’d start with the reporting specification. Here, I’d 
 
 ### 01:43 · Prepare a records request
 
-Choose Prepare records request. Fraud Scout fills in the service code, dates and question. Did a file conversion drop servicing IDs? Compare the original payer submissions with the conversion logs. If the format stayed the same, ask for service records to check whether they support the billed volume. The investigator controls the draft. Nothing has been sent. Here's how I'd test for unsupported billing. Take a sample of the underlying claims from the payer. Match the service dates and billed units to the provider’s records. Check for reversals and corrected claims. If repeated charges still lack support, document the exceptions for a fraud investigator to examine.
+Choose Prepare records request. Fraud Buster fills in the service code, dates and question. Did a file conversion drop servicing IDs? Compare the original payer submissions with the conversion logs. If the format stayed the same, ask for service records to check whether they support the billed volume. The investigator controls the draft. Nothing has been sent. Here's how I'd test for unsupported billing. Take a sample of the underlying claims from the payer. Match the service dates and billed units to the provider’s records. Check for reversals and corrected claims. If repeated charges still lack support, document the exceptions for a fraud investigator to examine.
 
 ### 02:25 · Test a stricter cutoff
 
-Would a stricter rule help the team focus on the strongest leads? Under Runs, choose Compare thresholds. Select six times the baseline and run the comparison. Fraud Scout replays the same 2018 through 2023 records. The live rule stays at four. The review queue drops from almost 38,000 episodes to about 16,600.
+Would a stricter rule help the team focus on the strongest leads? Under Runs, choose Compare thresholds. Select six times the baseline and run the comparison. Fraud Buster replays the same 2018 through 2023 records. The live rule stays at four. The review queue drops from almost 38,000 episodes to about 16,600.
 
 ### 02:48 · Count what disappears
 

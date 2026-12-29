@@ -4,7 +4,7 @@ This narrated walkthrough combines masked UI captures from the HHS replay with t
 
 ## 00:00:00 · The lead
 
-Fraud Scout found a change worth investigating in the public Medicaid data. Over three months, more than five thousand published lines were missing servicing identifiers. What could explain that?
+Fraud Buster found a change worth investigating in the public Medicaid data. Over three months, more than five thousand published lines were missing servicing identifiers. What could explain that?
 
 ## 00:00:12 · One historical packet
 
@@ -40,7 +40,7 @@ In the first simulated case, correcting a mapping restores the identifiers for b
 
 ## 00:02:09 · Payment simulation
 
-In the second simulation a paid line is replaced under a different procedure code. Fraud Scout follows the original transaction through the change. Two roots warrant review. A separate service that day is excluded. A payer record and an authorized reviewer are needed.
+In the second simulation a paid line is replaced under a different procedure code. Fraud Buster follows the original transaction through the change. Two roots warrant review. A separate service that day is excluded. A payer record and an authorized reviewer are needed.
 
 ## 00:02:25 · Independent review
 

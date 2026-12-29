@@ -3,7 +3,7 @@
 [Historical screening](oig.md) can identify a question about a listed account
 or a repeated count. It cannot confirm delivery, adjudication or payment. Keep
 those questions open until the custodian provides records through an approved
-channel. Fraud Scout drafts questions and logs receipts. It sends nothing.
+channel. Fraud Buster drafts questions and logs receipts. It sends nothing.
 
 ## Before accepting evidence
 
@@ -26,12 +26,12 @@ channel. Fraud Scout drafts questions and logs receipts. It sends nothing.
 
 Use a JSON object keyed by the lowercase digest from
 `canonical_id("oig_receipt_v1", record)` in
-[fraud_scout.contracts.identity](../../src/fraud_scout/contracts/identity.py).
+[fraud_buster.contracts.identity](../../src/fraud_buster/contracts/identity.py).
 Each value is the complete corresponding record. The checksum detects a
 mismatch between reference and content. The operator controls approval
 through access to this registry. There is no web upload of records.
 
-The [receipt schema](../../src/fraud_scout/oig/adjudication.py) and
+The [receipt schema](../../src/fraud_buster/oig/adjudication.py) and
 [synthetic examples](../../tests/integration/oig/test_adjudication.py)
 define the current format.
 

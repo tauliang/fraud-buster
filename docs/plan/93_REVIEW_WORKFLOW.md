@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, PostgreSQL, FastAPI, Pydantic, DuckDB/Parquet/PyArrow, existing content-addressed artifacts, React/TypeScript/Zod, Vitest and Playwright. No new application framework.
 
-**Spec:** [Epic #93](https://github.com/tauliang/fraud-scout/issues/93), copied into `docs/design/EPIC93_REVIEW_WORKFLOW.md` for offline implementation.
+**Spec:** [Epic #93](https://github.com/tauliang/fraud-buster/issues/93), copied into `docs/design/EPIC93_REVIEW_WORKFLOW.md` for offline implementation.
 
 ## Global Constraints
 
@@ -29,11 +29,11 @@
 
 ## Verification environment
 
-Set `FRAUD_SCOUT_TEST_DATABASE_URL` externally to an isolated test database (for example, `postgresql://postgres@localhost/fraud_scout_test`). Run Python from the worktree with `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src .venv/bin/python -m pytest`; integration fixtures create and drop unique test schemas. The existing local database is not seeded or replaced. The shared installed venv/node_modules are ignored symlinks. Use the bundled Node 24 runtime for frontend commands. Write detailed logs under this plan's ignored SDD workspace.
+Set `FRAUD_BUSTER_TEST_DATABASE_URL` externally to an isolated test database (for example, `postgresql://postgres@localhost/fraud_buster_test`). Run Python from the worktree with `PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src .venv/bin/python -m pytest`; integration fixtures create and drop unique test schemas. The existing local database is not seeded or replaced. The shared installed venv/node_modules are ignored symlinks. Use the bundled Node 24 runtime for frontend commands. Write detailed logs under this plan's ignored SDD workspace.
 
 ### Task 1: S1 — Import and pin standalone provider dossiers
 
-**Files:** Add `evidence/provider.py`, `cases/provider_cases.py`, `api/provider_routes.py` under `src/fraud_scout/`; migration `012_provider_dossiers.sql`; `web/src/features/providers/ProviderDossiers.tsx`; corresponding unit/integration/component tests. Extend case authorization, evidence refs, app registration, case contracts/workspace and export verification as needed for a functioning new origin.
+**Files:** Add `evidence/provider.py`, `cases/provider_cases.py`, `api/provider_routes.py` under `src/fraud_buster/`; migration `012_provider_dossiers.sql`; `web/src/features/providers/ProviderDossiers.tsx`; corresponding unit/integration/component tests. Extend case authorization, evidence refs, app registration, case contracts/workspace and export verification as needed for a functioning new origin.
 
 **Interfaces:** `build_provider_dossier(...)`/`verify_provider_dossier(...)` package original-source calculations and row maps; `register_provider_dossier(connection, actor, bundle, settings)` admits only verified artifacts in trusted configured storage; `create_provider_case(connection, actor, key, body)` and an attach command pin `provider_refs` alongside existing `signals`/`cluster_refs`. Register bounded dossier list/detail and create/attach APIs. Case payload `provider_refs` entries expose dossier ID, bundle ID, subject/window/scope and verified bundle; public responses strip filesystem locations.
 

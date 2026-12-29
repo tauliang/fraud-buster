@@ -17,7 +17,7 @@ endpoint registers people or accepts identity attestations.
 
 ## Operator composition
 
-Shared OIDC startup accepts the optional `FRAUD_SCOUT_PERSON_AUTHORITY_FILE`
+Shared OIDC startup accepts the optional `FRAUD_BUSTER_PERSON_AUTHORITY_FILE`
 environment setting in addition to the existing strict runtime allowlist. Mount
 an operator-controlled JSON file read-only to the service and set that variable
 to its absolute path. The registry is validated at app creation and re-read on

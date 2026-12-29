@@ -1,4 +1,4 @@
-# Fraud Scout gap closure implementation plan
+# Fraud Buster gap closure implementation plan
 
 > **For agentic workers:** Use `superpowers:executing-plans` for implementation, or `superpowers:subagent-driven-development` if selected at execution time. Complete the checkboxes task by task. This document authorizes no execution by itself.
 
@@ -66,7 +66,7 @@ Iterations 4–6 can proceed during the long run in iteration 3. Iteration 7 can
 
 ## Iteration 1: Freeze the method and isolate evaluation evidence
 
-**Files:** Modify `src/fraud_scout/investigations/{assessment,evaluation,model_runner,campaign}.py`. Create `src/fraud_scout/investigations/ranking.py` and `docs/design/TRYHARDER_GAP_CLOSURE.md` during implementation. Extend `tests/integration/investigations/{test_assessment_stage,test_evaluation_stage,test_model_runner}.py`; create `tests/unit/investigations/test_ranking.py`.
+**Files:** Modify `src/fraud_buster/investigations/{assessment,evaluation,model_runner,campaign}.py`. Create `src/fraud_buster/investigations/ranking.py` and `docs/design/TRYHARDER_GAP_CLOSURE.md` during implementation. Extend `tests/integration/investigations/{test_assessment_stage,test_evaluation_stage,test_model_runner}.py`; create `tests/unit/investigations/test_ranking.py`.
 
 **Interfaces:** Proposed `rank_score(raw_score: float, training_reference: list[float]) -> float` produces a training-reference percentile for workload ordering, alongside the original raw score. `assess_clusters` consumes discovery-qualified facts only. Extend `evaluate_campaign` with keyword-only `benchmark=None` and `workload=None` inputs, keeping the existing positional arguments. The benchmark is a separately verified immutable evaluation artifact; it is not a discovery-protocol reference or feature predecessor. Add its identity to evaluation/reconstruction inputs only.
 
@@ -82,7 +82,7 @@ The current assessment path includes all `case_benchmark` facts as corroboration
 
 ## Iteration 2: Resume completed cohorts and enforce execution budgets
 
-**Files:** Create `src/fraud_scout/investigations/checkpoints.py`. Modify `src/fraud_scout/investigations/{model_runner,selections,campaign,execution}.py`; extend `tests/integration/investigations/{test_model_runner,test_campaign}.py` and `tests/unit/investigations/test_execution.py`; create `tests/unit/investigations/test_checkpoints.py`.
+**Files:** Create `src/fraud_buster/investigations/checkpoints.py`. Modify `src/fraud_buster/investigations/{model_runner,selections,campaign,execution}.py`; extend `tests/integration/investigations/{test_model_runner,test_campaign}.py` and `tests/unit/investigations/test_execution.py`; create `tests/unit/investigations/test_checkpoints.py`.
 
 **Interfaces:** Proposed `load_unit(key: dict[str, object], settings: dict[str, object]) -> dict[str, object] | None` and `commit_unit(key: dict[str, object], result: dict[str, object], settings: dict[str, object]) -> dict[str, object]`. Use a closed unit schema keyed by protocol/config identity, stage, family/month where applicable, all predecessor IDs, source transform, model-lock identity and execution-policy hash. Results retain every artifact descriptor, denominator count, training/ranking reference and sensitivity result. Publish a unit checkpoint atomically only after hash verification.
 
@@ -96,7 +96,7 @@ Use an execution supervisor in `execution.py` to terminate numerical/graph worke
 
 ## Iteration 3: Finish the original baseline and relationship search
 
-**Files:** Modify `src/fraud_scout/investigations/{similarity,communities,graph_stability,campaign}.py`; extend `tests/integration/investigations/{test_communities,test_similarity_stage,test_campaign}.py` and `tests/unit/investigations/test_similarity.py`. Update `docs/runbooks/tryharder-investigation.md` and `docs/investigations/tryharder/README.md` with measured results.
+**Files:** Modify `src/fraud_buster/investigations/{similarity,communities,graph_stability,campaign}.py`; extend `tests/integration/investigations/{test_communities,test_similarity_stage,test_campaign}.py` and `tests/unit/investigations/test_similarity.py`. Update `docs/runbooks/tryharder-investigation.md` and `docs/investigations/tryharder/README.md` with measured results.
 
 **Interfaces:** Each family/month work unit uses iteration 2 checkpoints. The parent stage retains an expected-unit inventory and attempted/completed/unsupported/blocked/failed counts. Restore the preceding two chronological family memberships on graph resume, including gap handling. Successful child results have their own exact declared scope; they never stand in for a complete national run.
 
@@ -110,7 +110,7 @@ Insert requested seed nodes even when no role edges exist. Keep self-loops as so
 
 ## Iteration 4: Qualify dated code and provider reference data
 
-**Files:** Create `src/fraud_scout/investigations/reference_contracts.py`, `reference_acquisition.py` and `entity_groups.py`. Modify `src/fraud_scout/investigations/references.py`; extend `tests/integration/investigations/{test_references,test_features}.py`; create `tests/unit/investigations/test_entity_groups.py` and `test_reference_acquisition.py`.
+**Files:** Create `src/fraud_buster/investigations/reference_contracts.py`, `reference_acquisition.py` and `entity_groups.py`. Modify `src/fraud_buster/investigations/references.py`; extend `tests/integration/investigations/{test_references,test_features}.py`; create `tests/unit/investigations/test_entity_groups.py` and `test_reference_acquisition.py`.
 
 **Interfaces:** Proposed `qualify_reference(records: list[dict[str, object]], source: dict[str, object]) -> dict[str, object]` emits qualified facts, rejected/unknown records and a coverage ledger. `build_entity_groups(facts: list[dict[str, object]], as_of: str) -> dict[str, object]` emits versioned NPI groups and their relationship evidence. Required provenance: artifact hash, official URL, publisher release, retrieval/known date, effective interval, role/program/service scope, extraction span, match basis and qualification rule.
 
@@ -118,7 +118,7 @@ Evaluate dated CMS code references and RBCS as candidate service groupings. RBCS
 
 Use exact NPI identity observations and documented control/ownership to form related-entity groups. Same address/name is only a research clue. Disputed or missing control relationships stay unresolved. Preserve a provenance-backed group identity for benchmark splitting, workload deduplication and sensitivity analysis. Add only specific verified official hosts/path policies to acquisition and authority checks; `data.cms.gov` is not currently in the reference authority allowlist. Cache verified artifacts, cap retries and keep source outages from blocking the exact-code baseline.
 
-An ownership relationship qualifies only with an attestation from the operator's trusted reference curator. Set `FRAUD_SCOUT_REFERENCE_CURATOR_PUBLIC_KEY` to that curator's Ed25519 PEM public key. The curator signs the canonical JSON from `ownership_attestation_payload` and places the lowercase hex signature in the record's `curator_signature`. That signature attests both official origin and the meaning and scope of the relationship. It binds the exact citation URL, document digest and length, cited bytes and offsets, known date, and the relationship fields. The stored document digest verifies local byte custody. The grouping artifact retains the signed payload, signature, and trusted key fingerprint. Without a verified attestation the relationship remains unqualified.
+An ownership relationship qualifies only with an attestation from the operator's trusted reference curator. Set `FRAUD_BUSTER_REFERENCE_CURATOR_PUBLIC_KEY` to that curator's Ed25519 PEM public key. The curator signs the canonical JSON from `ownership_attestation_payload` and places the lowercase hex signature in the record's `curator_signature`. That signature attests both official origin and the meaning and scope of the relationship. It binds the exact citation URL, document digest and length, cited bytes and offsets, known date, and the relationship fields. The stored document digest verifies local byte custody. The grouping artifact retains the signed payload, signature, and trusted key fingerprint. Without a verified attestation the relationship remains unqualified.
 
 - [ ] **RED:** Test duplicate and overlapping mappings, code-year gaps, current facts used in past periods, unsupported hosts/redirects, same-address non-merging, documented related-NPI grouping and conflicting relationships.
 - [ ] **Implement:** Source registry, bounded acquisition/cache, closed fact schemas and qualification reports. Existing downloaded enrollment data may add context only after its visible grain and dates qualify; it is not independent misconduct evidence.
@@ -128,7 +128,7 @@ An ownership relationship qualifies only with an attestation from the operator's
 
 ## Iteration 5: Reconstruct usable exclusion intervals and record historical gaps
 
-**Files:** Create `src/fraud_scout/investigations/exclusion_history.py`. Modify `src/fraud_scout/investigations/{references,assessment}.py`; extend `tests/integration/investigations/test_references.py` and `tests/unit/investigations/test_assessment.py`.
+**Files:** Create `src/fraud_buster/investigations/exclusion_history.py`. Modify `src/fraud_buster/investigations/{references,assessment}.py`; extend `tests/integration/investigations/test_references.py` and `tests/unit/investigations/test_assessment.py`.
 
 **Interfaces:** Proposed `qualify_intervals(facts: list[dict[str, object]], coverage: dict[str, object]) -> dict[str, object]` emits effective intervals, scoped waivers, conflicting/ambiguous facts and explicit history coverage. Qualification must be derived from records and continuity evidence, not a caller-supplied `history_coverage` string.
 
@@ -142,7 +142,7 @@ Acquire available official exclusion/reinstatement supplements, waiver records a
 
 ## Iteration 6: Freeze one observable known-case benchmark
 
-**Files:** Modify `src/fraud_scout/investigations/{benchmarks,references,evaluation}.py`; use `entity_groups.py` from iteration 4. Extend `tests/unit/investigations/{test_boundary_guards,test_investigation_evaluation}.py` and `tests/integration/investigations/{test_references,test_evaluation_stage}.py`.
+**Files:** Modify `src/fraud_buster/investigations/{benchmarks,references,evaluation}.py`; use `entity_groups.py` from iteration 4. Extend `tests/unit/investigations/{test_boundary_guards,test_investigation_evaluation}.py` and `tests/integration/investigations/{test_references,test_evaluation_stage}.py`.
 
 **Interfaces:** Separate per-record qualification from global splitting: proposed `freeze_benchmark(cases: list[dict[str, object]], observability: list[dict[str, object]], entity_groups: dict[str, object], seed: int) -> dict[str, object]`. Produce one immutable roster over all reference files, eligibility/exclusion reasons, evidence spans and related-entity development/test assignment. Freeze independently of anomaly rankings before an evaluated campaign. Per-file `qualify_cases` no longer assigns development/test splits; only this global function does.
 
@@ -158,7 +158,7 @@ Current code splits each case file independently and tests observability using b
 
 ## Iteration 7: Make every selected provider and control reviewable
 
-**Files:** Create `src/fraud_scout/investigations/workload.py`, `provider_evidence.py`, `src/fraud_scout/cases/provider_cases.py`, `src/fraud_scout/api/provider_routes.py` and `migrations/012_provider_dossiers.sql`. Modify `investigations/{evaluation,evidence,publication,campaign}.py`, `cases/{commands,service,exports,export_worker,cluster_cases}.py`, `storage/retention.py`, API route registration and `web/src/features/{cases/CaseWorkspace,clusters/MemberReview}.tsx`. Add unit/integration tests alongside these modules and extend `web/e2e/clusters.spec.ts`.
+**Files:** Create `src/fraud_buster/investigations/workload.py`, `provider_evidence.py`, `src/fraud_buster/cases/provider_cases.py`, `src/fraud_buster/api/provider_routes.py` and `migrations/012_provider_dossiers.sql`. Modify `investigations/{evaluation,evidence,publication,campaign}.py`, `cases/{commands,service,exports,export_worker,cluster_cases}.py`, `storage/retention.py`, API route registration and `web/src/features/{cases/CaseWorkspace,clusters/MemberReview}.tsx`. Add unit/integration tests alongside these modules and extend `web/e2e/clusters.spec.ts`.
 
 **Interfaces:** Proposed `freeze_workload(features: dict[str, object], scores: dict[str, object], protocol: dict[str, object], settings: dict[str, object]) -> dict[str, object]` returns an immutable selection artifact plus `selection_hash`, before dossier availability is known. `package_provider_window(selection: dict[str, object], inputs: list[dict[str, object]], protocol: dict[str, object], settings: dict[str, object]) -> dict[str, object]` produces a pinned `dossier_kind='provider_window'` bundle. Keep observed-community bundles distinct. `POST /v1/provider-cases` opens the existing native case workflow from a provider snapshot.
 
@@ -172,7 +172,7 @@ Source scope comes from selected observation IDs, explicit HCPCS/family membersh
 
 ## Iteration 8: Run the enriched protocol and freeze its review set
 
-**Files:** Modify `src/fraud_scout/investigations/{model_runner,evaluation,assessment,campaign}.py` and `workload.py`; extend model/campaign/evaluation integration tests. Update `docs/runbooks/tryharder-investigation.md` and the real-data record.
+**Files:** Modify `src/fraud_buster/investigations/{model_runner,evaluation,assessment,campaign}.py` and `workload.py`; extend model/campaign/evaluation integration tests. Update `docs/runbooks/tryharder-investigation.md` and the real-data record.
 
 **Interfaces:** Consume qualified reference/group manifests and the separate evaluation benchmark artifact from 4–6. Produce a new frozen protocol and immutable stage/workload manifests. Retain separate exact-code baseline and enriched campaign identities; changes in mapping, source interpretation, feature producers or related-entity holdout require affected descendants to rebuild. After enriched feature construction and before evaluated ranking, recheck the fixed benchmark roster against the actual new feature/peer-support scope. Do not substitute new cases to repair a shortfall after seeing rankings.
 
@@ -186,7 +186,7 @@ Use related-entity-disjoint holdout where relationship evidence qualifies; later
 
 ## Iteration 9: Independent review and evidence-based evaluation
 
-**Files:** Modify `src/fraud_scout/cases/{commands,service,cluster_cases,provider_cases}.py`, `investigations/{assessment,evaluation}.py` and `web/src/features/clusters/MemberReview.tsx`. Create `migrations/013_independent_investigation_reviews.sql` for assignments and protected first-pass decisions. Extend case/assessment/evaluation unit and integration tests and reviewer browser workflows.
+**Files:** Modify `src/fraud_buster/cases/{commands,service,cluster_cases,provider_cases}.py`, `investigations/{assessment,evaluation}.py` and `web/src/features/clusters/MemberReview.tsx`. Create `migrations/013_independent_investigation_reviews.sql` for assignments and protected first-pass decisions. Extend case/assessment/evaluation unit and integration tests and reviewer browser workflows.
 
 **Interfaces:** Both dossier origins use authenticated review events bound to selection hash, snapshot, provider/entity, role, month, mechanism, source cells and applicable independent facts. Enforce first-pass concealment in API authorization and protected decision storage, not just in UI rendering; ordinary case/event/export responses must not reveal the other pending decision. Keep those decisions concealed until both submit; conceal benchmark labels and ranking channel where practicable. Server attestations derive from recorded events, not caller-supplied identities or `verified` flags.
 
@@ -206,7 +206,7 @@ Prepare complete assignments and evidence packets automatically. Two real indepe
 
 - [ ] **RED:** Add meaningful branch tests for overlapping mappings, no selected population, altered source locators, contradictory graph evidence and failed artifact registration. Verify intended rejection reasons so an earlier unrelated exception cannot make the test pass. Diagnose context-manager branch instrumentation separately; do not hide branches or loosen gates.
 - [ ] **Implement:** Fix verified defects and make coverage gates explicit: at least 80% statements and 80% branches for every new analytical module, plus at least 80% combined project coverage. Use a declared supported coverage/runtime version; document and reproduce any tool defect rather than claiming a nonexistent pass.
-- [ ] **GREEN:** Run `python -m pytest --cov=fraud_scout --cov-branch --cov-report=json --cov-report=term-missing -q` in the locked environment with isolated PostgreSQL, then inspect each new module's statement and branch totals separately. Run `npm run coverage`, `npm run build` and `npm run e2e` under `web/`. Run `FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` with an available Docker engine and the locked browser runtime; a skip is not acceptance. Use the test's generated project and volumes only.
+- [ ] **GREEN:** Run `python -m pytest --cov=fraud_buster --cov-branch --cov-report=json --cov-report=term-missing -q` in the locked environment with isolated PostgreSQL, then inspect each new module's statement and branch totals separately. Run `npm run coverage`, `npm run build` and `npm run e2e` under `web/`. Run `FRAUD_BUSTER_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q` with an available Docker engine and the locked browser runtime; a skip is not acceptance. Use the test's generated project and volumes only.
 - [ ] **Acceptance:** All required local checks pass, including the previously skipped five container checks, or remain explicitly blocked with a reproducible platform reason. Final report lists population and cohort coverage, measured runtime/RSS/spill/hardware, reference and benchmark shortfalls, review completion, supported leads, credible clusters and model promotion separately. Mark only evidence-supported acceptance criteria complete; leave issue #77's identification outcome open if unmet.
 - [ ] **Commit:** `test: verify investigation deployment coverage and outcome accounting`.
 
@@ -232,4 +232,4 @@ If all public sources have been searched and a dependency remains unavailable, p
 
 ## Execution handoff
 
-First implement iterations 1 and 2, verify interruption/resume, then launch iteration 3 through the existing `fraud-scout investigate --config <external-envelope>` interface. Research iterations 4–6 alongside that run. Start deployment checks early. Finish the provider/control path before freezing review assignments. Preserve named blocks and qualified provisional output whenever external evidence or independent review is unavailable.
+First implement iterations 1 and 2, verify interruption/resume, then launch iteration 3 through the existing `fraud-buster investigate --config <external-envelope>` interface. Research iterations 4–6 alongside that run. Start deployment checks early. Finish the provider/control path before freezing review assignments. Preserve named blocks and qualified provisional output whenever external evidence or independent review is unavailable.

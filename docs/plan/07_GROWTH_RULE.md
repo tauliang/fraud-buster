@@ -33,7 +33,7 @@
 ### Task 1: Registry and configuration resolution
 
 **Files:**
-- Create: `src/fraud_scout/detection/registry.py`.
+- Create: `src/fraud_buster/detection/registry.py`.
 - Test: `tests/unit/detection/test_registry.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ with pytest.raises(ValueError):
 ### Task 2: Exact nine-month evaluator
 
 **Files:**
-- Create: `src/fraud_scout/detection/growth.py`.
+- Create: `src/fraud_buster/detection/growth.py`.
 - Test: `tests/unit/detection/test_growth.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

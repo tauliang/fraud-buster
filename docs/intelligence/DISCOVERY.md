@@ -3,8 +3,8 @@
 Use the protected dossier described in the [history replay](HISTORY.md). The operator must have access to the biller, case and release. Inputs stay in the authorized environment. This calculation never writes to the worklist, live rules, review cohorts or source.
 
 ```python
-from fraud_scout.deep_dive.code_history import load_history
-from fraud_scout.deep_dive.related_codes import discover, episodes
+from fraud_buster.deep_dive.code_history import load_history
+from fraud_buster.deep_dive.related_codes import discover, episodes
 
 history = load_history(bundle)
 pairs = discover(history, bundle["rule"])

@@ -12,9 +12,9 @@ An increase in the number of alerts can coincide with a lower alert rate. For ex
 4. Build each pair with the rate function from #107 and one verified [replay](THRESHOLDS.md). Supply equal-length, nonoverlapping periods in chronological order with identical release, rule version, service code and as-of date. Only use information available by the original decision. A later correction requires revocation of the old approval and a separate study. Preserve the earlier audit record.
 
 ~~~python
-from fraud_scout.playbook.alert_research import Example, Grade, Study, checklist
-from fraud_scout.playbook.comparison import rate
-from fraud_scout.playbook.draft_model import LocalModel
+from fraud_buster.playbook.alert_research import Example, Grade, Study, checklist
+from fraud_buster.playbook.comparison import rate
+from fraud_buster.playbook.draft_model import LocalModel
 
 before = rate(source, cutoff, code, first_start, first_end)
 after = rate(source, cutoff, code, second_start, second_end)
@@ -69,7 +69,7 @@ From the locked Python environment, run the focused tests. The legacy drafting t
 ~~~sh
 PYTHONPATH=src DO_NOT_TRACK=1 .venv/bin/python -m pytest -q \
   tests/unit/playbook/test_alert_research.py tests/unit/playbook/test_draft*.py \
-  --cov=fraud_scout.playbook.alert_research --cov=fraud_scout.playbook.draft_model \
+  --cov=fraud_buster.playbook.alert_research --cov=fraud_buster.playbook.draft_model \
   --cov-branch --cov-report=term-missing --cov-fail-under=80
 ~~~
 

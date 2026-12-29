@@ -27,15 +27,15 @@ Raw mounts are read-only. Build scratch and immutable publication roots are sepa
 | Configuration | Meaning and initial policy |
 |---|---|
 | `HHS_DATA_ROOT` | Existing verified source workspace; no machine-specific default |
-| `FRAUD_SCOUT_BUILD_ROOT` | Private scratch with enough space for outputs/spill |
-| `FRAUD_SCOUT_ARTIFACT_ROOT` | Durable immutable artifacts or supported object URI |
+| `FRAUD_BUSTER_BUILD_ROOT` | Private scratch with enough space for outputs/spill |
+| `FRAUD_BUSTER_ARTIFACT_ROOT` | Durable immutable artifacts or supported object URI |
 | `DATABASE_URL` | Secret-supplied PostgreSQL connection; never logged |
-| `FRAUD_SCOUT_AUTH_MODE` | Explicit local loopback development or validated OIDC shared mode |
+| `FRAUD_BUSTER_AUTH_MODE` | Explicit local loopback development or validated OIDC shared mode |
 | OIDC issuer/audience/JWKS settings | Validate configured issuer, audience and token expiry; bounded key cache |
-| `FRAUD_SCOUT_ANALYTICS_THREADS` | Initial four scan threads per build |
-| `FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT` | Explicit build budget below available host memory |
-| `FRAUD_SCOUT_SPILL_LIMIT` | Explicit scratch capacity ceiling with preflight free-space check |
-| `FRAUD_SCOUT_BUILD_CONCURRENCY` | One for pilot |
+| `FRAUD_BUSTER_ANALYTICS_THREADS` | Initial four scan threads per build |
+| `FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT` | Explicit build budget below available host memory |
+| `FRAUD_BUSTER_SPILL_LIMIT` | Explicit scratch capacity ceiling with preflight free-space check |
+| `FRAUD_BUSTER_BUILD_CONCURRENCY` | One for pilot |
 | Query timeout/output limits | Per registered template, never client-overridable above operator bounds |
 | Catalog poll enable/cadence | Disabled until operator enables release discovery |
 

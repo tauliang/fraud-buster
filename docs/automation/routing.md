@@ -4,7 +4,7 @@ Open **Cases → Review tasks** for private assignments, line opinions, adjudica
 
 ## Enable routing
 
-Set `FRAUD_SCOUT_ROUTING_POLICY_FILE` to an operator-approved JSON file on the application host. Supply the same `routing_policy` object to the worker, alongside the live person authority and matching issuer used by the API. Omit the policy or set `enabled` to false to disable automatic assignment. This example uses fictional people and scopes.
+Set `FRAUD_BUSTER_ROUTING_POLICY_FILE` to an operator-approved JSON file on the application host. Supply the same `routing_policy` object to the worker, alongside the live person authority and matching issuer used by the API. Omit the policy or set `enabled` to false to disable automatic assignment. This example uses fictional people and scopes.
 
 ```json
 {

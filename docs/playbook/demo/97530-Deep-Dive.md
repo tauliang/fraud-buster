@@ -2,7 +2,7 @@
 
 **The historical Medicaid lead remains unresolved.** The servicing ID disappeared from every published line just as monthly counts rose sharply. The public release justifies a request for independent evidence. It cannot establish what services occurred, whether a payment was improper or whether anyone intended to mislead.
 
-[Watch the captioned walkthrough](97530-Deep-Dive.mp4) · [Download English captions](97530-Deep-Dive.vtt) · [Read the transcript](#transcript) · [Review the acceptance checks](#acceptance-checks) · [Open epic #113](https://github.com/tauliang/fraud-scout/issues/113)
+[Watch the captioned walkthrough](97530-Deep-Dive.mp4) · [Download English captions](97530-Deep-Dive.vtt) · [Read the transcript](#transcript) · [Review the acceptance checks](#acceptance-checks) · [Open epic #113](https://github.com/tauliang/fraud-buster/issues/113)
 
 The 7 minute 38 second video uses 33 masked captures from the running browser application, with chapter titles and computer-generated narration. On GitHub, choose **Download raw file** for the MP4. The teal heading identifies the historical workspace. Amber headings identify two separate training cases. All analyst actions are demonstrations. Dollar amounts, clinical outcomes and independent reviews are simulated. Line numbers replace opaque training aliases on screen.
 
@@ -29,7 +29,7 @@ Start with the [setup, isolation and reset instructions](../../deep-dive/RECORDI
 
 A sponsor would need to approve the assessment. The proposed day 10, 20 and 30 milestones allocate 8, 20 and 12 staff hours respectively. Record actual effort separately. The 90 and 180-day clocks start only after both first opinions are disclosed.
 
-Identify the contributing program, payer and custodian. Obtain authority to inspect conversion history, final payer decisions, effective rules, service and attendance records and alternative explanations. Resolve contradictions with independent review. A designated official decides whether to use the applicable program procedure. No outreach, referral or payment action occurred. Genuine investigator performance, financial benefit and intent remain unmeasured. Related work includes [#43](https://github.com/tauliang/fraud-scout/issues/43), [#45](https://github.com/tauliang/fraud-scout/issues/45), [#77](https://github.com/tauliang/fraud-scout/issues/77) and [#89](https://github.com/tauliang/fraud-scout/issues/89).
+Identify the contributing program, payer and custodian. Obtain authority to inspect conversion history, final payer decisions, effective rules, service and attendance records and alternative explanations. Resolve contradictions with independent review. A designated official decides whether to use the applicable program procedure. No outreach, referral or payment action occurred. Genuine investigator performance, financial benefit and intent remain unmeasured. Related work includes [#43](https://github.com/tauliang/fraud-buster/issues/43), [#45](https://github.com/tauliang/fraud-buster/issues/45), [#77](https://github.com/tauliang/fraud-buster/issues/77) and [#89](https://github.com/tauliang/fraud-buster/issues/89).
 
 ## Acceptance checks
 
@@ -50,7 +50,7 @@ The Python column reports branch-inclusive coverage from a passing focused run f
 
 ## Local verification
 
-The gate covers the full [Python package](../../../src/fraud_scout/deep_dive), [unit tests](../../../tests/unit/deep_dive), [API tests](../../../tests/integration/deep_dive) and [React panels](../../../web/src/features/deepDive). The server exercise and browser scenarios run only in the test harness. Production has no exercise clock or access-token endpoint.
+The gate covers the full [Python package](../../../src/fraud_buster/deep_dive), [unit tests](../../../tests/unit/deep_dive), [API tests](../../../tests/integration/deep_dive) and [React panels](../../../web/src/features/deepDive). The server exercise and browser scenarios run only in the test harness. Production has no exercise clock or access-token endpoint.
 
 | Check | Result |
 | --- | --- |
@@ -68,15 +68,15 @@ Follow the [locked development setup](../README.md#reproduce-the-checks-without-
 export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD/src"
 export DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
 python -m pytest -q tests/unit/deep_dive tests/integration/deep_dive \
-  --cov=fraud_scout.deep_dive --cov-branch --cov-fail-under=80
+  --cov=fraud_buster.deep_dive --cov-branch --cov-fail-under=80
 python -m pytest -q tests/integration/deep_dive/test_recording_server.py \
   tests/integration/deep_dive/test_demo_fixture.py --cov=tests.integration.browser.deep_demo \
   --cov=deep_fixtures.demo --cov-branch --cov-fail-under=80
-python -m pytest -q --cov=fraud_scout --cov-branch --cov-report=term-missing \
+python -m pytest -q --cov=fraud_buster --cov-branch --cov-report=term-missing \
   --cov-report=xml --cov-fail-under=80
 (cd web && npm ci && npx playwright install chromium && npm run coverage && npm run build && npm run e2e)
 checks=$(mktemp -d)
-FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 FRAUD_SCOUT_ACCEPTANCE_PORT=18073 \
+FRAUD_BUSTER_COMPOSE_ACCEPTANCE=1 FRAUD_BUSTER_ACCEPTANCE_PORT=18073 \
   python -m pytest tests/integration/deployment/test_lifecycle.py --basetemp="$checks/lifecycle" -q
 ffmpeg -v error -xerror -i docs/playbook/demo/97530-Deep-Dive.mp4 -f null -
 ```
@@ -85,7 +85,7 @@ ffmpeg -v error -xerror -i docs/playbook/demo/97530-Deep-Dive.mp4 -f null -
 
 ### 00:00 · One lead, two questions
 
-Fraud Scout found a sharp break in one Medicaid billing history for service code 97530. We opened the lead in the case worklist. Two questions remain open. Where did the servicing provider IDs go, and what explains the increase in lines?
+Fraud Buster found a sharp break in one Medicaid billing history for service code 97530. We opened the lead in the case worklist. Two questions remain open. Where did the servicing provider IDs go, and what explains the increase in lines?
 
 ### 00:15 · What changed in the HHS data
 
@@ -189,7 +189,7 @@ To document a concern about deliberate conduct, the analyst would need separate,
 
 ### 06:03 · Document urgency without taking action
 
-An authorized analyst can document urgency before review is complete. The handoff records scope, reason and unresolved items. A proposed escalation also requires an owner and program procedure. Fraud Scout sends no referral and changes no payment.
+An authorized analyst can document urgency before review is complete. The handoff records scope, reason and unresolved items. A proposed escalation also requires an owner and program procedure. Fraud Buster sends no referral and changes no payment.
 
 ### 06:18 · Limit the leadership summary
 

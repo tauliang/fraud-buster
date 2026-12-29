@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, Pydantic, PyArrow/Parquet, DuckDB/dbt, PostgreSQL, Dagster; scikit-learn 1.7.2 and NetworkX 3.6 in the optional model lock; existing FastAPI and React/Cytoscape for delivery.
 
-**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-scout/issues/77).
+**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-buster/issues/77).
 
 ## Global Constraints
 
@@ -40,7 +40,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** none.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/__init__.py`, `src/fraud_scout/investigations/contracts.py`, `src/fraud_scout/investigations/protocol.py`.
+- Create: `src/fraud_buster/investigations/__init__.py`, `src/fraud_buster/investigations/contracts.py`, `src/fraud_buster/investigations/protocol.py`.
 - Create: `config/investigations/tryharder.v1.json` and `tests/unit/investigations/test_protocol.py`.
 
 **Interfaces:**
@@ -59,8 +59,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 1.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/curation.py`, `src/fraud_scout/investigations/partitions.py`.
-- Modify: `src/fraud_scout/quality/validation.py` only for a separate partition-manifest validation path; preserve existing bounded ledger behavior.
+- Create: `src/fraud_buster/investigations/curation.py`, `src/fraud_buster/investigations/partitions.py`.
+- Modify: `src/fraud_buster/quality/validation.py` only for a separate partition-manifest validation path; preserve existing bounded ledger behavior.
 - Create: `tests/integration/investigations/test_curation.py`.
 
 **Interfaces:**
@@ -78,9 +78,9 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 1.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/references.py`, `src/fraud_scout/investigations/benchmarks.py`.
+- Create: `src/fraud_buster/investigations/references.py`, `src/fraud_buster/investigations/benchmarks.py`.
 - Create: `config/investigations/reference-sources.v1.json`, `tests/integration/investigations/test_references.py`.
-- Reuse: `src/fraud_scout/ingestion/contracts.py` and existing artifact storage; new source adapters must use explicit official-host allowlists.
+- Reuse: `src/fraud_buster/ingestion/contracts.py` and existing artifact storage; new source adapters must use explicit official-host allowlists.
 
 **Interfaces:**
 - `qualify_references(protocol: dict[str, object], settings: dict[str, object]) -> dict[str, object]` produces stage `references`, with `payload.identity_facts`, `interval_facts`, `case_benchmark`, `family_mapping`.
@@ -97,8 +97,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 2 and 3.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/features.py`, `src/fraud_scout/investigations/hypotheses.py`, `src/fraud_scout/investigations/edges.py`.
-- Reuse: `src/fraud_scout/detection/growth.py`; do not change existing rule semantics silently.
+- Create: `src/fraud_buster/investigations/features.py`, `src/fraud_buster/investigations/hypotheses.py`, `src/fraud_buster/investigations/edges.py`.
+- Reuse: `src/fraud_buster/detection/growth.py`; do not change existing rule semantics silently.
 - Create: `tests/integration/investigations/test_features.py`.
 
 **Interfaces:**

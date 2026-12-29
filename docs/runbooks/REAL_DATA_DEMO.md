@@ -41,10 +41,10 @@ Save the [intake configuration](SCREENING_INTAKE.md#operator-configuration) as
   "actual_public_data": true,
   "settings": {
     "HHS_DATA_ROOT": "/private/operator/raw",
-    "FRAUD_SCOUT_BUILD_ROOT": "/private/operator/build",
-    "FRAUD_SCOUT_ARTIFACT_ROOT": "/private/operator/artifacts",
-    "FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT": "256MiB",
-    "FRAUD_SCOUT_SPILL_LIMIT": "256MiB"
+    "FRAUD_BUSTER_BUILD_ROOT": "/private/operator/build",
+    "FRAUD_BUSTER_ARTIFACT_ROOT": "/private/operator/artifacts",
+    "FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT": "256MiB",
+    "FRAUD_BUSTER_SPILL_LIMIT": "256MiB"
   },
   "database_url_file": "/private/operator/secrets/database_url",
   "cursor_secret_file": "/private/operator/secrets/cursor_secret",
@@ -66,7 +66,7 @@ authentication and bind settings and disables person-authority mappings.
 
 The alternative `owner_file` mode is separate from this procedure. It requires
 the current operator UID, purpose `epic93-owned-isolated-ui-demo` and the owned
-database `fraud_scout_epic93` at `127.0.0.1:55493`. Keep the dedicated
+database `fraud_buster_epic93` at `127.0.0.1:55493`. Keep the dedicated
 `screening_demo` schema throughout this walkthrough.
 
 ## Prepare and launch
@@ -76,7 +76,7 @@ supported by [web/package.json](../../web/package.json). The demo configuration
 loader checks the frontend directory before opening a database connection.
 
 ```sh
-export SCOUT_DEMO_DIR=/private/operator
+export BUSTER_DEMO_DIR=/private/operator
 uv sync --locked --python 3.12.14
 npm --prefix web ci
 npm --prefix web run build
@@ -91,11 +91,11 @@ so this procedure calls only the migration functions.
 .venv/bin/python - <<'PY'
 from os import environ
 from pathlib import Path
-from fraud_scout.operations.bootstrap import bootstrap_local, verify_migrations
-from fraud_scout.operations.review_demo import connection_factory, load_demo_config
-from fraud_scout.operations.screening_intake import load_intake_config
+from fraud_buster.operations.bootstrap import bootstrap_local, verify_migrations
+from fraud_buster.operations.review_demo import connection_factory, load_demo_config
+from fraud_buster.operations.screening_intake import load_intake_config
 
-root = Path(environ["SCOUT_DEMO_DIR"])
+root = Path(environ["BUSTER_DEMO_DIR"])
 demo, _ = load_demo_config(root / "review-demo.json")
 intake = load_intake_config(root / "intake.json")
 for key in ("database_url", "schema", "raw_root", "build_root", "artifact_root"):
@@ -133,16 +133,16 @@ intake use the [separate replay receipt](SCREENING_INTAKE.md#run-and-replay)
 to preserve the successful readiness receipt.
 
 ```sh
-.venv/bin/fraud-scout import-screen --config "$SCOUT_DEMO_DIR/intake.json" --receipt "$SCOUT_DEMO_DIR/intake-receipt.json"
+.venv/bin/fraud-buster import-screen --config "$BUSTER_DEMO_DIR/intake.json" --receipt "$BUSTER_DEMO_DIR/intake-receipt.json"
 ```
 
 **4. Start the server.** On subsequent runs with a prepared intake, set
-`SCOUT_DEMO_DIR` in the current shell and start here. The launcher serves the
+`BUSTER_DEMO_DIR` in the current shell and start here. The launcher serves the
 built UI and runs one query/export worker. It never migrates, imports, seeds
 or resets cases. Press Ctrl-C in this terminal to stop both services.
 
 ```sh
-.venv/bin/fraud-scout review-demo --config "$SCOUT_DEMO_DIR/review-demo.json"
+.venv/bin/fraud-buster review-demo --config "$BUSTER_DEMO_DIR/review-demo.json"
 ```
 
 Check readiness in a second terminal. Use the configured port if you changed it.

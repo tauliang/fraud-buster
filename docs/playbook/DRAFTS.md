@@ -33,13 +33,13 @@ The Python tests use a disposable database and a short-lived loopback HTTP respo
 }
 ```
 
-3. Mount the file read-only, set `FRAUD_SCOUT_DRAFT_TRIAL_FILE` to its absolute path and restart the shared service. The app reloads the allowlist for each trial action. Removing a bundle immediately blocks new actions for that bundle. The file is limited to 1 MiB and 4,096 entries. A removed or unusable file denies trial access. To roll back, unset the variable and restart. Preserve the append-only event history.
+3. Mount the file read-only, set `FRAUD_BUSTER_DRAFT_TRIAL_FILE` to its absolute path and restart the shared service. The app reloads the allowlist for each trial action. Removing a bundle immediately blocks new actions for that bundle. The file is limited to 1 MiB and 4,096 entries. A removed or unusable file denies trial access. To roll back, unset the variable and restart. Preserve the append-only event history.
 4. Use one case with one verified provider dossier. The assigned investigator must have a verified person binding and all current scopes. Complete the two concealed first passes. A disagreement needs a qualified third decision. If the round remains unresolved or stale, the exercise stays unavailable. Check the case for open evidence conflicts before drafting.
 5. In **Case workspace**, select **Open drafting exercise**. Check the observation against the cited pinned exhibit and revision. The investigator can edit the proposed follow-up by selecting the reporting-unit or service-mix question. Both alternatives use fixed wording. Mark unsupported statements, wrong citations or disclosures before discarding. **Accept for trial** saves only an evaluation record. Open and review the other draft. The exercise never creates notes, requests, referrals, labels, scores or payment actions.
 
 ## What the model sees
 
-Fraud Scout independently verifies the original source and recomputes the six-month median and minimum of the following three monthly released-line counts. Missing observations or declared supplement conflicts stop drafting. The local model receives only the latter minimum and twice the median, both integers, plus a fixed task. It can return one choice, `{"focus":"units"}` or `{"focus":"mix"}`. The application verifies the structured candidate and attaches every fact to the same frozen bundle and source revision. Case identity, provider ID, code, ranks, notes, opinions, links and attachment text never enter the prompt.
+Fraud Buster independently verifies the original source and recomputes the six-month median and minimum of the following three monthly released-line counts. Missing observations or declared supplement conflicts stop drafting. The local model receives only the latter minimum and twice the median, both integers, plus a fixed task. It can return one choice, `{"focus":"units"}` or `{"focus":"mix"}`. The application verifies the structured candidate and attaches every fact to the same frozen bundle and source revision. Case identity, provider ID, code, ranks, notes, opinions, links and attachment text never enter the prompt.
 
 A five-second socket timeout, failed service, redirect, duplicate key, malformed candidate or response above 8 KiB prevents producing an assisted draft. Check that the model server supports strict JSON output and is listening on the approved port. Invalid candidates and failed attempts are recorded without model output. The ordinary review remains available.
 
@@ -50,8 +50,8 @@ Before examining results, choose a unique trial ID and archive the approved conf
 Use a private PostgreSQL connection to retrieve results for one frozen protocol. The report omits unrelated trials, even when they share a case or use the same server.
 
 ```python
-from fraud_scout.playbook.draft_model import load_trial
-from fraud_scout.playbook.draft_routes import trial_report
+from fraud_buster.playbook.draft_model import load_trial
+from fraud_buster.playbook.draft_routes import trial_report
 
 report = trial_report(connection, load_trial(archived_config_path))
 ```

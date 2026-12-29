@@ -33,7 +33,7 @@
 ### Task 1: Approval-bound monetary policies
 
 **Files:**
-- Create: `src/fraud_scout/quality/monetary_policy.py`.
+- Create: `src/fraud_buster/quality/monetary_policy.py`.
 - Test: `tests/unit/quality/test_monetary_policy.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -60,7 +60,7 @@ assert qualify_monetary_policy(missing_program_context, evidence)['status'] == '
 ### Task 2: Comparable monetary feature and evidence
 
 **Files:**
-- Create: `src/fraud_scout/features/monetary.py`.
+- Create: `src/fraud_buster/features/monetary.py`.
 - Test: `tests/unit/features/test_monetary.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

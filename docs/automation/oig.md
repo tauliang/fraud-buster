@@ -3,12 +3,12 @@
 Use the operator-owned watcher configuration. Set `settings.mode` to `oig`, set
 `raw_root` and `reference_root` to **read-only** local directories and point
 `output_root` at a separate private POSIX volume (mode 0700). Use a dedicated
-administrator service account. Run `python -m fraud_scout.automation.worker`
+administrator service account. Run `python -m fraud_buster.automation.worker`
 with the normal watch file and isolated database environment variables. The
 Dagster schedule calls the same worker. No download or write access to a
 publisher directory is required.
 
-[The approved catalog](../../src/fraud_scout/oig/baseline.json) records the
+[The approved catalog](../../src/fraud_buster/oig/baseline.json) records the
 four publisher editions and the separate reference acquisition date. A
 different release requires an approved replacement catalog in settings with
 the same fields. Keep operator configuration out of the API. Never update
@@ -31,7 +31,7 @@ for a hard process cap. A retry validates inputs and completed stages again.
 
 Set a stable `settings.cohort` and `settings.classification` (historical or
 synthetic). Give the worker analyst and administrator roles and all seven
-[program and role grants](../../src/fraud_scout/oig/packet.py) for that cohort.
+[program and role grants](../../src/fraud_buster/oig/packet.py) for that cohort.
 Analysts need the same read grants. Restrict the PostgreSQL role and output
 directory to that deployment. Use `verify_only` for input validation without
 case writes. Normal delivery validates grants, runs each check in a separate
@@ -63,10 +63,10 @@ Set `HHS_DATA_ROOT` to the four Parquet files' directory and
 Set `OIG_PRIVATE_OUTPUT` to an empty mode-0700 directory outside the checkout
 and both source trees. Do not use a production database or copy a current
 download over the historical snapshot. The input names and checksums are
-in the [catalog](../../src/fraud_scout/oig/baseline.json).
+in the [catalog](../../src/fraud_buster/oig/baseline.json).
 
 ```sh
-uv run --locked --no-sync python -m fraud_scout.oig.replay \
+uv run --locked --no-sync python -m fraud_buster.oig.replay \
   --raw-root "$HHS_DATA_ROOT" --reference-root "$OIG_REFERENCE_ROOT" \
   --output-root "$OIG_PRIVATE_OUTPUT" --serve
 ```
@@ -87,7 +87,7 @@ source revision together. Restore a trusted backup to a new private location.
 To repeat only the local presentation, run
 
 ```sh
-uv run --locked --no-sync python -m fraud_scout.oig.replay \
+uv run --locked --no-sync python -m fraud_buster.oig.replay \
   --output-root "$OIG_PRIVATE_OUTPUT" --serve-only
 ```
 

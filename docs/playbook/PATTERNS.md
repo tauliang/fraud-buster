@@ -3,7 +3,7 @@
 Run these offline checks on **one pinned revision and rule version at a time**. Keep provider-level results, matched sets and input records outside Git. In the repository root, use `PYTHONPATH=src .venv/bin/python` for this synthetic example.
 
 ```python
-from fraud_scout.playbook.patterns import ShiftPlan, substitution
+from fraud_buster.playbook.patterns import ShiftPlan, substitution
 
 plan = ShiftPlan(end="2022-06", as_of="2022-06-30", block_months=3, tolerance_pct=5)
 mapping = dict(status="qualified", known_at="2022-01-01", families=[
@@ -33,6 +33,6 @@ Apply `turnover` separately to development windows and to fresh first windows pl
 
 ### What the 2024 replay could test
 
-Call `fraud_scout.playbook.holdout.holdout(db, features, edges)` with a DuckDB connection and the verified feature and edge partition paths from the pinned replay. The September–December endpoints have nine full months after December 2023. The [prior campaign](../investigations/tryharder/README.md) already screened this preliminary release, so independent validation remains unavailable.
+Call `fraud_buster.playbook.holdout.holdout(db, features, edges)` with a DuckDB connection and the verified feature and edge partition paths from the pinned replay. The September–December endpoints have nine full months after December 2023. The [prior campaign](../investigations/tryharder/README.md) already screened this preliminary release, so independent validation remains unavailable.
 
 After excluding billers seen in either role during development, the replay retained 14,377 candidate windows, including 22 first growth flags. Of these windows, 646 lacked full identity coverage, 6,191 had self-links and 4,541 had too few distinct partners. Only four of the 2,999 eligible windows were flagged. **All four shared servicing identifiers with development.** Removing 2,932 windows with prior identities and 49 repeated biller observations left 18 controls and zero matched pairs. Turnover rates and uncertainty for a matched comparison remain unavailable. Keep this check out of ranking until a fresh release supports both groups.

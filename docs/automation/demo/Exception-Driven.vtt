@@ -1,7 +1,7 @@
 WEBVTT
 
 00:00:00.120 --> 00:00:02.187
-Fraud Scout found a change worth
+Fraud Buster found a change worth
 
 00:00:02.187 --> 00:00:04.254
 investigating in the public Medicaid data.
@@ -118,7 +118,7 @@ In the second simulation a paid line is
 replaced under a different procedure code. Fraud
 
 00:02:14.882 --> 00:02:17.635
-Scout follows the original transaction through the change.
+Buster follows the original transaction through the change.
 
 00:02:18.320 --> 00:02:21.501
 Two roots warrant review. A separate service that day is

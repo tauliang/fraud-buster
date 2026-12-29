@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, Pydantic, PyArrow/Parquet, DuckDB/dbt, PostgreSQL, Dagster; scikit-learn 1.7.2 and NetworkX 3.6 in the optional model lock; existing FastAPI and React/Cytoscape for delivery.
 
-**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-scout/issues/77).
+**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-buster/issues/77).
 
 ## Global Constraints
 
@@ -40,7 +40,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 8 and 9.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/evidence.py`, `src/fraud_scout/investigations/publication.py`.
+- Create: `src/fraud_buster/investigations/evidence.py`, `src/fraud_buster/investigations/publication.py`.
 - Create: `migrations/011_investigation_catalog.sql`, `tests/integration/investigations/test_publication.py`.
 - Reuse: existing artifact storage, catalog transaction and retention conventions; do not mutate count-bundle contracts casually.
 
@@ -60,8 +60,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 10.
 
 **Files:**
-- Create: `src/fraud_scout/api/cluster_routes.py`, `src/fraud_scout/cases/cluster_cases.py`, `web/src/features/clusters/ClusterWorkspace.tsx`, `web/src/features/clusters/ClusterWorkspace.test.tsx`.
-- Modify: `src/fraud_scout/api/app.py`, `src/fraud_scout/cases/service.py`, `src/fraud_scout/cases/commands.py`, `src/fraud_scout/cases/export_worker.py`, `web/src/App.tsx`, `web/src/features/cases/contracts.ts`, `web/src/features/cases/CaseWorkspace.tsx`.
+- Create: `src/fraud_buster/api/cluster_routes.py`, `src/fraud_buster/cases/cluster_cases.py`, `web/src/features/clusters/ClusterWorkspace.tsx`, `web/src/features/clusters/ClusterWorkspace.test.tsx`.
+- Modify: `src/fraud_buster/api/app.py`, `src/fraud_buster/cases/service.py`, `src/fraud_buster/cases/commands.py`, `src/fraud_buster/cases/export_worker.py`, `web/src/App.tsx`, `web/src/features/cases/contracts.ts`, `web/src/features/cases/CaseWorkspace.tsx`.
 - Create: `tests/integration/api/test_clusters.py`, `tests/integration/cases/test_cluster_cases.py`, `web/e2e/clusters.spec.ts`.
 
 **Interfaces:**
@@ -80,8 +80,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 1–11.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/campaign.py`, `src/fraud_scout/pipelines/investigation_definitions.py`, `tests/integration/investigations/test_campaign.py`.
-- Modify: `src/fraud_scout/cli.py` to add `investigate --config PATH --resume RUN_ID` (resume optional); preserve `build`.
+- Create: `src/fraud_buster/investigations/campaign.py`, `src/fraud_buster/pipelines/investigation_definitions.py`, `tests/integration/investigations/test_campaign.py`.
+- Modify: `src/fraud_buster/cli.py` to add `investigate --config PATH --resume RUN_ID` (resume optional); preserve `build`.
 - Create: `docs/runbooks/tryharder-investigation.md`, `docs/investigations/tryharder/README.md` and public findings/method/coverage summaries.
 
 **Interfaces:**
@@ -96,7 +96,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 
 ## Final local verification and outcome record
 
-- [ ] Run `python -m pytest --cov=fraud_scout --cov-report=term-missing -q`; require >=80% overall coverage and no failed tests. Separately enforce >=80% branch and statement coverage for every new analytical module from the coverage JSON; a passing global aggregate alone does not establish module coverage.
+- [ ] Run `python -m pytest --cov=fraud_buster --cov-report=term-missing -q`; require >=80% overall coverage and no failed tests. Separately enforce >=80% branch and statement coverage for every new analytical module from the coverage JSON; a passing global aggregate alone does not establish module coverage.
 - [ ] Run `npm --prefix web run coverage` and `npm --prefix web run build`; preserve existing per-file coverage gates. Run the existing browser suite plus the new cluster workflow against isolated state.
 - [ ] Run real-data acceptance separately from fixtures. Record all four verified source baselines, HCPCS row reconciliation, every model/scoring/graph denominator, cold/warm resource measures, reviewer dispositions and actual findings. Do not claim Docker success from native tests.
 - [ ] Re-run case/export replay after a changed model/reference and verify old evidence remains accessible and correct. Verify no private paths, hidden members or model binaries entered Git/API responses.

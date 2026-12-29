@@ -51,11 +51,11 @@ The stable integrated run at `493a148` supersedes that sandbox-only attempt: **1
 
 Nine additional guard tests then passed in **3.74 seconds**. Merging their coverage with the stable run, before any further production Python changes, measured campaign statement/branch coverage at **93.42% / 83.82%** and checkpoint coverage at **97.44% / 85.00%**. These are separate focused verification results, not a claim that 1,067 tests were executed as one full-suite run.
 
-[Linux CI run 48583593224](https://github.com/tauliang/fraud-scout/actions/runs/48583593224) at `948d9d3` also completed successfully in both jobs, including Python, frontend coverage/build/browser checks and native Linux Compose lifecycle acceptance. The operations record retains its platform-specific results. The final PR-tree full-suite run after any subsequent follow-up changes will be recorded in `1210_ACCEPTANCE.md`; the results above apply to their stated revisions.
+[Linux CI run 48583593224](https://github.com/tauliang/fraud-buster/actions/runs/48583593224) at `948d9d3` also completed successfully in both jobs, including Python, frontend coverage/build/browser checks and native Linux Compose lifecycle acceptance. The operations record retains its platform-specific results. The final PR-tree full-suite run after any subsequent follow-up changes will be recorded in `1210_ACCEPTANCE.md`; the results above apply to their stated revisions.
 
 ## Issue #47: Approval-bound monetary policies
 
-Historical implementation: `0e879d1b9b4807c80be3ada030c870d5fea7610c`; shared corrections: `629abece6e711f06cde0cc681453591345f5c18a`. See [Epic 16 evidence](EPIC16.md), [monetary policy implementation](../../src/fraud_scout/quality/monetary_policy.py) and [policy fixtures](../../tests/unit/quality/test_monetary_policy.py).
+Historical implementation: `0e879d1b9b4807c80be3ada030c870d5fea7610c`; shared corrections: `629abece6e711f06cde0cc681453591345f5c18a`. See [Epic 16 evidence](EPIC16.md), [monetary policy implementation](../../src/fraud_buster/quality/monetary_policy.py) and [policy fixtures](../../tests/unit/quality/test_monetary_policy.py).
 
 | Issue criterion | Disposition and evidence |
 | --- | --- |
@@ -70,7 +70,7 @@ Historical implementation: `0e879d1b9b4807c80be3ada030c870d5fea7610c`; shared co
 
 ## Issue #48: Comparable monetary feature and evidence
 
-Historical implementation: `9788d9f3349df264bb59284059b80714a2a31d30`; corrections: `629abece6e711f06cde0cc681453591345f5c18a`. See [Epic 16 evidence](EPIC16.md), [feature implementation](../../src/fraud_scout/features/monetary.py), [feature fixtures](../../tests/unit/features/test_monetary.py) and [monetary runbook](../runbooks/monetary.md).
+Historical implementation: `9788d9f3349df264bb59284059b80714a2a31d30`; corrections: `629abece6e711f06cde0cc681453591345f5c18a`. See [Epic 16 evidence](EPIC16.md), [feature implementation](../../src/fraud_buster/features/monetary.py), [feature fixtures](../../tests/unit/features/test_monetary.py) and [monetary runbook](../runbooks/monetary.md).
 
 | Issue criterion | Disposition and evidence |
 | --- | --- |

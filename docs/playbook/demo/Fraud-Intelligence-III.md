@@ -2,7 +2,7 @@
 
 **[Watch the 6:11 walkthrough](Fraud-Intelligence-III.mp4)** · [English captions](Fraud-Intelligence-III.vtt) · [Masked replay receipt](../../intelligence/REPLAY.json) · [Previous walkthrough](97530-Deep-Dive.md)
 
-**The lead warrants a two-code records request.** Fraud Scout started with 97530 and discovered 97110. During December 2022 through February 2023, 5,315 of 5,363 published lines across the two codes lacked a servicing identifier. The source cannot establish who delivered those services, whether the units were supported or whether any payment was improper.
+**The lead warrants a two-code records request.** Fraud Buster started with 97530 and discovered 97110. During December 2022 through February 2023, 5,315 of 5,363 published lines across the two codes lacked a servicing identifier. The source cannot establish who delivered those services, whether the units were supported or whether any payment was improper.
 
 This chaptered video uses masked captures from the running application and local synthetic narration. The underlying historical counts come from the [HHS Medicaid provider spending release](https://opendata.hhs.gov/datasets/medicaid-provider-spending/) published on February 9, 2026. Analyst actions and the next review date are illustrative. Orange chapters use separate synthetic evidence. The blue chapter summarizes an independent engineering benchmark. There is no evidence linking that graph to the historical biller.
 
@@ -13,7 +13,7 @@ Use the [locked development environment](../../implementation/LOCAL_DEVELOPMENT.
 ```sh
 umask 077
 check=$(mktemp -d)
-PYTHONPATH=src TMPDIR="$check" .venv/bin/python -m fraud_scout.deep_dive.replay_receipt \
+PYTHONPATH=src TMPDIR="$check" .venv/bin/python -m fraud_buster.deep_dive.replay_receipt \
   --root "$CAMPAIGN_ROOT" --raw-root "$HHS_DATA_ROOT" > "$check/receipt.json" &&
   cmp "$check/receipt.json" docs/intelligence/REPLAY.json
 ```
@@ -57,7 +57,7 @@ ffmpeg -v error -xerror -i docs/playbook/demo/Fraud-Intelligence-III.mp4 -map 0:
 
 *Historical review  /  HHS Medicaid*
 
-In the Fraud Scout worklist, one historical Medicaid case is open. Start with 97530. Did the number of services really change? And why did the identifiers for the people delivering them disappear? The analyst account is fictional. The published counts are real.
+In the Fraud Buster worklist, one historical Medicaid case is open. Start with 97530. Did the number of services really change? And why did the identifiers for the people delivering them disappear? The analyst account is fictional. The published counts are real.
 
 ### 00:16 · Service months and publication dates tell different stories
 
@@ -69,7 +69,7 @@ The service pattern changed in December 2022. The three-month test first finishe
 
 *Historical review  /  HHS Medicaid*
 
-Open Related codes. I never entered a second code. Fraud Scout scanned the biller’s other procedures and found 97110. Look at the six-month medians. They were 78.5 and 145.5 lines, respectively. Each has its own threshold.
+Open Related codes. I never entered a second code. Fraud Buster scanned the biller’s other procedures and found 97110. Look at the six-month medians. They were 78.5 and 145.5 lines, respectively. Each has its own threshold.
 
 ### 00:55 · The growth rule holds for three consecutive months
 
@@ -153,7 +153,7 @@ In this first simulation, the ID loss begins at conversion. Correcting the mappi
 
 *Simulation  /  Corrected claims*
 
-In a different simulation, the payer replaces a line under another code. Fraud Scout follows that correction to its final decision. One possible duplicate remains on 97110. Check the encounter, modifiers and documented units before reaching a conclusion. Two codes on the same day can be legitimate.
+In a different simulation, the payer replaces a line under another code. Fraud Buster follows that correction to its final decision. One possible duplicate remains on 97110. Check the encounter, modifiers and documented units before reaching a conclusion. Two codes on the same day can be legitimate.
 
 ### 05:10 · Back in the historical case, both questions remain open
 

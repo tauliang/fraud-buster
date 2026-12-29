@@ -8,11 +8,11 @@ Branch `feat/epic07` starts at `dfd6cdc`, after Epic 06 merged.
 
 R01 configuration basis: minimum 100 versus 101 changes the configuration hash; equivalent `4` and `4.000` thresholds have the same identity. Tampered resolved records fail validation. Defaults preserve the strict four-times comparison and all-nine-calendar-month requirement. Typed candidate/evaluation contracts keep scope, provenance and unpublished status explicit.
 
-Focused command: `python -m pytest tests/unit/detection/test_registry.py --cov=fraud_scout.detection --cov-branch --cov-fail-under=80 -q` — **18 passed, 93.85% branch-aware detection coverage**. Initial RED was the missing detection module.
+Focused command: `python -m pytest tests/unit/detection/test_registry.py --cov=fraud_buster.detection --cov-branch --cov-fail-under=80 -q` — **18 passed, 93.85% branch-aware detection coverage**. Initial RED was the missing detection module.
 
 The dedicated clean checkout is reused. Implementation commits are explicit configuration inputs; a later build-generated implementation manifest can replace that requirement without removing provenance. Different windows or dataset/role scope require a reviewed rule contract.
 
-Full regression command: `python -m pytest --cov=fraud_scout --cov-branch --cov-fail-under=80 -q` — **395 passed, 91.48% coverage**.
+Full regression command: `python -m pytest --cov=fraud_buster --cov-branch --cov-fail-under=80 -q` — **395 passed, 91.48% coverage**.
 
 ## Story 07.2: exact nine-month evaluator
 
@@ -37,4 +37,4 @@ Post-fix detection suite: **48 passed, 95.11% branch-aware coverage**. Both stor
 3. Fix R001's six/three windows, billing/HCPCS/count capability and missingness; use exact decimal-string thresholds. Other windows or scope require a reviewed rule contract.
 4. Enumerate each observed subject/code across observed snapshot coverage, retain absent months as not evaluable, and bind the complete feature manifest/capability/quality lineage in context. If authoritative release coverage differs, add a source coverage manifest and migrate the enumeration contract.
 
-Final full command: `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` — **425 passed in 58.86s, 91.91% branch-aware coverage**. `uv pip check` — **103 packages compatible**. Final review regression and all predecessor checks pass. No live source qualification or published signal is claimed.
+Final full command: `python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` — **425 passed in 58.86s, 91.91% branch-aware coverage**. `uv pip check` — **103 packages compatible**. Final review regression and all predecessor checks pass. No live source qualification or published signal is claimed.

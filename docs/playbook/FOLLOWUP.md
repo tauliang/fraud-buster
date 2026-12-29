@@ -6,15 +6,15 @@ A payer can correct a service record months after an investigator reviews a lead
 
 The decision clock starts when PostgreSQL records disclosure of the two first opinions in a review round. Later adjudication, a refreshed screen and a correction all leave that timestamp intact. The follow-up uses UTC and adds 90 and 180 elapsed days. It sends no reminders or requests.
 
-Each checkpoint uses the earlier of its due time and the server clock. A record counts only when **both** its independent availability and its actual receipt in Fraud Scout are at or before that cutoff. Receipt occurs when the assignee links the record. The effective dates describe the service period. For example, a correction published on day 91 for an older claim first appears in the day-180 view if linked by then. A day-80 publication linked on day 181 appears only in the current view.
+Each checkpoint uses the earlier of its due time and the server clock. A record counts only when **both** its independent availability and its actual receipt in Fraud Buster are at or before that cutoff. Receipt occurs when the assignee links the record. The effective dates describe the service period. For example, a correction published on day 91 for an older claim first appears in the day-180 view if linked by then. A day-80 publication linked on day 181 appears only in the current view.
 
 The denominator is the number of frozen records-request questions. A round without requests contributes one case-wide question. Pending means independent data is missing. Unresolved includes inconclusive records and conflicting sources, which stay visible for review. The remaining dispositions are explained, data defect and independently supported. The counts sum to the denominator. Before a due date the checkpoint is pending. Afterward it remains due until every question has a conclusive answer **within that cutoff**. A later correction cannot complete a missed checkpoint retroactively. The current view can still change.
 
 ## Prepare a private trial
 
-1. Apply [the repository migrations](../../migrations/018_followup.sql) through 018 to an isolated schema with the existing migration runner. Configure the shared API with OIDC and `FRAUD_SCOUT_PERSON_AUTHORITY_FILE` as in the [review protocol](REVIEW.md). Use a synthetic provider case with two distinct attested reviewers and a current, disclosed round. Keep the case assigned.
+1. Apply [the repository migrations](../../migrations/018_followup.sql) through 018 to an isolated schema with the existing migration runner. Configure the shared API with OIDC and `FRAUD_BUSTER_PERSON_AUTHORITY_FILE` as in the [review protocol](REVIEW.md). Use a synthetic provider case with two distinct attested reviewers and a current, disclosed round. Keep the case assigned.
 2. The operator verifies the independent payer or audit record against the question, source, service period and release date outside the app. Give each original finding one stable, globally unique `finding_id` across republications. Use opaque source handles that can be resolved in the protected source system. Do not enter claim text, names or patient identifiers. Reject evidence that merely restates the review or the model.
-3. Mount a private, operator-managed JSON file read-only to the API process. Set `FRAUD_SCOUT_FOLLOWUP_FILE` to its absolute path before starting the service. The service rereads up to 2 MiB and 512 approved records on each admission or view. Update the file atomically. Without a valid file, new admissions are unavailable. Authorized history and exports remain available.
+3. Mount a private, operator-managed JSON file read-only to the API process. Set `FRAUD_BUSTER_FOLLOWUP_FILE` to its absolute path before starting the service. The service rereads up to 2 MiB and 512 approved records on each admission or view. Update the file atomically. Without a valid file, new admissions are unavailable. Authorized history and exports remain available.
 4. Replace the synthetic example IDs with the case ID and current round ID from `GET /v1/cases/{case_id}/independent-reviews`. Use a request ID from that round's frozen evidence requests, or `case` when there were none. Set the source scope to the four exact values the investigator may access. Preserve the classification `synthetic` throughout a trial.
 
 ```json
@@ -59,8 +59,8 @@ The append-only `followup_access` table records the receipt ID, action, round, i
 From the repository root with the locked dependencies, PostgreSQL test tools and Chromium installed, run these synthetic checks.
 
 ```sh
-PYTHONPATH=src .venv/bin/python -m pytest -q --cov=fraud_scout.playbook.followup \
-  --cov=fraud_scout.playbook.followup_routes --cov-branch --cov-fail-under=80 \
+PYTHONPATH=src .venv/bin/python -m pytest -q --cov=fraud_buster.playbook.followup \
+  --cov=fraud_buster.playbook.followup_routes --cov-branch --cov-fail-under=80 \
   tests/unit/playbook/test_followup.py tests/integration/playbook/test_followup_api.py
 (cd web && npm test -- run src/features/playbook/Followup.test.tsx src/features/cases/IndependentReview.test.tsx \
   --coverage --coverage.include=src/features/playbook/Followup.tsx --coverage.include=src/features/cases/IndependentReview.tsx)

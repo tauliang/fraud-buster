@@ -3,10 +3,10 @@
 Start with the [verified replay](THRESHOLDS.md). The comparison uses the same source, rule and eligible observations. It never persists a new live threshold.
 
 ```sh
-python -m fraud_scout.playbook.comparison --root "$FS_CAMPAIGN_ROOT"
+python -m fraud_buster.playbook.comparison --root "$FS_CAMPAIGN_ROOT"
 ```
 
-For interactive review set `FRAUD_SCOUT_THRESHOLD_ROOT` to that read-only campaign directory on the API server before startup. Without it the comparison stays disabled. The first permitted request verifies the archive and builds all three comparisons. Each process keeps that snapshot until restart. Use a separate analysis instance or pre-load `services["threshold_comparison"] = load_reports(root)` at startup for large archives.
+For interactive review set `FRAUD_BUSTER_THRESHOLD_ROOT` to that read-only campaign directory on the API server before startup. Without it the comparison stays disabled. The first permitted request verifies the archive and builds all three comparisons. Each process keeps that snapshot until restart. Use a separate analysis instance or pre-load `services["threshold_comparison"] = load_reports(root)` at startup for large archives.
 
 Sign in with read access to the hcpcs / Medicaid / billing / threshold-evaluation scope. Select **Runs → Compare thresholds**, choose 5×, 6× or 8× and select **Run comparison**. Use exact service codes and inclusive start and end months. Every filter, including [servicing ID history](ATTRIBUTION_UI.md), refers to the original episode's first window end. A split belongs to its parent even when later pieces cross a year. Unknown history stays separate. Counts include the full selected runs. Distinct billers are recomputed across the selection and cannot be summed across groups.
 

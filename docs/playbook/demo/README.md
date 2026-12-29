@@ -1,8 +1,8 @@
-# Fraud Scout | The Fraud Playbook in practice
+# Fraud Buster | The Fraud Playbook in practice
 
 **[Watch Fraud Intelligence III](Fraud-Intelligence-III.mp4)** · 6:11 · [Chapters, transcript and verification](Fraud-Intelligence-III.md) · [WebVTT captions](Fraud-Intelligence-III.vtt)
 
-Starting with 97530, Fraud Scout finds a simultaneous surge in 97110. See how the analyst checks the 30 other complete codes, identifies gaps in 77 histories and compares 2,291 billers. Two training cases show why restoring IDs and checking service volume require different evidence. The historical case remains open.
+Starting with 97530, Fraud Buster finds a simultaneous surge in 97110. See how the analyst checks the 30 other complete codes, identifies gaps in 77 histories and compares 2,291 billers. Two training cases show why restoring IDs and checking service volume require different evidence. The historical case remains open.
 
 **[Watch 97530 Deep Dive](97530-Deep-Dive.mp4)** · 7:38 · [Chapters, transcript and test results](97530-Deep-Dive.md) · [WebVTT captions](97530-Deep-Dive.vtt)
 
@@ -16,7 +16,7 @@ In the follow-up demo, a biller’s monthly line count jumps from 147 to 569 as 
 
 **5 minutes 13 seconds · 16 chapters · Public HHS Medicaid data**
 
-[![Fraud Scout groups 73,466 flagged windows into 37,694 episodes](Case-Worklist-Demo_20261218.png)](Case-Worklist-Demo_20261218.mp4)
+[![Fraud Buster groups 73,466 flagged windows into 37,694 episodes](Case-Worklist-Demo_20261218.png)](Case-Worklist-Demo_20261218.mp4)
 
 [Captioned MP4](Case-Worklist-Demo_20261218.mp4) · [Interactive HTML](Case-Worklist-Demo_20261218.html) · [Narration](#narration)
 
@@ -47,14 +47,14 @@ Open the HTML file in a browser and select **Explore data**. Switch between T102
 - The provider-turnover check covered 6,264 eligible first windows. It found 42 complete changes between baseline blocks and 16 at growth onset, with one episode in both groups. Preliminary 2024 data yielded no independent matched pairs under the protocol.
 - The T1021 model comparison held training observations and model settings fixed. Of 2,438 later observations, 2,330 changed percentile. The mean absolute movement across all observations was 2.74 percentile points. This test measured sensitivity.
 - A separate retrospective review sample contains 60 observations from 2022–2023. It uses existing scores and includes 20 baseline selections, 20 model selections, 10 borderline observations and 10 unflagged controls. No pair of investigators has completed the study. The proposed measure counts independently supported concerns per reviewer-hour, including unresolved work.
-- Recorded app views come from an isolated local system. Provider IDs are masked. Dates, codes and unusual counts may still permit matching to the public file. The analyst’s draft and both reviewer decisions were simulated. The voice is synthetic. Assisted drafting in Fraud Scout remained off.
-- The replay checked 768 partitions and matched the [saved aggregate results](https://github.com/tauliang/fraud-scout/blob/19d812f0727f46f6d727455722808fae58219c89/docs/playbook/replay.json) byte for byte. See the [reproduction guide and decision criteria](https://github.com/tauliang/fraud-scout/tree/19d812f0727f46f6d727455722808fae58219c89/docs/playbook).
+- Recorded app views come from an isolated local system. Provider IDs are masked. Dates, codes and unusual counts may still permit matching to the public file. The analyst’s draft and both reviewer decisions were simulated. The voice is synthetic. Assisted drafting in Fraud Buster remained off.
+- The replay checked 768 partitions and matched the [saved aggregate results](https://github.com/tauliang/fraud-buster/blob/19d812f0727f46f6d727455722808fae58219c89/docs/playbook/replay.json) byte for byte. See the [reproduction guide and decision criteria](https://github.com/tauliang/fraud-buster/tree/19d812f0727f46f6d727455722808fae58219c89/docs/playbook).
 
 ## Narration
 
 ### 00:00 · Follow one billing change
 
-One Medicaid billing pattern triggered two alerts. Should an investigator open two reviews? Let’s follow the actual counts through Fraud Scout’s new Playbook. The data comes from the public HHS Medicaid release. We’ve masked provider identifiers.
+One Medicaid billing pattern triggered two alerts. Should an investigator open two reviews? Let’s follow the actual counts through Fraud Buster’s new Playbook. The data comes from the public HHS Medicaid release. We’ve masked provider identifiers.
 
 ### 00:16 · Spot the jump
 
@@ -78,7 +78,7 @@ Back in the original dossier, we had the counts but no peer comparison. The upda
 
 ### 01:57 · Trace the numbers
 
-Before asking for records, select Inspect source for May. Fraud Scout traces the nine months to 139 cells in the publisher’s file. The first row location and a fingerprint let a second analyst check the evidence.
+Before asking for records, select Inspect source for May. Fraud Buster traces the nine months to 139 cells in the publisher’s file. The first row location and a fingerprint let a second analyst check the evidence.
 
 ### 02:12 · Ask a testable question
 

@@ -1,20 +1,20 @@
 # Fraud Playbook verification and decisions
 
-[Fraud Playbook #96](https://github.com/tauliang/fraud-scout/issues/96) · [Verification story #101](https://github.com/tauliang/fraud-scout/issues/101) · [Aggregate replay](replay.json) · [Watch the five-minute demo and explore the data](demo/README.md)
+[Fraud Playbook #96](https://github.com/tauliang/fraud-buster/issues/96) · [Verification story #101](https://github.com/tauliang/fraud-buster/issues/101) · [Aggregate replay](replay.json) · [Watch the five-minute demo and explore the data](demo/README.md)
 
 **Use the growth timeline and peer comparison to decide what to check next.** Keep the alternative rankings out of the live queue and leave assisted drafting disabled. A reviewer still needs independent evidence to establish what caused a billing change. The software checks below cannot establish intent, improper payment, loss or savings.
 
 | Story | Implementation and operator notes |
 | --- | --- |
-| [#97](https://github.com/tauliang/fraud-scout/issues/97) | [Open and verify an episode, its source coordinates and its peer comparison](EXHIBITS.md) |
-| [#98](https://github.com/tauliang/fraud-scout/issues/98) | [Test competing explanations and apply the matching rules](PATTERNS.md) |
-| [#99](https://github.com/tauliang/fraud-scout/issues/99) | [Freeze a workload, admit neutral evidence and measure review time](REVIEW.md) |
-| [#100](https://github.com/tauliang/fraud-scout/issues/100) | [Run a controlled comparison of the template and assisted draft](DRAFTS.md) |
-| [#101](https://github.com/tauliang/fraud-scout/issues/101) | [Repeat the checks and inspect decisions](#what-the-data-supports) |
+| [#97](https://github.com/tauliang/fraud-buster/issues/97) | [Open and verify an episode, its source coordinates and its peer comparison](EXHIBITS.md) |
+| [#98](https://github.com/tauliang/fraud-buster/issues/98) | [Test competing explanations and apply the matching rules](PATTERNS.md) |
+| [#99](https://github.com/tauliang/fraud-buster/issues/99) | [Freeze a workload, admit neutral evidence and measure review time](REVIEW.md) |
+| [#100](https://github.com/tauliang/fraud-buster/issues/100) | [Run a controlled comparison of the template and assisted draft](DRAFTS.md) |
+| [#101](https://github.com/tauliang/fraud-buster/issues/101) | [Repeat the checks and inspect decisions](#what-the-data-supports) |
 
 ## Fraud Playbook II
 
-[Epic #103](https://github.com/tauliang/fraud-scout/issues/103) extends the review workflow. Leave R001 at 4×. The historical replay measures lead volume. Evidence on investigator time and the quality of decisions still requires authorized human review.
+[Epic #103](https://github.com/tauliang/fraud-buster/issues/103) extends the review workflow. Leave R001 at 4×. The historical replay measures lead volume. Evidence on investigator time and the quality of decisions still requires authorized human review.
 
 | Story | Where to start | Availability |
 | --- | --- | --- |
@@ -38,8 +38,8 @@ uv pip install --require-hashes -r requirements/models.lock
 uv pip check
 export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD/src"
 export DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
-unset FRAUD_SCOUT_TEST_DATABASE_URL FRAUD_SCOUT_DRAFT_TRIAL_FILE FRAUD_SCOUT_COMPOSE_ACCEPTANCE
-python -m fraud_scout.playbook.verify --synthetic
+unset FRAUD_BUSTER_TEST_DATABASE_URL FRAUD_BUSTER_DRAFT_TRIAL_FILE FRAUD_BUSTER_COMPOSE_ACCEPTANCE
+python -m fraud_buster.playbook.verify --synthetic
 ```
 
 Expect a single JSON document. Two flagged windows form one episode. One other biller has a complete history, one has a gap and neither qualifies as above four times the median. There is one eligible turnover example. The fixture has no training sample, so all three later scores are missing. The review result is `shadow`, the draft comparison is `unavailable` and `draft_enabled` is false.
@@ -49,8 +49,8 @@ Expect a single JSON document. Two flagged windows form one episode. One other b
 Use the same shell. The backend command preserves the separately installed model lock. Run the focused and full suites consecutively. Playwright starts its own local API and PostgreSQL cluster and needs ports 8081 and 5173.
 
 ```sh
-python -m pytest -q tests/unit/playbook tests/integration/playbook --cov=fraud_scout.playbook --cov-branch --cov-report=term-missing --cov-fail-under=80
-uv run --locked --no-sync python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q
+python -m pytest -q tests/unit/playbook tests/integration/playbook --cov=fraud_buster.playbook --cov-branch --cov-report=term-missing --cov-fail-under=80
+uv run --locked --no-sync python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-report=xml --cov-fail-under=80 -q
 (cd web && npm ci && npx playwright install chromium && npm run coverage && npm run build && npm run e2e)
 ```
 
@@ -58,7 +58,7 @@ With Docker and Compose v2 running, exercise real container startup, restart, pe
 
 ```sh
 checks=$(mktemp -d)
-FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 FRAUD_SCOUT_ACCEPTANCE_PORT=18073 \
+FRAUD_BUSTER_COMPOSE_ACCEPTANCE=1 FRAUD_BUSTER_ACCEPTANCE_PORT=18073 \
   python -m pytest tests/integration/deployment/test_lifecycle.py --basetemp="$checks/lifecycle" -q
 ```
 
@@ -90,7 +90,7 @@ This optional check uses the [saved investigation](../implementation/1210_ACCEPT
 ```sh
 export CAMPAIGN_ROOT=/absolute/path/to/saved-campaign
 out=$(mktemp -d)
-python -m fraud_scout.playbook.verify --root "$CAMPAIGN_ROOT" > "$out/replay.json" &&
+python -m fraud_buster.playbook.verify --root "$CAMPAIGN_ROOT" > "$out/replay.json" &&
   diff -u docs/playbook/replay.json "$out/replay.json"
 ```
 
@@ -132,7 +132,7 @@ The cutoff precedes publication. The 20-hour limit per top group is illustrative
 - **Missing files, unexpected counts or a digest mismatch.** Stop the comparison. Check the external root, restore the exact archived objects and rerun. Never combine releases, fill absent months with zeros or trim the comparison to fit.
 - **Resource limits.** A repeat run hit the original 1 GB DuckDB limit. The verifier now releases the first pass before matching and uses two threads with a 2 GB limit. Set `TMPDIR` to a private volume with free space. An incomplete comparison provides no validation.
 - **Local tests.** Put the PostgreSQL 14 tools on the path. Reserve the listed ports. The initial Python collection found duplicate module names, resolved by packaging the playbook tests. The first Compose browser run lacked its expected Chromium executable. Install the locked browser or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible local executable for both suites.
-- **Stop a trial.** Unset `FRAUD_SCOUT_DRAFT_TRIAL_FILE` and restart the API. Stop study intake. Preserve migration 017, its append-only audit records, evidence versions and signed reviews. Reopen the original version 1 dossiers for the existing demonstration. Keep version 2 records with a compatible reader.
+- **Stop a trial.** Unset `FRAUD_BUSTER_DRAFT_TRIAL_FILE` and restart the API. Stop study intake. Preserve migration 017, its append-only audit records, evidence versions and signed reviews. Reopen the original version 1 dossiers for the existing demonstration. Keep version 2 records with a compatible reader.
 - **Before publishing.** Review `git diff --check origin/main`, `git diff --name-status origin/main` and `git status --short`. Inspect additions for source rows, provider outputs, private reports, credentials, prompts copied from source material and local paths. Keep browser traces, downloads and study records out of Git. The committed replay contains aggregate counts and hashes only.
 
-The [human pilot](../runbooks/pilot.md) remains subject to [#43](https://github.com/tauliang/fraud-scout/issues/43) and [#45](https://github.com/tauliang/fraud-scout/issues/45). [#77](https://github.com/tauliang/fraud-scout/issues/77) and [#89](https://github.com/tauliang/fraud-scout/issues/89) retain the separate requirements for complete search coverage and independent corroboration. Any payment conclusion needs payer-specific adjudication, adjustments and reversals.
+The [human pilot](../runbooks/pilot.md) remains subject to [#43](https://github.com/tauliang/fraud-buster/issues/43) and [#45](https://github.com/tauliang/fraud-buster/issues/45). [#77](https://github.com/tauliang/fraud-buster/issues/77) and [#89](https://github.com/tauliang/fraud-buster/issues/89) retain the separate requirements for complete search coverage and independent corroboration. Any payment conclusion needs payer-specific adjudication, adjustments and reversals.

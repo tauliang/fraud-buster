@@ -2,14 +2,14 @@
 
 Start at the existing atomic snapshot channel. The [pipeline](../design/PIPELINE_EXECUTION.md) owns discovery, partition invalidation, dbt builds and recovery. A change in content under a reused filename generates a different revision. Do not point this worker at an upload directory. Register verified releases through the publisher. Neither the schedule nor the API downloads unknown files.
 
-Migrate the catalog. Keep the following operator configuration outside the checkout with access restricted to the service account. Replace the example scope, as-of date and approved rule digest with values from the signed-off run. Supply the absolute filename in FRAUD_SCOUT_WATCH_FILE and a private connection URI in FRAUD_SCOUT_DATABASE_URL.
+Migrate the catalog. Keep the following operator configuration outside the checkout with access restricted to the service account. Replace the example scope, as-of date and approved rule digest with values from the signed-off run. Supply the absolute filename in FRAUD_BUSTER_WATCH_FILE and a private connection URI in FRAUD_BUSTER_DATABASE_URL.
 
 ~~~json
 {"actor":{"sub":"pilot-intake","roles":["administrator","analyst"],"data_scopes":[{"dataset":"hcpcs","program":"Medicaid","provider_role":"billing","cohort":"fictional"}]},
  "settings":{"channel":"pilot","approved_channels":["pilot"],"mode":"shadow","revision":"v1","approved_rules":[],"as_of":"2026-10-20","owner":"operations","max_units":100000,"max_attempts":2}}
 ~~~
 
-Run python -m fraud_scout.automation.worker once or load fraud_scout.automation.worker in Dagster and enable watch_job every fifteen minutes. Review the masked receipt and inspect surveillance_run by event_id. Only live mode with a listed rule can dispatch. Set mode to paused to halt intake. For retry exhaustion restore the original immutable bytes and set resume true for a tick. Use a fresh policy revision and replay true to bypass reuse. Roll back using the publisher's generation check and a known-good snapshot. Previous events remain durable. Keep cuts fixed during replays.
+Run python -m fraud_buster.automation.worker once or load fraud_buster.automation.worker in Dagster and enable watch_job every fifteen minutes. Review the masked receipt and inspect surveillance_run by event_id. Only live mode with a listed rule can dispatch. Set mode to paused to halt intake. For retry exhaustion restore the original immutable bytes and set resume true for a tick. Use a fresh policy revision and replay true to bypass reuse. Roll back using the publisher's generation check and a known-good snapshot. Previous events remain durable. Keep cuts fixed during replays.
 
 ## Pilot denominator
 
@@ -17,7 +17,7 @@ Before live activation select the same feed, release dates, policy, as-of cutoff
 
 ## Configure review operations
 
-Apply migrations 022 through 029 in filename order before the API or worker starts. Use the same verified identity namespace, person directory and [routing policy](routing.md) for both processes. The API reads FRAUD_SCOUT_ROUTING_POLICY_FILE. The protected worker settings object uses auth_mode, oidc_issuer, person_authority_file and the parsed routing_policy object. The service principal needs only the intended data scopes, analyst intake and administrator execution roles. It cannot sign a human opinion. Ensure the operator controls the configuration file and its directory.
+Apply migrations 022 through 029 in filename order before the API or worker starts. Use the same verified identity namespace, person directory and [routing policy](routing.md) for both processes. The API reads FRAUD_BUSTER_ROUTING_POLICY_FILE. The protected worker settings object uses auth_mode, oidc_issuer, person_authority_file and the parsed routing_policy object. The service principal needs only the intended data scopes, analyst intake and administrator execution roles. It cannot sign a human opinion. Ensure the operator controls the configuration file and its directory.
 
 Set custodians for each of identifiers and volume. Each entry supplies custodian, access_basis and days. A missing value is a review exception. The operator can pass authorized, dated numeric aggregates under case_sources keyed by case ID and then source kind. See the [evidence contracts](packet.md). For withdrawals or corrections, supply editions keyed by case ID with a monotonically increasing sequence, source, digest and affected findings. Keep event references outside the checkout. See [reassessment](reassessment.md). If identity verification fails, correct the binding before retrying. The worker does not bypass reviewer qualification.
 

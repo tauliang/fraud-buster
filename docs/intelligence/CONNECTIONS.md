@@ -29,7 +29,7 @@ Run the Python checks in the locked environment with the project virtual environ
 
 ```sh
 python -m pytest tests/unit/investigations/test_network_context.py tests/integration/api/test_clusters.py \
-  --cov=fraud_scout.investigations.network_context --cov=fraud_scout.api.cluster_routes \
+  --cov=fraud_buster.investigations.network_context --cov=fraud_buster.api.cluster_routes \
   --cov-branch --cov-fail-under=80
 cd web
 npm run coverage -- src/features/clusters --coverage.include='src/features/clusters/ClusterWorkspace.tsx' \

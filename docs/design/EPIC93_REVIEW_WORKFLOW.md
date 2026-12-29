@@ -1,6 +1,6 @@
 ## Goal
 
-Let an authorized investigator take a reproducible standalone anomaly from screening through evidence collection, explanation checks, independent review and a documented disposition in Fraud Scout. The December 12 anomaly report should become a usable review workload in the application, rather than a separate document whose follow-up must be managed elsewhere.
+Let an authorized investigator take a reproducible standalone anomaly from screening through evidence collection, explanation checks, independent review and a documented disposition in Fraud Buster. The December 12 anomaly report should become a usable review workload in the application, rather than a separate document whose follow-up must be managed elsewhere.
 
 Extend the existing case system. This epic delivers review capabilities; it does not establish fraud, obtain restricted records, complete a population campaign or promote a model.
 
@@ -20,9 +20,9 @@ Audit baseline: `main` at `60b277a6b057afc7e1d3506e06282cbfba958b92`, checked De
 
 Implementation references:
 
-- [Case commands and readiness](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/src/fraud_scout/cases/commands.py), [case service](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/src/fraud_scout/cases/service.py), and [case API](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/src/fraud_scout/api/case_routes.py).
-- [Case workspace](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/cases/CaseWorkspace.tsx), [lead queue](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/leads/LeadQueue.tsx), and [cluster-member review](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/clusters/MemberReview.tsx).
-- [Current review design](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/docs/architecture/DETECTION_AND_REVIEW.md) and [previous gap-closure plan, iterations 7 and 9](https://github.com/tauliang/fraud-scout/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/docs/plan/tryharder/GAP_CLOSURE.md). Those two proposed iterations are design inputs, not evidence that standalone intake and independent review are already implemented.
+- [Case commands and readiness](../../src/fraud_buster/cases/commands.py), [case service](../../src/fraud_buster/cases/service.py), and [case API](../../src/fraud_buster/api/case_routes.py).
+- [Case workspace](https://github.com/tauliang/fraud-buster/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/cases/CaseWorkspace.tsx), [lead queue](https://github.com/tauliang/fraud-buster/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/leads/LeadQueue.tsx), and [cluster-member review](https://github.com/tauliang/fraud-buster/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/web/src/features/clusters/MemberReview.tsx).
+- [Current review design](https://github.com/tauliang/fraud-buster/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/docs/architecture/DETECTION_AND_REVIEW.md) and [previous gap-closure plan, iterations 7 and 9](https://github.com/tauliang/fraud-buster/blob/60b277a6b057afc7e1d3506e06282cbfba958b92/docs/plan/tryharder/GAP_CLOSURE.md). Those two proposed iterations are design inputs, not evidence that standalone intake and independent review are already implemented.
 
 ## Intended workflow
 

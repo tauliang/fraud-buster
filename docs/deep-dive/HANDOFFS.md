@@ -29,7 +29,7 @@ Use [the fictional handoff fixture](../../tests/integration/deep_fixtures/handof
 
 ```sh
 .venv/bin/python -m pytest -q tests/unit/deep_dive/test_handoffs.py \
-  --cov=fraud_scout.deep_dive.handoffs --cov-branch --cov-fail-under=80
+  --cov=fraud_buster.deep_dive.handoffs --cov-branch --cov-fail-under=80
 (cd web && npm run coverage -- src/features/deepDive/Handoffs.test.tsx \
   --coverage.include=src/features/deepDive/Handoffs.tsx)
 ```

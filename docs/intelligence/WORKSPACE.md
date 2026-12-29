@@ -3,7 +3,7 @@
 Apply migration 021 with the normal migration runner. After registering an approved dossier in the [97530 intake workflow](../deep-dive/RECORDING.md), run the operator step in the same protected environment.
 
 ```python
-from fraud_scout.deep_dive import comparison
+from fraud_buster.deep_dive import comparison
 
 with connection.transaction():
     digest = comparison.publish(connection, actor, settings, bundle)

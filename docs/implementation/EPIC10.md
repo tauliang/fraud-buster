@@ -27,7 +27,7 @@ Fixtures use signed fictional identities, an isolated PostgreSQL schema and immu
 
 5. Change the predecessor publication check from absence of the case table to absence of case rows. Epic 10 intentionally introduces that table. Cost if wrong: only the obsolete schema assumption changes; analytical publication still must not create human decisions.
 
-Story 10.1 full verification: `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` passed **571 tests in 100.84s, 91.79% branch-aware overall coverage**. One locked Starlette/httpx test-client deprecation warning remains. The publication schema-assumption failure was corrected and the full suite rerun successfully.
+Story 10.1 full verification: `python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` passed **571 tests in 100.84s, 91.79% branch-aware overall coverage**. One locked Starlette/httpx test-client deprecation warning remains. The publication schema-assumption failure was corrected and the full suite rerun successfully.
 
 ## Story 10.2: pinned case exports
 
@@ -50,7 +50,7 @@ Focused Story 10.2 verification after download tamper regression: **42 case/expo
 
 GitHub Actions run 37127392810 for Story 10.1 was refused before runner allocation: the account reports failed recent payments or a spending limit requiring attention. It ran no test steps. Local verification continues; this account-level prerequisite must be repaired to run hosted CI.
 
-Story 10.2 final full verification: `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` passed **583 tests in 105.10s, 91.89% branch-aware overall coverage**. Focused case/routes suite passed 42 tests at 92.20%; every new module exceeds 80%. `uv pip check`: 110 compatible packages. Story 10.1 commit: `c56539904f65291507373c2620a4f31ca0615fb3`.
+Story 10.2 final full verification: `python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-fail-under=80 -q` passed **583 tests in 105.10s, 91.89% branch-aware overall coverage**. Focused case/routes suite passed 42 tests at 92.20%; every new module exceeds 80%. `uv pip check`: 110 compatible packages. Story 10.1 commit: `c56539904f65291507373c2620a4f31ca0615fb3`.
 
 ## Independent review and fix pass
 

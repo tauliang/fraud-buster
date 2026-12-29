@@ -1,6 +1,6 @@
-# Fraud Scout documentation
+# Fraud Buster documentation
 
-[Executive brief](EXECUTIVE_BRIEF.md) · [10-minute case review](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) · [Project overview](../README.md)
+[Executive brief](EXECUTIVE_BRIEF.md) · [10-minute case review](https://github.com/tauliang/fraud-buster/pull/94#case-worklist-demo) · [Project overview](../README.md)
 
 ## Choose a starting point
 
@@ -31,7 +31,7 @@ Allow 15–20 minutes of quiet reading. Discuss who can trace the original submi
 
 The React workspace calls a FastAPI service. PostgreSQL holds application state. Dagster, DuckDB, Parquet and dbt support batch processing. See the [architecture](architecture/ARCHITECTURE.md), [data pipelines](architecture/DATA_PIPELINES.md), [detection and analyst review](architecture/DETECTION_AND_REVIEW.md) and [tool decisions](architecture/OPEN_SOURCE_TOOLS.md).
 
-- [Python setup](implementation/LOCAL_DEVELOPMENT.md) · [Browser setup](../web/README.md) · [Automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml)
+- [Python setup](implementation/LOCAL_DEVELOPMENT.md) · [Browser setup](../web/README.md) · [Automated checks](https://github.com/tauliang/fraud-buster/actions/workflows/ci.yml)
 - [Shared deployment and recovery](runbooks/deployment.md) · [Analysis dispatcher](runbooks/shared-analysis.md) · [Deployment configuration](../deploy/compose.yaml)
 - [Monetary analysis](runbooks/monetary.md) · [Model evaluation](runbooks/models.md) · [Provider linkage](runbooks/linkage.md)
 - [Detailed designs](design/README.md) · [19 implementation iterations and subsequent work](plan/README.md) · [Initial investigation plan](evidence/INVESTIGATION_PLAN.md)

@@ -33,7 +33,7 @@
 ### Task 1: Deterministic physical row reader
 
 **Files:**
-- Create: `src/fraud_scout/curation/reader.py`.
+- Create: `src/fraud_buster/curation/reader.py`.
 - Test: `tests/unit/curation/test_reader.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -61,7 +61,7 @@ assert rows[0]['payload'] == rows[1]['payload']
 ### Task 2: Normalization without destructive repair
 
 **Files:**
-- Create: `src/fraud_scout/curation/normalize.py`.
+- Create: `src/fraud_buster/curation/normalize.py`.
 - Test: `tests/unit/curation/test_normalize.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

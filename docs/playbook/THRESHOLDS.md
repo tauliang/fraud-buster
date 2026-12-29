@@ -8,7 +8,7 @@ Use the [local project environment](../implementation/LOCAL_DEVELOPMENT.md) and 
 
 ```sh
 export PYTHONPATH=src
-.venv/bin/python -m fraud_scout.playbook.thresholds --root "$CAMPAIGN_ROOT"
+.venv/bin/python -m fraud_buster.playbook.thresholds --root "$CAMPAIGN_ROOT"
 ```
 
 The command verifies the campaign and feature manifests, 256 feature partitions and 256 candidate partitions. DuckDB runs with two threads, a 2 GB memory target and up to 20 GB of private temporary spill. Keep the source directory read-only. Only the aggregate summary goes to standard output. The local Python function `replay(root)` also returns in-memory run membership and verified paths for authorized analysis. Never log, serialize or export that private object.
@@ -17,7 +17,7 @@ For CI or local checks without the saved artifacts, run the synthetic tests.
 
 ```sh
 PYTHONPATH=src .venv/bin/python -m pytest tests/unit/playbook/test_thresholds.py \
-  --cov=fraud_scout.playbook.thresholds --cov-branch --cov-fail-under=80 -q
+  --cov=fraud_buster.playbook.thresholds --cov-branch --cov-fail-under=80 -q
 ```
 
 ## Results on the pinned Medicaid release

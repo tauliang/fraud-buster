@@ -26,9 +26,9 @@ The following example runs in the trusted Python operator environment. It reads 
 import json
 import os
 from pathlib import Path
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.investigations.io import store_json, load_json
-from fraud_scout.playbook.review import freeze_archive
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.investigations.io import store_json, load_json
+from fraud_buster.playbook.review import freeze_archive
 
 def read(path):
     return json.loads(Path(path).read_bytes())
@@ -64,8 +64,8 @@ The procedure checks lineage and stored hashes, limits the evaluation period to 
 Use a trusted database connection, scoped operator principal and server settings with the case artifact root, allowed provider source roots and the [independent review authority](../design/INDEPENDENT_REVIEW_AUTHORITY.md). These parameters come from deployment configuration. Do not expose them through a registration endpoint.
 
 ```python
-from fraud_scout.playbook.review_packets import admit_observation, intake_order
-from fraud_scout.playbook.review_metrics import report_workload
+from fraud_buster.playbook.review_packets import admit_observation, intake_order
+from fraud_buster.playbook.review_metrics import report_workload
 
 for observation_id in intake_order(study):
     admit_observation(connection, operator, study, observation_id, server_settings)
@@ -81,8 +81,8 @@ In **Case workspace**, the assignee triages and starts review, then starts an in
 
 The administrator needs the study data scope. A signed assessment is optional. Without it, two supportive decisions alone never count as independent corroboration. For the supported mechanism, a third investigator reviews both original decisions and an authoritative, exact-NPI, full-month, role-applicable historical exclusion fact known by the cutoff. A current snapshot or an inferred relationship is insufficient.
 
-Supply a private `attestations` mapping from observation ID to operator-issued EdDSA JWT in `report_workload(..., attestations=attestations)`. The trusted issuer `fraud-scout-review-events` verifies the third person's authority and the relevance of the fact before signing. Use audience `review-corroboration-v1`, `iat` after disclosure, `exp`, `sub`, `person_id`, `sample_id`, `observation_id`, `round_id`, `bundle_id`, `fact_id`, `mechanism` set to `dated_exclusion_activity_context`, a substantive `rationale` and `review_seconds`. The verifier uses `FRAUD_SCOUT_REVIEW_PUBLIC_KEY` and current person bindings. Invalid signatures, mismatched scope or reviewer aliases fail verification. The software does not issue or infer attestations.
+Supply a private `attestations` mapping from observation ID to operator-issued EdDSA JWT in `report_workload(..., attestations=attestations)`. The trusted issuer `fraud-buster-review-events` verifies the third person's authority and the relevance of the fact before signing. Use audience `review-corroboration-v1`, `iat` after disclosure, `exp`, `sub`, `person_id`, `sample_id`, `observation_id`, `round_id`, `bundle_id`, `fact_id`, `mechanism` set to `dated_exclusion_activity_context`, a substantive `rationale` and `review_seconds`. The verifier uses `FRAUD_BUSTER_REVIEW_PUBLIC_KEY` and current person bindings. Invalid signatures, mismatched scope or reviewer aliases fail verification. The software does not issue or infer attestations.
 
 For each group, selected equals unavailable plus pending plus reviewed. Reviewed means two original opinions. Unresolved and data-defect counts are subsets of reviewed. Initial agreement and unresolved share divide by reviewed observations. Median seconds includes both first reviews and any adjudication or attested corroboration time. The hourly denominator also charges active time on incomplete, unresolved and excluded work. Closely related supported concerns count once per method. Missing review rates are null. Review yield cannot estimate fraud prevalence, improper payments or savings.
 
-The alternative must improve hourly yield, meet the same prespecified time limit as the baseline, fill the observation and distinct-entity budgets, and pass the [existing promotion checks](../../src/fraud_scout/investigations/evaluation.py). These require adequate held-out cases without entity leakage, comparable independent reviews, at least one additional supported model-only concern and no reduction in supported yield. Missing evidence, synthetic inputs, retrospective reconstruction or incomplete support keeps the result in shadow. An exclusion already surfaced by the screen cannot establish incremental model value. Demonstrating an improvement may require a different independent source. A pass permits consideration of a pilot only. Stop the experiment by stopping intake and retaining the protected records. No live queue policy changes.
+The alternative must improve hourly yield, meet the same prespecified time limit as the baseline, fill the observation and distinct-entity budgets, and pass the [existing promotion checks](../../src/fraud_buster/investigations/evaluation.py). These require adequate held-out cases without entity leakage, comparable independent reviews, at least one additional supported model-only concern and no reduction in supported yield. Missing evidence, synthetic inputs, retrospective reconstruction or incomplete support keeps the result in shadow. An exclusion already surfaced by the screen cannot establish incremental model value. Demonstrating an improvement may require a different independent source. A pass permits consideration of a pilot only. Stop the experiment by stopping intake and retaining the protected records. No live queue policy changes.

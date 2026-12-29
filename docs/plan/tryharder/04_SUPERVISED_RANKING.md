@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, Pydantic, PyArrow/Parquet, DuckDB/dbt, PostgreSQL, Dagster; scikit-learn 1.7.2 and NetworkX 3.6 in the optional model lock; existing FastAPI and React/Cytoscape for delivery.
 
-**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-scout/issues/77).
+**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-buster/issues/77).
 
 ## Global Constraints
 
@@ -40,8 +40,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 9, 11 and 12; independently qualified labels.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/labels.py`, `src/fraud_scout/investigations/supervised.py`.
-- Modify: `src/fraud_scout/investigations/contracts.py`, `campaign.py` with explicit `labels` and `supervised` stage payloads; preserve older manifests.
+- Create: `src/fraud_buster/investigations/labels.py`, `src/fraud_buster/investigations/supervised.py`.
+- Modify: `src/fraud_buster/investigations/contracts.py`, `campaign.py` with explicit `labels` and `supervised` stage payloads; preserve older manifests.
 - Create: `tests/integration/investigations/test_supervised.py`.
 
 **Interfaces:**

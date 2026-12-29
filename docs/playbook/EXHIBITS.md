@@ -1,6 +1,6 @@
 # Reading a growth episode
 
-Use the operator function `fraud_scout.cases.provider_cases.register_growth_exhibits(connection, actor, dossier_id, settings)` with a verified version 1 standalone dossier and the same trusted source and artifact roots used at intake. It registers a separate version 2 dossier. Repeating it with the same original dossier returns the existing registration. The fixed demo importer, original cases and prior exports retain their identities. Operators preparing new evidence can pass `include_exhibits=True` to `build_provider_dossier`.
+Use the operator function `fraud_buster.cases.provider_cases.register_growth_exhibits(connection, actor, dossier_id, settings)` with a verified version 1 standalone dossier and the same trusted source and artifact roots used at intake. It registers a separate version 2 dossier. Repeating it with the same original dossier returns the existing registration. The fixed demo importer, original cases and prior exports retain their identities. Operators preparing new evidence can pass `include_exhibits=True` to `build_provider_dossier`.
 
 Open the new dossier in **Provider dossiers** and expand **Growth episode**. Follow a window to its first publisher coordinate. The original revision, biller, exact code and dates identify the cells. Each window retains the calculation and a digest of the ordered cells. Admission and material export reconstruct the exhibit from the pinned local source. The timeline covers 2018–2023 and treats preliminary 2024 as a separate period. Missing months break runs.
 
@@ -23,7 +23,7 @@ Compare the first six months with the last three. Persistent absence calls for a
 From the checkout with the project environment installed, set `CAMPAIGN_ROOT` as in the [replay guide](README.md#replay-the-saved-campaign-locally) and run
 
 ```sh
-PYTHONPATH=src .venv/bin/python -m fraud_scout.playbook.attribution --root "$CAMPAIGN_ROOT"
+PYTHONPATH=src .venv/bin/python -m fraud_buster.playbook.attribution --root "$CAMPAIGN_ROOT"
 ```
 
 The verified 2018–2023 release has 6,828 flagged windows that end with one cell and no usable servicing identifier. Taking the first window of each of 37,694 episodes leaves 3,421 affected starts. Of these, 3,082 have zero coverage throughout, 338 have a mixed history and one loses all coverage at growth onset. Keep the preliminary 2024 results separate. The command checks the saved features and candidates and emits only aggregate counts.

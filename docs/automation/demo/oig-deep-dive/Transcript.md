@@ -4,7 +4,7 @@ This walkthrough uses masked captures from the historical HHS and OIG replay. Th
 
 ## 00:00:00 · One verified release
 
-Can a billing pattern point us to the right records, even when the explanation might be a reporting error? Here’s a historical replay in Fraud Scout. One release event starts the checks. The worker verifies four public HHS files and the exclusion snapshot. Deliver that release again, and the same cases come back.
+Can a billing pattern point us to the right records, even when the explanation might be a reporting error? Here’s a historical replay in Fraud Buster. One release event starts the checks. The worker verifies four public HHS files and the exclusion snapshot. Deliver that release again, and the same cases come back.
 
 ## 00:00:19 · Read the worklist
 

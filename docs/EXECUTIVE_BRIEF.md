@@ -2,11 +2,11 @@
 
 **Decision requested · December 13, 2026**
 
-Authorize a limited retrospective evaluation of Fraud Scout. Name a program integrity sponsor, two independent investigators and a data steward who can determine which records the team may use. Keep provider outreach, payment actions and referrals outside this evaluation.
+Authorize a limited retrospective evaluation of Fraud Buster. Name a program integrity sponsor, two independent investigators and a data steward who can determine which records the team may use. Keep provider outreach, payment actions and referrals outside this evaluation.
 
-Fraud Scout connects two parts of the [CMS Medicaid and CHIP program integrity framework](https://www.cms.gov/medicare/medicare-medicaid-coordination/program-integrity-pillars-medicaid-childrens-health-insurance-program-chip). Analysts can use billing data to identify unusual changes and then prepare a targeted review. The proposed test is whether investigators can reach a defensible decision about follow-up faster than they do today.
+Fraud Buster connects two parts of the [CMS Medicaid and CHIP program integrity framework](https://www.cms.gov/medicare/medicare-medicaid-coordination/program-integrity-pillars-medicaid-childrens-health-insurance-program-chip). Analysts can use billing data to identify unusual changes and then prepare a targeted review. The proposed test is whether investigators can reach a defensible decision about follow-up faster than they do today.
 
-[Watch the historical-data walkthrough](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) · [Inspect the screening rule](../src/fraud_scout/investigations/hypotheses.py) · [Check the case history and export tests](implementation/EPIC93.md#verification-status)
+[Watch the historical-data walkthrough](https://github.com/tauliang/fraud-buster/pull/94#case-worklist-demo) · [Inspect the screening rule](../src/fraud_buster/investigations/hypotheses.py) · [Check the case history and export tests](implementation/EPIC93.md#verification-status)
 
 ## How to read the example
 
@@ -21,7 +21,7 @@ The public file shows an abrupt increase in one provider’s counts for service 
 
 The middle two baseline values average to **13,921.5**. The rule requires a complete nine months and at least 100 lines in each of the final three months. Each must also exceed four times the baseline median, here **55,686**. Even the lowest month cleared that threshold at **6.16 times** the median.
 
-Among 87 other billing identifiers with a complete history for the same code and dates, none exceeded four times its own median for all three months. Another 98 lacked a complete history. The comparison does not adjust for geography, patient mix or reporting practices. The [recording at 06:10](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) shows this separate comparison.
+Among 87 other billing identifiers with a complete history for the same code and dates, none exceeded four times its own median for all three months. Another 98 lacked a complete history. The comparison does not adjust for geography, patient mix or reporting practices. The [recording at 06:10](https://github.com/tauliang/fraud-buster/pull/94#case-worklist-demo) shows this separate comparison.
 
 | Explanation to test | Evidence that would help resolve it |
 | --- | --- |
@@ -51,6 +51,6 @@ A released line count cannot tell us how many hours someone worked, whether a se
 
 **Continue** to a larger study only if reviewers can reconstruct the evidence and the agreed time, agreement and follow-up criteria are met. **Pause** if missing records prevent interpretation, controls perform similarly or access and recovery checks fail. This small evaluation cannot estimate nationwide savings.
 
-Shared deployment requires separate [pilot checks](runbooks/pilot.md), including verified identity and hosting, isolated restore and a full build within four hours with five concurrent users and 95th-percentile lookups within two seconds. [Pilot qualification](https://github.com/tauliang/fraud-scout/issues/43) and [corroborated investigations](https://github.com/tauliang/fraud-scout/issues/77) remain open.
+Shared deployment requires separate [pilot checks](runbooks/pilot.md), including verified identity and hosting, isolated restore and a full build within four hours with five concurrent users and 95th-percentile lookups within two seconds. [Pilot qualification](https://github.com/tauliang/fraud-buster/issues/43) and [corroborated investigations](https://github.com/tauliang/fraud-buster/issues/77) remain open.
 
-*Fraud Scout is an independent project. No HHS or CMS endorsement is implied. The recording and internal evidence links require repository access.*
+*Fraud Buster is an independent project. No HHS or CMS endorsement is implied. The recording and internal evidence links require repository access.*

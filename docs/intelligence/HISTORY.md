@@ -5,14 +5,14 @@ The [original 97530 case](../deep-dive/SOURCE.md) fixes the source release and t
 ```sh
 umask 077
 check=$(mktemp -d)
-PYTHONPATH=src TMPDIR="$check" .venv/bin/python -m fraud_scout.deep_dive.code_history \
+PYTHONPATH=src TMPDIR="$check" .venv/bin/python -m fraud_buster.deep_dive.code_history \
   --root "$CAMPAIGN_ROOT" --raw-root "$HHS_DATA_ROOT" > "$check/history.json" &&
   shasum -a 256 "$check/history.json"
 ```
 
 The replay rebuilds the original first-window selection against the archived manifests. Multiple matches stop verification before expected counts can influence selection. It checks the file digest and HCPCS column types, then compares the index code's frozen row map to the publisher cells. A change in the file, an ambiguous lead or a duplicated cell requires source review. No case or review record is written. The historical example selects 97110 explicitly for verification only.
 
-For an already authorized case, call `load_history(bundle)` from [code_history.py](../../src/fraud_scout/deep_dive/code_history.py) during protected preprocessing. Read only a trusted pinned dossier. Each code has nine screening months and, by default, six follow-up months. Missing months have null totals. An observed zero has count zero and undefined coverage. Invalid nonblank servicing IDs count separately from missing IDs. Authorization for the source, scope and complete case must be checked before processing. The returned history, row hashes and per-month `locators` belong in restricted storage. Use only the aggregate projection for a masked receipt.
+For an already authorized case, call `load_history(bundle)` from [code_history.py](../../src/fraud_buster/deep_dive/code_history.py) during protected preprocessing. Read only a trusted pinned dossier. Each code has nine screening months and, by default, six follow-up months. Missing months have null totals. An observed zero has count zero and undefined coverage. Invalid nonblank servicing IDs count separately from missing IDs. Authorization for the source, scope and complete case must be checked before processing. The returned history, row hashes and per-month `locators` belong in restricted storage. Use only the aggregate projection for a masked receipt.
 
 ## Protected replay receipt
 

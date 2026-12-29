@@ -1,6 +1,6 @@
-# Fraud Scout detection and review design
+# Fraud Buster detection and review design
 
-Fraud Scout produces explainable signals that help an analyst decide what to investigate. A signal records a measurable pattern, its qualified population, and evidence. A case records the human review of one or more signals. Source quality, anomaly magnitude, eligibility reconciliation, and review outcomes remain distinguishable throughout the workflow.
+Fraud Buster produces explainable signals that help an analyst decide what to investigate. A signal records a measurable pattern, its qualified population, and evidence. A case records the human review of one or more signals. Source quality, anomaly magnitude, eligibility reconciliation, and review outcomes remain distinguishable throughout the workflow.
 
 ## Rule registry
 

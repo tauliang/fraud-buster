@@ -26,12 +26,12 @@ and performs no migrations or seeding.
   "contract_version": 1,
   "settings": {
     "HHS_DATA_ROOT": "/private/operator/raw",
-    "FRAUD_SCOUT_BUILD_ROOT": "/private/operator/build",
-    "FRAUD_SCOUT_ARTIFACT_ROOT": "/private/operator/artifacts",
-    "FRAUD_SCOUT_AUTH_MODE": "local",
-    "FRAUD_SCOUT_BIND": "127.0.0.1",
-    "FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT": "256MiB",
-    "FRAUD_SCOUT_SPILL_LIMIT": "256MiB"
+    "FRAUD_BUSTER_BUILD_ROOT": "/private/operator/build",
+    "FRAUD_BUSTER_ARTIFACT_ROOT": "/private/operator/artifacts",
+    "FRAUD_BUSTER_AUTH_MODE": "local",
+    "FRAUD_BUSTER_BIND": "127.0.0.1",
+    "FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT": "256MiB",
+    "FRAUD_BUSTER_SPILL_LIMIT": "256MiB"
   },
   "database_url_file": "/private/operator/secrets/database_url",
   "schema": "screening_demo",
@@ -99,8 +99,8 @@ first import only once. Skip it if you already completed the intake step in
 the [demo walkthrough](REAL_DATA_DEMO.md#prepare-and-launch).
 
 ```sh
-export SCOUT_DEMO_DIR=/private/operator
-.venv/bin/fraud-scout import-screen --config "$SCOUT_DEMO_DIR/intake.json" --receipt "$SCOUT_DEMO_DIR/intake-receipt.json"
+export BUSTER_DEMO_DIR=/private/operator
+.venv/bin/fraud-buster import-screen --config "$BUSTER_DEMO_DIR/intake.json" --receipt "$BUSTER_DEMO_DIR/intake-receipt.json"
 ```
 
 On a fresh schema expect 24 accepted cases. On a retry keep the operator
@@ -113,7 +113,7 @@ permissions. A failed run replaces its destination with a failed receipt.
 Overwriting the original would break demo readiness.
 
 ```sh
-.venv/bin/fraud-scout import-screen --config "$SCOUT_DEMO_DIR/intake.json" --receipt "$SCOUT_DEMO_DIR/replay-check.json"
+.venv/bin/fraud-buster import-screen --config "$BUSTER_DEMO_DIR/intake.json" --receipt "$BUSTER_DEMO_DIR/replay-check.json"
 ```
 
 An unchanged replay of a completed intake should report 24 duplicates, zero
@@ -139,7 +139,7 @@ Record and selection identities exclude attempt IDs, timestamps, current Git HEA
 ## Readiness integration
 
 ```python
-from fraud_scout.operations.screening_intake import verify_intake_receipt
+from fraud_buster.operations.screening_intake import verify_intake_receipt
 
 metadata = verify_intake_receipt(connection, receipt_path, health_actor, settings)
 ```
@@ -149,6 +149,6 @@ The caller supplies the intended isolated connection, `artifact_root`, `provider
 Success returns only `state`, `selection_id`, `expected_count`, outcome `counts`, `case_count` and ordered `record_ids`. Missing/invalid/corrupt receipts, cases or artifacts fail explicitly with `IntegrityFailure`; insufficient current scope raises `Forbidden`. A receipt count alone never establishes readiness.
 
 Start the [real-data demo](REAL_DATA_DEMO.md#prepare-and-launch) with
-`.venv/bin/fraud-scout review-demo --config "$SCOUT_DEMO_DIR/review-demo.json"`.
+`.venv/bin/fraud-buster review-demo --config "$BUSTER_DEMO_DIR/review-demo.json"`.
 These national service-month aggregates support screening. Payer state,
 adjudication, service units, fraud and loss require other evidence.

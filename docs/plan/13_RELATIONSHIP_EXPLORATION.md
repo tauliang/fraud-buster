@@ -33,7 +33,7 @@
 ### Task 1: Qualified NDC edge aggregation
 
 **Files:**
-- Create: `src/fraud_scout/features/relationships.py`.
+- Create: `src/fraud_buster/features/relationships.py`.
 - Test: `tests/integration/features/test_relationships.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -62,7 +62,7 @@ assert result['concentration_scope'] == 'known_subset'
 ### Task 2: Bounded neighborhood API and viewer
 
 **Files:**
-- Create: `src/fraud_scout/queries/neighborhood.py`.
+- Create: `src/fraud_buster/queries/neighborhood.py`.
 - Test: `tests/integration/queries/test_neighborhood.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 

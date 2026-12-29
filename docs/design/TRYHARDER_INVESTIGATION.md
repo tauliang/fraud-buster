@@ -1,6 +1,6 @@
 # Evidence-led fraud investigation and cluster design
 
-Draft for implementation review, October 20, 2026. Implements the direction of [issue #77](https://github.com/tauliang/fraud-scout/issues/77) and the [investigation brainstorm](../research/2026-10-20-fraud-investigation-brainstorm.md). This design expands the ticket with ML and cluster analysis; it does not assert that fraud clusters have already been found.
+Draft for implementation review, October 20, 2026. Implements the direction of [issue #77](https://github.com/tauliang/fraud-buster/issues/77) and the [investigation brainstorm](../research/2026-10-20-fraud-investigation-brainstorm.md). This design expands the ticket with ML and cluster analysis; it does not assert that fraud clusters have already been found.
 
 ## Intended result
 

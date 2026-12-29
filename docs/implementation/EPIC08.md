@@ -10,7 +10,7 @@ Every closed payload file is content-addressed. The canonical completion payload
 
 E01/E02: the real source → normalization → dbt → R001 fixture reproduces the 2018-09 trigger exactly, retains dataset/program/billing/snapshot context, and rejects changed counts, row-set hashes, mappings, source identities, forged frozen calculations and missing payloads. Identical inputs produce identical bundles.
 
-RED: evidence module absent; a subsequent build-cleanup assertion exposed root validation before relocation and failed before its correction. Focused command `python -m pytest tests/integration/evidence/test_bundles.py --cov=fraud_scout.evidence --cov-branch --cov-fail-under=80 -q`: **21 passed, 87.93% branch-aware coverage**. Full suite command `python -m pytest --cov=fraud_scout --cov-branch --cov-fail-under=80 -q`: **446 passed, 91.53% coverage**.
+RED: evidence module absent; a subsequent build-cleanup assertion exposed root validation before relocation and failed before its correction. Focused command `python -m pytest tests/integration/evidence/test_bundles.py --cov=fraud_buster.evidence --cov-branch --cov-fail-under=80 -q`: **21 passed, 87.93% branch-aware coverage**. Full suite command `python -m pytest --cov=fraud_buster --cov-branch --cov-fail-under=80 -q`: **446 passed, 91.53% coverage**.
 
 The new strict schema module and shared synthetic fixture implement required contracts and are included with this story. No raw or generated data is committed.
 
@@ -24,7 +24,7 @@ P01/P02/P03: an injected PostgreSQL failure rolls back the new snapshot, evidenc
 
 RED: publication module absent. Additional clean-source and retention tests then failed because the source identity was not checked and the retention relation did not exist; both passed after sharing the original-source verifier and adding retention edges. Focused evidence/publication command: **46 passed, 89.19% branch-aware coverage**, with publication at 91% and every changed module above 80%.
 
-Full regression command `python -m pytest --cov=fraud_scout --cov-branch --cov-fail-under=80 -q`: **471 passed in 70.40s, 91.48% branch-aware coverage**. The evidence story's GitHub CI also passed. Sharing the original-source verifier briefly exposed a missing local row lookup; affected predecessor tests caught it and passed after restoring that lookup.
+Full regression command `python -m pytest --cov=fraud_buster --cov-branch --cov-fail-under=80 -q`: **471 passed in 70.40s, 91.48% branch-aware coverage**. The evidence story's GitHub CI also passed. Sharing the original-source verifier briefly exposed a missing local row lookup; affected predecessor tests caught it and passed after restoring that lookup.
 
 ## Independent review and final verification
 
@@ -40,4 +40,4 @@ The fresh whole-branch review found one Important gap: changed monthly outputs c
 4. Pin original artifacts, reviewed mappings and normalization policies alongside count/batch inputs; use retained artifact directories for reproduction after private scratch cleanup. If portability needs more, add a versioned reproduction runtime without changing frozen semantic inputs.
 5. Finalize catalog snapshot IDs from assessment, analysis and bundle identities; preserve provisional feature IDs and immutable signal membership separately. If downstream needs a different identity model, migrate that contract before API adoption.
 
-Final full command `python -m pytest --cov=fraud_scout --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`: **473 passed in 68.53s, 91.44% branch-aware coverage**. `uv pip check`: **103 packages compatible**. Both story commits passed GitHub CI before the final review fix. Synthetic acceptance does not claim full-source live qualification, investigation findings or deployment.
+Final full command `python -m pytest --cov=fraud_buster --cov-branch --cov-report=term-missing --cov-fail-under=80 -q`: **473 passed in 68.53s, 91.44% branch-aware coverage**. `uv pip check`: **103 packages compatible**. Both story commits passed GitHub CI before the final review fix. Synthetic acceptance does not claim full-source live qualification, investigation findings or deployment.

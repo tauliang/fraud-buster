@@ -1,6 +1,6 @@
 # OIG Deep Dive acceptance record
 
-[Replay instructions](../../oig.md) · [Historical receipt](receipt.json) · [Evidence handling](../../oig-receipts.md) · [Epic 155](https://github.com/tauliang/fraud-scout/issues/155)
+[Replay instructions](../../oig.md) · [Historical receipt](receipt.json) · [Evidence handling](../../oig-receipts.md) · [Epic 155](https://github.com/tauliang/fraud-buster/issues/155)
 
 ## What the replay established
 
@@ -34,24 +34,24 @@ The complete set includes 334 positive totals and 239 zeros. The narrow view ret
 
 ## Acceptance evidence
 
-The following checks ran locally for each story before its push. Percentages combine statements and branches for the selected Python modules. Tests overlap. The [independent verifier](../../../../src/fraud_scout/oig/verification.py) also checks historical controls and compares row, locator and growth digests with independently retained baselines.
+The following checks ran locally for each story before its push. Percentages combine statements and branches for the selected Python modules. Tests overlap. The [independent verifier](../../../../src/fraud_buster/oig/verification.py) also checks historical controls and compares row, locator and growth digests with independently retained baselines.
 
 | Criterion | Story | Evidence | Focused coverage |
 | --- | --- | --- | ---: |
-| AC01 | [#156](https://github.com/tauliang/fraud-scout/issues/156) | [Integrity, cancellation and resume](../../../../tests/oig/test_release.py) | 96.99% |
-| AC02 | [#157](https://github.com/tauliang/fraud-scout/issues/157) | [Original rows, waiver holds and boundaries](../../../../tests/oig/test_screen.py) | 100% |
-| AC03 | [#158](https://github.com/tauliang/fraud-scout/issues/158) | [Migration, concurrency, scope and opinions](../../../../tests/integration/oig/test_origin.py) | 100% |
-| AC04 | [#159](https://github.com/tauliang/fraud-scout/issues/159) | [Dated administrative evidence](../../../../tests/oig/test_administrative.py) | 95.40% |
-| AC05 | [#160](https://github.com/tauliang/fraud-scout/issues/160) | [Dental comparisons](../../../../tests/oig/test_dental.py) | 100% |
-| AC06 | [#161](https://github.com/tauliang/fraud-scout/issues/161) | [Account attribution and peer denominators](../../../../tests/oig/test_homecare.py) | 100% |
-| AC07 | [#162](https://github.com/tauliang/fraud-scout/issues/162) | [Visibility and continuity](../../../../tests/oig/test_continuity.py) | 100% |
-| AC08 | [#163](https://github.com/tauliang/fraud-scout/issues/163) | [Counterparties and controls](../../../../tests/oig/test_network.py) | 95.21% |
-| AC09 | [#164](https://github.com/tauliang/fraud-scout/issues/164) | [Versioned evidence and priorities](../../../../tests/integration/oig/test_packet.py) | 95.15% |
-| AC10 | [#165](https://github.com/tauliang/fraud-scout/issues/165) | [Source selection](../../../../tests/oig/test_oig_requests.py) and [draft retries](../../../../tests/integration/oig/test_drafts.py) | 93.96% |
-| AC11 | [#166](https://github.com/tauliang/fraud-scout/issues/166) | [Protected synthetic corrections](../../../../tests/integration/oig/test_adjudication.py) | 95.14% |
-| AC12 | [#167](https://github.com/tauliang/fraud-scout/issues/167) | [API](../../../../tests/integration/oig/test_oig_workspace.py), [receipts](../../../../tests/integration/oig/test_oig_receipt_api.py) and [browser handoff](../../../../web/e2e/oig.spec.ts) | 95.80% |
-| AC13 | [#168](https://github.com/tauliang/fraud-scout/issues/168) | [Recovery and isolation](../../../../tests/oig/test_replay_oig.py) and [drift](../../../../tests/oig/test_verification.py) | 95.57% |
-| AC14 | [#169](https://github.com/tauliang/fraud-scout/issues/169) | [UI recording](README.md), [caption and media tests](../../../../tests/oig/test_oig_demo.py) | 97.50% |
+| AC01 | [#156](https://github.com/tauliang/fraud-buster/issues/156) | [Integrity, cancellation and resume](../../../../tests/oig/test_release.py) | 96.99% |
+| AC02 | [#157](https://github.com/tauliang/fraud-buster/issues/157) | [Original rows, waiver holds and boundaries](../../../../tests/oig/test_screen.py) | 100% |
+| AC03 | [#158](https://github.com/tauliang/fraud-buster/issues/158) | [Migration, concurrency, scope and opinions](../../../../tests/integration/oig/test_origin.py) | 100% |
+| AC04 | [#159](https://github.com/tauliang/fraud-buster/issues/159) | [Dated administrative evidence](../../../../tests/oig/test_administrative.py) | 95.40% |
+| AC05 | [#160](https://github.com/tauliang/fraud-buster/issues/160) | [Dental comparisons](../../../../tests/oig/test_dental.py) | 100% |
+| AC06 | [#161](https://github.com/tauliang/fraud-buster/issues/161) | [Account attribution and peer denominators](../../../../tests/oig/test_homecare.py) | 100% |
+| AC07 | [#162](https://github.com/tauliang/fraud-buster/issues/162) | [Visibility and continuity](../../../../tests/oig/test_continuity.py) | 100% |
+| AC08 | [#163](https://github.com/tauliang/fraud-buster/issues/163) | [Counterparties and controls](../../../../tests/oig/test_network.py) | 95.21% |
+| AC09 | [#164](https://github.com/tauliang/fraud-buster/issues/164) | [Versioned evidence and priorities](../../../../tests/integration/oig/test_packet.py) | 95.15% |
+| AC10 | [#165](https://github.com/tauliang/fraud-buster/issues/165) | [Source selection](../../../../tests/oig/test_oig_requests.py) and [draft retries](../../../../tests/integration/oig/test_drafts.py) | 93.96% |
+| AC11 | [#166](https://github.com/tauliang/fraud-buster/issues/166) | [Protected synthetic corrections](../../../../tests/integration/oig/test_adjudication.py) | 95.14% |
+| AC12 | [#167](https://github.com/tauliang/fraud-buster/issues/167) | [API](../../../../tests/integration/oig/test_oig_workspace.py), [receipts](../../../../tests/integration/oig/test_oig_receipt_api.py) and [browser handoff](../../../../web/e2e/oig.spec.ts) | 95.80% |
+| AC13 | [#168](https://github.com/tauliang/fraud-buster/issues/168) | [Recovery and isolation](../../../../tests/oig/test_replay_oig.py) and [drift](../../../../tests/oig/test_verification.py) | 95.57% |
+| AC14 | [#169](https://github.com/tauliang/fraud-buster/issues/169) | [UI recording](README.md), [caption and media tests](../../../../tests/oig/test_oig_demo.py) | 97.50% |
 
 ## Historical acceptance
 

@@ -8,14 +8,14 @@ In a dedicated shell for the API, run the following.
 
 ```sh
 umask 077
-unset FRAUD_SCOUT_TEST_DATABASE_URL FRAUD_SCOUT_DEMO_BUNDLE DEEP_SCENARIO
+unset FRAUD_BUSTER_TEST_DATABASE_URL FRAUD_BUSTER_DEMO_BUNDLE DEEP_SCENARIO
 export PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD/src"
 export DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
-export FRAUD_SCOUT_DEMO_PORT=8083
+export FRAUD_BUSTER_DEMO_PORT=8083
 python -m pytest -q -s tests/integration/browser/deep_demo.py
 ```
 
-For the line-splitting exercise, repeat in another shell with `export DEEP_SCENARIO=split FRAUD_SCOUT_DEMO_PORT=8084` before starting pytest. Both scenarios have an independent copy of the nine-month counts. Receive the first handoff record before its corrected edition. Replaying the corrected mapping restores IDs on all 2,439 lines and leaves the volume question open.
+For the line-splitting exercise, repeat in another shell with `export DEEP_SCENARIO=split FRAUD_BUSTER_DEMO_PORT=8084` before starting pytest. Both scenarios have an independent copy of the nine-month counts. Receive the first handoff record before its corrected edition. Replaying the corrected mapping restores IDs on all 2,439 lines and leaves the volume question open.
 
 The simulated payer ledgers are **separate small teaching examples**. In the split exercise, monthly lines rise from two to eight while covered units remain at eight. In the default exercise, a replacement, a potential duplicate, a disputed record and missing clinical evidence warrant separate checks. The exercise starts on December 20, 2026 at noon UTC. After recording the initial decision, advance the synthetic clock in increments.
 
@@ -28,23 +28,23 @@ On day 91 the second claims edition becomes available. Receive it explicitly. It
 
 ## Protected historical check
 
-First complete [authorized intake](SOURCE.md#open-one-case). In that operator process preserve only the verified dossier needed for a separate demonstration. Set `FRAUD_SCOUT_DEMO_BUNDLE` to a new file inside a private directory outside Git.
+First complete [authorized intake](SOURCE.md#open-one-case). In that operator process preserve only the verified dossier needed for a separate demonstration. Set `FRAUD_BUSTER_DEMO_BUNDLE` to a new file inside a private directory outside Git.
 
 ```python
 import json
 import os
 
-descriptor = os.open(os.environ["FRAUD_SCOUT_DEMO_BUNDLE"],
+descriptor = os.open(os.environ["FRAUD_BUSTER_DEMO_BUNDLE"],
                      os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
 with os.fdopen(descriptor, "w") as private:
     json.dump(case["provider_refs"][0]["bundle"], private)
 ```
 
-Use a new API shell with the same Python environment and telemetry settings. Supply absolute canonical paths. `HHS_DATA_ROOT` must be the original raw directory, `FRAUD_SCOUT_DEMO_ARTIFACT_ROOT` the original case artifact directory and `FRAUD_SCOUT_DEMO_BUNDLE` the private file above. Retain the original files read-only.
+Use a new API shell with the same Python environment and telemetry settings. Supply absolute canonical paths. `HHS_DATA_ROOT` must be the original raw directory, `FRAUD_BUSTER_DEMO_ARTIFACT_ROOT` the original case artifact directory and `FRAUD_BUSTER_DEMO_BUNDLE` the private file above. Retain the original files read-only.
 
 ```sh
-unset FRAUD_SCOUT_TEST_DATABASE_URL DEEP_SCENARIO
-export FRAUD_SCOUT_DEMO_PORT=8082
+unset FRAUD_BUSTER_TEST_DATABASE_URL DEEP_SCENARIO
+export FRAUD_BUSTER_DEMO_PORT=8082
 python -m pytest -q -s tests/integration/browser/deep_demo.py
 ```
 
@@ -56,7 +56,7 @@ Start the web app in a different shell. Use the correct API port for each exerci
 
 ```sh
 cd web
-FRAUD_SCOUT_API_PROXY=http://127.0.0.1:8083 npm run dev -- --port 5173 --strictPort
+FRAUD_BUSTER_API_PROXY=http://127.0.0.1:8083 npm run dev -- --port 5173 --strictPort
 ```
 
 From a local Playwright request context, read `GET /__test__/deep` directly from the selected API port. The response contains a disposable case ID, classification and the tokens `analyst`, `r1`, `r2` and `r3`. Keep these values in memory. Sign in off camera with the analyst token and open **Cases**. Verify the classification and assignment before recording. Confirm that a request without a token cannot open the case. Never record sign-in, the URL bar, case IDs, private references, developer tools or tokens. Disable traces and browser downloads containing private data. Review every frame, subtitle, narration track and file metadata before sharing.

@@ -10,14 +10,14 @@ Identifier categories are calculated once per distinct typed identifier and reus
 
 Q02/Q03/Q04 fixture: four rows include one overlapping invalid period/count/identity, one qualified row and two repeated spending-grain rows. Input 4 = selected 1 + invalid period 1 + unresolved duplicates 2. Additional count/identity flags stay overlapping. Fictional identifiers exercise every category, and repeated enrollment records remain selected. Count/suppression failures are reported as failed checks. Cache-type and suppression-check regressions failed before their fixes, then passed.
 
-Focused verification: `.venv/bin/python -m pytest tests/unit/quality/test_ledger.py --cov=fraud_scout.quality --cov-branch --cov-fail-under=80 -q`: **23 passed, 90.10% branch-aware quality coverage**. Initial RED was the missing quality module. The full suite passed **313 tests, 91.34% branch-aware coverage** before this story was committed.
+Focused verification: `.venv/bin/python -m pytest tests/unit/quality/test_ledger.py --cov=fraud_buster.quality --cov-branch --cov-fail-under=80 -q`: **23 passed, 90.10% branch-aware quality coverage**. Initial RED was the missing quality module. The full suite passed **313 tests, 91.34% branch-aware coverage** before this story was committed.
 
 ## Implementation decisions
 
 - Reuse the clean dedicated checkout on the requested branch; cost if wrong: move the branch into an isolated worktree.
 - Bound the materialized cohort ledger to 100,000 rows by default, with an explicit policy override. Locator manifests are complete; an oversized population fails without a partial assessment. Cost if wrong: measure and raise the cohort budget or introduce an out-of-core ledger before full-source qualification.
 
-Story 05.1 pushed commit: `2cab4d9`; [Linux CI passed](https://github.com/tauliang/fraud-scout/actions/runs/37084941776).
+Story 05.1 pushed commit: `2cab4d9`; [Linux CI passed](https://github.com/tauliang/fraud-buster/actions/runs/37084941776).
 
 ## Story 05.2: capability decision service
 
@@ -33,7 +33,7 @@ Q01 fixture: one fictional HCPCS row has valid counts and unresolved money. Coun
 
 Verification: the full suite passed **338 tests, 91.34% branch-aware coverage**. Every new module exceeds 80%. The focused quality/catalog suite initially passed 41 tests with 87.39% coverage; seven additional validation/approval tests subsequently passed in the full suite. Final review follows after the story commit.
 
-Story 05.2 pushed commit: `f6a27bb`; [Linux CI passed](https://github.com/tauliang/fraud-scout/actions/runs/37085308123).
+Story 05.2 pushed commit: `f6a27bb`; [Linux CI passed](https://github.com/tauliang/fraud-buster/actions/runs/37085308123).
 
 ## Final review and verification
 

@@ -1,12 +1,12 @@
-# Fraud Scout
+# Fraud Buster
 
-**Which changes in Medicaid billing deserve a closer look, and what evidence would resolve them?** Fraud Scout helps program integrity analysts trace unusual billing patterns to the public HHS records behind them, test alternative explanations and document what to request next.
+**Which changes in Medicaid billing deserve a closer look, and what evidence would resolve them?** Fraud Buster helps program integrity analysts trace unusual billing patterns to the public HHS records behind them, test alternative explanations and document what to request next.
 
 [Executive brief](docs/EXECUTIVE_BRIEF.md) · [Six-page decision memo](docs/SIX_PAGER.pdf) · [Analyst workflow](docs/runbooks/analyst-workflow.md) · [Run a fictional case locally](#try-the-workflow) · [Browse the documentation](docs/README.md)
 
 ## Watch a case review
 
-These demos use historical HHS Medicaid data and simulated analyst actions. You can watch them without running Fraud Scout.
+These demos use historical HHS Medicaid data and simulated analyst actions. You can watch them without running Fraud Buster.
 
 | Demo | Length | What you'll see |
 | --- | ---: | --- |
@@ -16,7 +16,7 @@ These demos use historical HHS Medicaid data and simulated analyst actions. You 
 | [97530 Deep Dive](docs/playbook/demo/97530-Deep-Dive.mp4) | 7:38 | See why the real Medicaid lead remains open. Compare a reporting correction with an independently checked billing error in separate simulations. [Transcript and verification](docs/playbook/demo/97530-Deep-Dive.md) · [Captions](docs/playbook/demo/97530-Deep-Dive.vtt) |
 | [Fraud Playbook II](docs/playbook/demo/Case-Worklist-Demo_20261219.mp4) | 6:17 | Trace a billing surge that coincided with missing servicing IDs, inspect a lead the 6× rule would drop and follow the evidence through independent review. [Chapters and transcript](docs/playbook/demo/Case-Worklist-Demo_20261219.md) |
 | [Fraud Playbook](docs/playbook/demo/Case-Worklist-Demo_20261218.mp4) | 5:13 | See [what the Playbook adds](#what-the-fraud-playbook-adds). Investigators can review overlapping alerts together, compare peers and check for missing provider IDs. |
-| [Original case worklist](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) | 10 min | Open a case, trace the monthly counts, draft a records request and export the evidence and outstanding questions. |
+| [Original case worklist](https://github.com/tauliang/fraud-buster/pull/94#case-worklist-demo) | 10 min | Open a case, trace the monthly counts, draft a records request and export the evidence and outstanding questions. |
 
 [Explore the five flagged windows offline](docs/playbook/demo/Case-Worklist-Demo_20261218.html) · [Read the transcript and evidence](docs/playbook/demo/README.md) · [Find a scene in the original demo](#original-case-worklist-chapters)
 
@@ -38,7 +38,7 @@ For one billing provider, the median monthly count of released claim lines for s
 | [Sustained growth in 2018–2023](docs/implementation/1210_ACCEPTANCE.md#real-source-execution) | 73,466 windows | A billing identifier can appear in several nine-month windows. There were 16,324 distinct billing identifiers. |
 | [Cases checked against the original data](docs/implementation/EPIC93.md#verification-status) | 24 of 24 | Two rankings selected examples for the walkthrough. Repeating the import preserved the cases and their history. |
 
-**Proposed next step** — sponsor a controlled retrospective evaluation. No independent human review rounds have been completed for the demonstration cases. The sample cannot establish a detection rate, financial loss or savings. The [original network analysis](docs/implementation/1210_ACCEPTANCE.md#current-full-data-attempt) stopped at its graph limit. A [separate replay](docs/intelligence/NETWORK.md) processed the blocked 10,335-node neighborhood. The broader campaign remains incomplete. No evidence links that neighborhood to the 97530 case or establishes a fraud ring. Fraud Scout is an independent project. No HHS or CMS endorsement is implied.
+**Proposed next step** — sponsor a controlled retrospective evaluation. No independent human review rounds have been completed for the demonstration cases. The sample cannot establish a detection rate, financial loss or savings. The [original network analysis](docs/implementation/1210_ACCEPTANCE.md#current-full-data-attempt) stopped at its graph limit. A [separate replay](docs/intelligence/NETWORK.md) processed the blocked 10,335-node neighborhood. The broader campaign remains incomplete. No evidence links that neighborhood to the 97530 case or establishes a fraud ring. Fraud Buster is an independent project. No HHS or CMS endorsement is implied.
 
 ## What the Fraud Playbook adds
 
@@ -56,7 +56,7 @@ The [review study](docs/playbook/REVIEW.md) will compare independently supported
 
 ## Original case worklist chapters
 
-The [original recording in PR #94](https://github.com/tauliang/fraud-scout/pull/94#case-worklist-demo) requires repository access. The [24-case historical demonstration](docs/runbooks/REAL_DATA_DEMO.md#browser-walkthrough-and-recording) opens on **All authorized cases**. In the fictional demo, start on **Leads** or choose **Cases** to see **Assigned to me**.
+The [original recording in PR #94](https://github.com/tauliang/fraud-buster/pull/94#case-worklist-demo) requires repository access. The [24-case historical demonstration](docs/runbooks/REAL_DATA_DEMO.md#browser-walkthrough-and-recording) opens on **All authorized cases**. In the fictional demo, start on **Leads** or choose **Cases** to see **Assigned to me**.
 
 | Time | What to look for |
 | --- | --- |
@@ -68,6 +68,8 @@ The [original recording in PR #94](https://github.com/tauliang/fraud-scout/pull/
 
 ## Try the workflow
 
+If you already have saved cases, [check your existing volumes and evidence paths](docs/runbooks/upgrade.md) before starting the renamed stack.
+
 Docker with Compose v2 is the only host requirement for the **fictional** demo. The tested configuration uses 8 GiB of Docker memory. From the repository root, run
 
 ```sh
@@ -76,7 +78,7 @@ docker compose up --build --wait --wait-timeout 300
 
 Open [localhost:8080](http://localhost:8080). Choose **Try fictional analyst**, open the R001 lead ending in September 2018, inspect the source preview and create a case. Follow the [local walkthrough](docs/runbooks/local-compose.md#follow-a-fictional-lead) for review and export.
 
-Use `docker compose down` to stop. Named volumes retain your work. Set `FRAUD_SCOUT_PORT=8181` before startup to change the port. The [operations guide](docs/runbooks/local-compose.md) covers cold starts, readiness, logs and recovery.
+Use `docker compose down` to stop. Named volumes retain your work. Set `FRAUD_BUSTER_PORT=8181` before startup to change the port. The [operations guide](docs/runbooks/local-compose.md) covers cold starts, readiness, logs and recovery.
 
 **For the historical HHS demo**, operators need the original publisher file, frozen screening inputs and a separate local database. Follow the [intake guide](docs/runbooks/SCREENING_INTAKE.md) and [launch instructions](docs/runbooks/REAL_DATA_DEMO.md). The public source files alone are insufficient to recreate the 24-case intake.
 
@@ -88,7 +90,7 @@ The [Fraud Playbook runbook](docs/playbook/README.md) walks through a synthetic 
 
 ## Build and verify
 
-- [Python setup and tests](docs/implementation/LOCAL_DEVELOPMENT.md) · [React workspace and browser tests](web/README.md) · [Automated checks](https://github.com/tauliang/fraud-scout/actions/workflows/ci.yml)
+- [Python setup and tests](docs/implementation/LOCAL_DEVELOPMENT.md) · [React workspace and browser tests](web/README.md) · [Automated checks](https://github.com/tauliang/fraud-buster/actions/workflows/ci.yml)
 - [Architecture](docs/architecture/ARCHITECTURE.md) · [Data pipelines](docs/architecture/DATA_PIPELINES.md) · [Detection and review](docs/architecture/DETECTION_AND_REVIEW.md) · [Review safeguards](docs/design/INDEPENDENT_REVIEW_AUTHORITY.md)
 - [Implementation history](docs/plan/README.md) · [Real-data investigation](docs/runbooks/tryharder-investigation.md) · [Pilot evaluation](docs/runbooks/pilot.md)
 
@@ -103,4 +105,4 @@ export HHS_DATA_ROOT=/absolute/path/to/hhs/raw
 
 Use `--raw-root` for a single override. Keep extracts, private configuration, receipts, case exports and private review recordings out of Git and container builds. Point shared deployments at the external data root through `scripts/deploy_pilot.py` for a read-only mount. See [deployment and restore](docs/runbooks/deployment.md) before moving a catalog or evidence store.
 
-The CLI and distribution use `fraud-scout`, Python imports use `fraud_scout` and settings use `FRAUD_SCOUT_` alongside `HHS_DATA_ROOT`. The default local Compose project is `fraud-scout-local`. Changing the project name leaves existing volumes and credentials in place.
+The CLI and distribution use `fraud-buster`, Python imports use `fraud_buster` and settings use `FRAUD_BUSTER_` alongside `HHS_DATA_ROOT`. The default local Compose project is `fraud-buster-local`. Changing the project name leaves existing volumes and credentials in place.

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, Pydantic, PyArrow/Parquet, DuckDB/dbt, PostgreSQL, Dagster; scikit-learn 1.7.2 and NetworkX 3.6 in the optional model lock; existing FastAPI and React/Cytoscape for delivery.
 
-**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-scout/issues/77).
+**Spec:** [Investigation and cluster design](../../design/TRYHARDER_INVESTIGATION.md). Also read [the execution overview](README.md), [existing execution contracts](../EXECUTION_CONTRACT.md), and [issue #77](https://github.com/tauliang/fraud-buster/issues/77).
 
 ## Global Constraints
 
@@ -40,8 +40,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 4.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/model_runner.py`, `src/fraud_scout/investigations/sampling.py`.
-- Preserve: `src/fraud_scout/models/experiments.py` and its fixture-only live block.
+- Create: `src/fraud_buster/investigations/model_runner.py`, `src/fraud_buster/investigations/sampling.py`.
+- Preserve: `src/fraud_buster/models/experiments.py` and its fixture-only live block.
 - Create: `tests/integration/investigations/test_model_runner.py`.
 - Modify: `requirements/models.in`, `requirements/models.lock` to add NetworkX 3.6 without upgrading scikit-learn 1.7.2.
 
@@ -60,7 +60,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 5.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/similarity.py`.
+- Create: `src/fraud_buster/investigations/similarity.py`.
 - Create: `tests/unit/investigations/test_similarity.py`.
 
 **Interfaces:**
@@ -78,7 +78,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 4 and 5.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/communities.py`, `src/fraud_scout/investigations/graph_stability.py`.
+- Create: `src/fraud_buster/investigations/communities.py`, `src/fraud_buster/investigations/graph_stability.py`.
 - Create: `tests/integration/investigations/test_communities.py`.
 
 **Interfaces:**
@@ -96,7 +96,7 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 3, 6 and 7.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/assessment.py`.
+- Create: `src/fraud_buster/investigations/assessment.py`.
 - Create: `tests/unit/investigations/test_assessment.py`.
 
 **Interfaces:**
@@ -114,8 +114,8 @@ Paths marked Create are proposed files; paths marked Modify already exist. Synth
 **Depends on:** 4, 5 and 8.
 
 **Files:**
-- Create: `src/fraud_scout/investigations/evaluation.py`.
-- Reuse: `src/fraud_scout/models/evaluation.py` conventions without changing fixture-only selection semantics.
+- Create: `src/fraud_buster/investigations/evaluation.py`.
+- Reuse: `src/fraud_buster/models/evaluation.py` conventions without changing fixture-only selection semantics.
 - Create: `tests/unit/investigations/test_evaluation.py`.
 
 **Interfaces:**

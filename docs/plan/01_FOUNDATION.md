@@ -33,7 +33,7 @@
 ### Task 1: Canonical identities and manifests
 
 **Files:**
-- Create: `src/fraud_scout/contracts/identity.py`.
+- Create: `src/fraud_buster/contracts/identity.py`.
 - Test: `tests/unit/contracts/test_identity.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -51,7 +51,7 @@ assert canonical_id('config', {'a': 1}) != canonical_id('revision', {'a': 1})
 
 - [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/contracts/test_identity.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.
 
-- [x] **Step 3: Implement the declared interface and module boundary.** Reject NaN/Infinity and unsupported objects; preserve ordered arrays; test that reordered set-valued revisions are sorted by the calling fingerprint builder. Define immutable manifest validation in src/fraud_scout/contracts/manifests.py: validate_manifest(payload: dict[str, object]) -> dict[str, object], requiring contract_version, input identities, hashes and completion state.
+- [x] **Step 3: Implement the declared interface and module boundary.** Reject NaN/Infinity and unsupported objects; preserve ordered arrays; test that reordered set-valued revisions are sorted by the calling fingerprint builder. Define immutable manifest validation in src/fraud_buster/contracts/manifests.py: validate_manifest(payload: dict[str, object]) -> dict[str, object], requiring contract_version, input identities, hashes and completion state.
 
 - [x] **Step 4: Run `python -m pytest tests/unit/contracts/test_identity.py -v` and the affected predecessor regression tests.** Expected: all named assertions pass. Record acceptance trace `D01 identity basis`; include fixture input/version and actual outcome, not only a test count.
 
@@ -60,7 +60,7 @@ assert canonical_id('config', {'a': 1}) != canonical_id('revision', {'a': 1})
 ### Task 2: Runtime configuration and integration lock
 
 **Files:**
-- Create: `src/fraud_scout/runtime/config.py`.
+- Create: `src/fraud_buster/runtime/config.py`.
 - Test: `tests/unit/runtime/test_config.py`.
 - Additional files explicitly named in Step 3 belong to this task; shared modules are modified rather than recreated if an earlier iteration already introduced them.
 
@@ -73,7 +73,7 @@ assert canonical_id('config', {'a': 1}) != canonical_id('revision', {'a': 1})
 
 ```python
 with pytest.raises(ValueError):
-    validate_settings({'FRAUD_SCOUT_AUTH_MODE': 'local', 'FRAUD_SCOUT_BIND': '0.0.0.0'})
+    validate_settings({'FRAUD_BUSTER_AUTH_MODE': 'local', 'FRAUD_BUSTER_BIND': '0.0.0.0'})
 ```
 
 - [x] **Step 2: Run the focused tests and confirm they fail because the intended behavior is absent.** Run `python -m pytest tests/unit/runtime/test_config.py -v`. A dependency/import failure is acceptable only for the initial scaffold; after setup, require the behavioral assertion to fail before implementing the behavior.

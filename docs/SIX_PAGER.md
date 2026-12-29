@@ -1,10 +1,10 @@
-# Fraud Scout findings on Medicaid billing
+# Fraud Buster findings on Medicaid billing
 
 **For HHS and CMS program integrity leaders** · December 19, 2026
 
 ## Introduction
 
-**Fraud Scout flagged 37,694 episodes of sustained billing growth across 16,324 distinct billing identifiers in the 2018–2023 Medicaid data.** One lead warrants a closer look. For service code 97530, one biller’s published count rose from 147 claim lines in November 2022 to 569 in December. That same month, usable servicing provider identifiers disappeared from the published records for that biller and code.
+**Fraud Buster flagged 37,694 episodes of sustained billing growth across 16,324 distinct billing identifiers in the 2018–2023 Medicaid data.** One lead warrants a closer look. For service code 97530, one biller’s published count rose from 147 claim lines in November 2022 to 569 in December. That same month, usable servicing provider identifiers disappeared from the published records for that biller and code.
 
 ### The 97530 lead in therapeutic services
 
@@ -49,11 +49,11 @@ The proposed 30 days begin on sponsor approval. The team should give the respons
 
 ## State of the business
 
-Fraud Scout screened the February 9, 2026 [HHS Medicaid Provider Spending release](https://opendata.hhs.gov/datasets/medicaid-provider-spending/). The file contains approximately 238 million aggregate rows. The analysis evaluated 53,812,792 complete nine-month windows from 2018 through 2023 and kept 7,378 preliminary 2024 flags separate.
+Fraud Buster screened the February 9, 2026 [HHS Medicaid Provider Spending release](https://opendata.hhs.gov/datasets/medicaid-provider-spending/). The file contains approximately 238 million aggregate rows. The analysis evaluated 53,812,792 complete nine-month windows from 2018 through 2023 and kept 7,378 preliminary 2024 flags separate.
 
 ### How the screen found the lead
 
-For each billing identifier and service code, Fraud Scout calculates the median monthly line count over six complete months. The median must be positive. Each of the next three months must exceed four times that median and reach at least 100 lines. A missing month breaks the sequence. For 97530, the six counts were 74, 83, 109, 50, 48 and 147. All three later counts cleared the resulting threshold of 314.
+For each billing identifier and service code, Fraud Buster calculates the median monthly line count over six complete months. The median must be positive. Each of the next three months must exceed four times that median and reach at least 100 lines. A missing month breaks the sequence. For 97530, the six counts were 74, 83, 109, 50, 48 and 147. All three later counts cleared the resulting threshold of 314.
 
 The screen flagged 73,466 windows. Grouping consecutive flags for the same biller and code produced 37,694 episodes while preserving every calculation. A biller can appear in several episodes. A billing identifier may represent an organization, so the count of identifiers cannot tell us how many individuals provided care.
 
@@ -130,4 +130,4 @@ An authorized clinical reviewer should match each sampled service to a dated tre
 
 The state Medicaid agency must conduct a [preliminary investigation](https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-455/subpart-A/section-455.14) when it receives a fraud or abuse complaint or identifies questionable practices. If its findings give reason to believe provider fraud or abuse occurred, the agency must follow the [applicable referral or full investigation process](https://www.ecfr.gov/current/title-42/chapter-IV/subchapter-C/part-455/subpart-A/section-455.15), including referral to the state Medicaid Fraud Control Unit when required. Send the evidence, contrary findings and open questions through authorized channels. A referral does not establish fraud.
 
-**Recommendation.** Assign a program integrity lead to the 97530 review and approve the proposed 40 hours. Ask the lead to report where the identifiers disappeared and whether the available evidence supports a review of paid services. Only a subsequent investigation can resolve suspected fraud. Fraud Scout is independent of HHS and CMS.
+**Recommendation.** Assign a program integrity lead to the 97530 review and approve the proposed 40 hours. Ask the lead to report where the identifiers disappeared and whether the available evidence supports a review of paid services. Only a subsequent investigation can resolve suspected fraud. Fraud Buster is independent of HHS and CMS.

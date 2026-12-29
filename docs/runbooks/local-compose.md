@@ -4,6 +4,8 @@ Use this profile to explore fictional leads, inspect their original fields, revi
 
 ## Start and check readiness
 
+For an existing installation, follow the [upgrade guide](upgrade.md) before rebuilding.
+
 Install Docker with Compose v2. The tested Docker Desktop allocation is 8 GiB RAM; allow at least 20 GiB free disk for images and build cache. Downloads and local image caching affect the first build. No host Python, Node, PostgreSQL client, identity provider or certificate setup is required to run the application.
 
 From the repository root:
@@ -39,7 +41,7 @@ Personas have server-defined roles and scopes restricted to fictional data. They
 
 ## Storage and lifecycle
 
-The default project is `fraud-scout-local`. Its separate named volumes hold PostgreSQL, immutable artifacts, scratch space, generated fixtures and private credentials. A short root initializer prepares permissions; catalog bootstrap, API and worker processes run as UID/GID 10001. Application services drop Linux capabilities and use read-only container filesystems. The API reads published artifacts; the worker writes query/export outputs.
+The default project is `fraud-buster-local`. Its separate named volumes hold PostgreSQL, immutable artifacts, scratch space, generated fixtures and private credentials. A short root initializer prepares permissions; catalog bootstrap, API and worker processes run as UID/GID 10001. Application services drop Linux capabilities and use read-only container filesystems. The API reads published artifacts; the worker writes query/export outputs.
 
 The credential volume contains the database password/connection secret, cursor secret and signing key. Files are private and generated on first startup; repeat startup keeps them. Do not print or commit their contents. Back up credentials together with the catalog and artifacts if you need a recoverable local store. A catalog-only backup does not preserve the local signing identity.
 
@@ -63,8 +65,8 @@ Migrations execute transactionally under an advisory lock and record SQL checksu
 Set these before startup; rebuilding is unnecessary:
 
 ```sh
-FRAUD_SCOUT_PORT=8181 docker compose up --wait --wait-timeout 300
-FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT=512MiB FRAUD_SCOUT_SPILL_LIMIT=2GiB \
+FRAUD_BUSTER_PORT=8181 docker compose up --wait --wait-timeout 300
+FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT=512MiB FRAUD_BUSTER_SPILL_LIMIT=2GiB \
   docker compose up --wait --wait-timeout 300
 ```
 
@@ -76,8 +78,8 @@ Use a **new project** so external data does not replace an existing fictional re
 
 ```sh
 export HHS_DATA_ROOT=/absolute/path/to/hhs/raw
-export FRAUD_SCOUT_PORT=8181
-docker compose -p fraud-scout-external -f compose.yaml -f deploy/compose.raw.yaml \
+export FRAUD_BUSTER_PORT=8181
+docker compose -p fraud-buster-external -f compose.yaml -f deploy/compose.raw.yaml \
   up --build --wait --wait-timeout 300
 ```
 
@@ -89,7 +91,7 @@ Docker Desktop must be allowed to share the source directory. A remote Docker co
 
 | Symptom | Check / recovery |
 |---|---|
-| Port already in use | Choose `FRAUD_SCOUT_PORT`; stop only the process/project you own. |
+| Port already in use | Choose `FRAUD_BUSTER_PORT`; stop only the process/project you own. |
 | Bootstrap exits nonzero | Read bootstrap logs; fix permissions, invalid budgets or migration/seed conflicts. Preserve valued volumes. |
 | Missing or corrupt evidence | Readiness/evidence routes fail closed. Restore matching verified artifacts; do not edit immutable objects. |
 | PostgreSQL unavailable | Check database logs and restart it; catalog-backed requests report unavailable while it is down. |
@@ -102,9 +104,9 @@ Docker Desktop must be allowed to share the source directory. A remote Docker co
 Development tests need the documented Python/Node environment and Chromium; these are not application runtime prerequisites. Run Python/UI coverage and the existing browser suite as described in the developer docs. Real Compose acceptance uses unique disposable projects:
 
 ```sh
-FRAUD_SCOUT_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q
+FRAUD_BUSTER_COMPOSE_ACCEPTANCE=1 python -m pytest tests/integration/deployment/test_lifecycle.py -q
 ```
 
-It builds containers, checks persistence, database/migration failures, denied identities, process-crash recovery and the compiled browser journey, then removes only its own generated volumes. `FRAUD_SCOUT_ACCEPTANCE_PORT` defaults to 18073; change it for parallel runs. Without opt-in, these five tests are explicitly skipped and do not count as platform acceptance. The separate `web` command `npm run e2e:compose` targets a running local stack; `FRAUD_SCOUT_COMPOSE_URL` selects its URL. Browser traces are disabled because authentication response bodies contain bearer tokens; saved lifecycle diagnostics are redacted.
+It builds containers, checks persistence, database/migration failures, denied identities, process-crash recovery and the compiled browser journey, then removes only its own generated volumes. `FRAUD_BUSTER_ACCEPTANCE_PORT` defaults to 18073; change it for parallel runs. Without opt-in, these five tests are explicitly skipped and do not count as platform acceptance. The separate `web` command `npm run e2e:compose` targets a running local stack; `FRAUD_BUSTER_COMPOSE_URL` selects its URL. Browser traces are disabled because authentication response bodies contain bearer tokens; saved lifecycle diagnostics are redacted.
 
 See [Epic 19 evidence](../implementation/EPIC19.md) for measured results and remaining platform/CI gates.
