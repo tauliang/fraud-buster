@@ -28,9 +28,15 @@ def verify_execution(config,repository=None):
     commit=config['transform_commit']
     try:
         tracked=subprocess.check_output(['git','ls-tree','-r','--name-only',commit,'src/fraud_buster','requirements/models.lock','uv.lock','config/adapters'],cwd=root,stderr=subprocess.DEVNULL,text=True).splitlines()
-        current={str(p.relative_to(root)) for p in (root/'src/fraud_buster').rglob('*.py')}|{'requirements/models.lock','uv.lock'}
-        current|={str(p.relative_to(root)) for p in (root/'config/adapters').glob('*.json')}
-        expected={p for p in tracked if p.endswith(('.py','.json')) or p in ('uv.lock','requirements/models.lock')}
+        locks = {'requirements/models.lock', 'uv.lock'}
+        # Include packaged reference data such as the OIG baseline on both sides.
+        current = locks | {
+            path.relative_to(root).as_posix()
+            for folder in ('src/fraud_buster', 'config/adapters')
+            for path in (root / folder).rglob('*')
+            if path.is_file() and path.suffix in {'.py', '.json'}
+        }
+        expected = {p for p in tracked if p.endswith(('.py', '.json')) or p in locks}
         if current!=expected:raise ValueError('Declared implementation file set differs')
         for name in sorted(expected):
             original=subprocess.check_output(['git','show',commit+':'+name],cwd=root,stderr=subprocess.DEVNULL)
