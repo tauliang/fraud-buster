@@ -51,9 +51,18 @@ The following checks ran locally for each story before its push. Percentages com
 | AC11 | [#166](https://github.com/tauliang/fraud-scout/issues/166) | [Protected synthetic corrections](../../../../tests/integration/oig/test_adjudication.py) | 95.14% |
 | AC12 | [#167](https://github.com/tauliang/fraud-scout/issues/167) | [API](../../../../tests/integration/oig/test_oig_workspace.py), [receipts](../../../../tests/integration/oig/test_oig_receipt_api.py) and [browser handoff](../../../../web/e2e/oig.spec.ts) | 95.80% |
 | AC13 | [#168](https://github.com/tauliang/fraud-scout/issues/168) | [Recovery and isolation](../../../../tests/oig/test_replay_oig.py) and [drift](../../../../tests/oig/test_verification.py) | 95.57% |
+| AC14 | [#169](https://github.com/tauliang/fraud-scout/issues/169) | [UI recording](README.md), [caption and media tests](../../../../tests/oig/test_oig_demo.py) | 97.50% |
 
 ## Historical acceptance
 
 The one-command run took 320.34 seconds. Peak resident memory for its Python process was 5.57 GB. Two clean runs and one interrupted run produced the same evidence digest. An independent physical scan had zero row differences. Recomputing the separate growth rule reproduced 80,844 keys and their threshold inputs. Two concurrent publishers created 11 cases, reused all 11, and left 11 unsent drafts. Revoked scope blocked preparation. Across the 11 cases, 47 checks completed and 19 did not apply.
 
 These checks demonstrate reproducibility on the pinned editions. They do not measure detection precision, confirmed fraud, dollars recovered or completed human review. Current exclusion and enrollment snapshots cannot reconstruct every historical change. The use of protected evidence is tested with synthetic cases only.
+
+## Local regression and recording checks
+
+- The two Python suites passed 1,829 core and 336 analytics tests with 93.94% combined statement and branch coverage. Six opt-in checks were excluded from those totals. The original 97530/97110 publisher replay passed separately against the approved Parquet release. All five Docker Compose lifecycle tests also passed separately, including both compiled browser journeys.
+- The final OIG suite passed 158 tests with 96.13% combined coverage. Some tests also appear in the core run. The rows above list focused coverage at each push.
+- The TypeScript and Vite production build passed. All 283 browser component tests passed with 98.63% line and 95.20% branch coverage. Oig.tsx reached 96.19% line coverage and 87.50% branch coverage. All 21 Playwright tests passed, including desktop and narrow-width handoffs.
+- The real replay UI showed 84 months per lead across all 11 open cases. The investigator accepted the O03 assignment in disposable storage. No request was sent. A separate synthetic test checked version conflicts, revoked authority and the masked export.
+- The 1920 × 1080 H.264 recording has AAC narration, 11 chapters and 55 English caption cues. Decoding and audio level checks passed. Embedded caption text and timings matched the separate WebVTT. Visual review and OCR covered 101 distinct source frames. No provider identifiers, local paths or credentials were observed.
