@@ -14,6 +14,8 @@ from . import (
     administrative,
     continuity,
     dental,
+    drafts,
+    requests,
     homecare,
     network,
     origin,
@@ -27,6 +29,7 @@ CHECKS = dict(
     homecare=homecare.run,
     continuity=continuity.run,
     network=network.run,
+    requests=requests.run,
 )
 SKIP = dict(dental="No eligible dental activity", homecare="No listed T1019 biller")
 VIEWS = {
@@ -260,6 +263,8 @@ def publish(connection, actor, settings, run_id, results):
     outcomes = []
     with connection.transaction():
         for tag, item in sorted(results.items()):
+            if release.identity(item["packet"]) not in item["episode"]["evidence_refs"]:
+                raise IntegrityFailure("Packet digest mismatch")
             [result] = origin.dispatch(
                 connection,
                 actor,
@@ -275,6 +280,7 @@ def publish(connection, actor, settings, run_id, results):
                 on conflict do nothing""",
                 (result["case_id"], result["pin"], Jsonb(item["packet"])),
             )
+            drafts.retain(connection, result["case_id"], item["packet"])
     return outcomes
 
 
