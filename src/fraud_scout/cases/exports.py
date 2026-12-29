@@ -40,7 +40,8 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
         catalog=CatalogReads(connection)
         metadata=catalog.one("SELECT version,octet_length(payload::text) AS bytes,payload ? 'oig_refs' AS oig FROM review_case WHERE case_id=%s FOR UPDATE",(case_id,))
         if metadata['oig']:
-            get_case(connection,case_id,actor)
+            from fraud_scout.oig import adjudication
+            adjudication.require_current(cursor,get_case(connection,case_id,actor),person,settings)
         # Authorize every current origin before version, retry or history checks.
         # The centralized projection includes malformed/empty-scope rejection.
         cursor.execute('SELECT case_worklist_scopes(payload) AS scopes FROM review_case WHERE case_id=%s',(case_id,))
@@ -110,6 +111,11 @@ def get_export(connection,job_id,actor):
 def download_export(connection,job_id,actor,*,summary=False,settings=None):
     with connection.transaction():
         row=authorized_export(connection,job_id,actor)
+        if row['basis']['case'].get('oig_receipt'):
+            from fraud_scout.oig import adjudication
+            with connection.cursor(row_factory=dict_row) as cur:
+                case=get_case(connection,str(row['case_id']),actor,lock=True)
+                adjudication.require_current(cur,case,principal(actor),settings)
         from fraud_scout.automation.routing import check_access, policy
         if policy(settings):
             with connection.cursor(row_factory=dict_row) as cur:

@@ -21,6 +21,7 @@ def basis(case, conclusion, evidence_refs):
     if case.get('cluster_refs'):payload.update(cluster_refs=case['cluster_refs'],cluster_assessments=case.get('cluster_assessments',[]))
     if case.get('provider_refs'):payload.update(provider_refs=case['provider_refs'])
     if case.get('oig_refs'):payload.update(oig_refs=case['oig_refs'])
+    if case.get('oig_receipt'):payload.update(oig_receipt=case['oig_receipt'])
     payload.update(material_records(case))
     payload.update(material_assessments(case))
     return canonical_id('case_readiness',payload)
@@ -65,6 +66,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         if kind in {'close','request_external_readiness','approve_readiness'}:
             from fraud_scout.automation.reassessment import require_current
             require_current(cursor,case)
+            if case.get('oig_receipt'):
+                from fraud_scout.oig import adjudication
+                adjudication.require_current(cursor,case,person,settings)
         from fraud_scout.automation.routing import check_access, check_assignment, handoff
         if kind in {'assign','claim'}:
             check_assignment(cursor,settings,case,params.get('assignee',person.sub))
