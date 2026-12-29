@@ -26,3 +26,23 @@ all checkpoints, spill space and backups as sensitive. Stop a job at the
 configured deadline (`seconds`, default 3600) or cancel the worker. DuckDB
 defaults to four threads and 3500 MB of managed memory. Use container limits
 for a hard process cap. A retry validates inputs and completed stages again.
+
+## From counts to a case
+
+Set a stable `settings.cohort` and `settings.classification` (historical or
+synthetic). Give the worker analyst and administrator roles and all seven
+[program and role grants](../../src/fraud_scout/oig/packet.py) for that cohort.
+Analysts need the same read grants. Restrict the PostgreSQL role and output
+directory to that deployment. Use `verify_only` for input validation without
+case writes. Normal delivery validates grants, runs each check in a separate
+DuckDB connection, then publishes packets and case origins in one transaction.
+A failed write can be retried against already completed private stages. Routing
+uses the existing roster. Without a configured roster the case awaits assignment.
+
+Each packet cites its own source editions and versioned check results. Open the
+complete queue first. Positive totals before the preliminary period give a second
+view. The narrow view then requires billing involvement, skips three complete
+months after listing and requires at least 20 beneficiaries in each cell. Neither
+filter establishes clearance. An analyst can record a reasoned priority change
+through the case command service. A public line is not a visit or a payment.
+No total measures lost money.

@@ -111,8 +111,15 @@ def test_budget_and_catalog(settings):
 def test_worker(settings):
     from fraud_scout.automation.worker import tick
 
-    assert tick(None, {}, settings | dict(mode="oig"))["reason"] == "denied"
     assert (
-        tick(None, dict(roles=["administrator"]), settings | dict(mode="oig"))["status"]
+        tick(None, {}, settings | dict(mode="oig", verify_only=True))["reason"]
+        == "denied"
+    )
+    assert (
+        tick(
+            None,
+            dict(roles=["administrator"]),
+            settings | dict(mode="oig", verify_only=True),
+        )["status"]
         == "complete"
     )

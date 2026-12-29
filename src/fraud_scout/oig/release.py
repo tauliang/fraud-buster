@@ -242,4 +242,8 @@ def run(settings, stages):
 def watch(connection, actor, settings):
     if "administrator" not in actor.get("roles", []):
         return dict(status="blocked", stage="authorization", reason="denied")
-    return run(settings, {})
+    if settings.get("verify_only"):
+        return run(settings, {})
+    from .packet import prepare
+
+    return prepare(connection, actor, settings)
