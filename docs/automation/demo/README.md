@@ -2,6 +2,8 @@
 
 [Watch the narrated review](Exception-Driven.mp4) · [Captions](Exception-Driven.vtt) · [Transcript](Transcript.md) · [Interactive review cards](Review.html) · [Local test record](Verification.md)
 
+[Watch OIG Deep Dive](oig-deep-dive/README.md) to follow O06 and O03 through the separate exclusion review workflow.
+
 **The historical case remains open.** In the HHS Medicaid release, 5,315 of 5,363 lines across two procedure codes lacked a servicing identifier in December 2022 through February 2023. Publication data alone cannot distinguish a reporting defect from unsupported billing. A released line does not establish that a service occurred, a claim was paid or a loss was incurred.
 
 The video uses masked captures of the local case workspace and separate cards derived from test results. Download Review.html and use the arrow keys to inspect the results offline. The analyst and reviewers in this demonstration are test accounts. The historical replay used no private payer ledger, live model, outreach or external service.

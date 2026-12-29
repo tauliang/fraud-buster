@@ -20,6 +20,8 @@ def basis(case, conclusion, evidence_refs):
     payload={'signals':case['signals'],'material_assertions':case['notes'],'requested_conclusion':conclusion,'evidence_refs':sorted(evidence_refs)}
     if case.get('cluster_refs'):payload.update(cluster_refs=case['cluster_refs'],cluster_assessments=case.get('cluster_assessments',[]))
     if case.get('provider_refs'):payload.update(provider_refs=case['provider_refs'])
+    if case.get('oig_refs'):payload.update(oig_refs=case['oig_refs'])
+    if case.get('oig_receipt'):payload.update(oig_receipt=case['oig_receipt'])
     payload.update(material_records(case))
     payload.update(material_assessments(case))
     return canonical_id('case_readiness',payload)
@@ -64,6 +66,9 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
         if kind in {'close','request_external_readiness','approve_readiness'}:
             from fraud_scout.automation.reassessment import require_current
             require_current(cursor,case)
+            if case.get('oig_receipt'):
+                from fraud_scout.oig import adjudication
+                adjudication.require_current(cursor,case,person,settings)
         from fraud_scout.automation.routing import check_access, check_assignment, handoff
         if kind in {'assign','claim'}:
             check_assignment(cursor,settings,case,params.get('assignee',person.sub))
@@ -74,6 +79,7 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
                 if submitter['person_id']==binding['person_id']:
                     raise Forbidden('Readiness requires a distinct verified person')
         allowed={s['bundle_id'] for s in case['signals']}|{s['bundle_id'] for s in case.get('cluster_refs',[])}|{s['bundle_id'] for s in case.get('provider_refs',[])}
+        allowed|={s['bundle_id'] for s in case.get('oig_refs',[])}
         allowed|={s['supplement_id'] for s in case.get('supplements',[])}
         if not set(body['evidence_refs'])<=allowed:
             raise ValueError('Evidence is not attached to this case')
@@ -101,7 +107,7 @@ def apply_command(connection, case_id:str, actor:dict[str,object], command:dict[
             from fraud_scout.deep_dive.workspace import operate
             if kind != 'approve_readiness' and not operate(connection,case_id,person,settings,closing=True):
                 raise IdempotencyConflict('Current verification is required')
-        if episode and kind in {'attach_provider', 'attach_signal'}:
+        if (episode or case.get('oig_refs')) and kind in {'attach_provider', 'attach_signal'}:
             raise IdempotencyConflict('The verified episode must remain a standalone case')
         if kind in {'request_external_readiness','approve_readiness'}:
             from fraud_scout.automation.preparation import guard_handoff

@@ -190,6 +190,9 @@ def resolve(connection,task_id,actor,body,*,settings):
             raise IdempotencyConflict('An authorized reopening is required first')
         check_access(cur,settings,case,person)
         fingerprint(settings,person.sub)
+        if case.get('oig_receipt'):
+            from fraud_scout.oig import adjudication
+            adjudication.require_current(cur,case,person,settings)
         if case['version']!=answer.version:
             raise StaleVersion('Review the current evidence first')
         cur.execute('SELECT dependency FROM review_edition WHERE task_id=%s',(task_id,))

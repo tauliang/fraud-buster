@@ -48,7 +48,7 @@ function ProtectedReview({value,person,onReload,onQualification,refreshKey=0}:Re
  const canDecide=canSubmit||canAdjudicate;
  const canReapply=current&&pending&&(pending.path===base?canStart:
    canDecide&&pending.path===base+'/'+active.round_id+(canSubmit?'/submissions':'/resolutions'));
- const choices=[...value.signals.map(s=>({id:s.bundle_id,label:s.signal.subject.code})),...(value.provider_refs??[]).map(s=>({id:s.bundle_id,label:s.subject.npi+' '+s.subject.code})),...(value.supplements??[]).map(s=>({id:s.supplement_id,label:s.title}))];
+ const choices=[...(value.oig_refs??[]).map(o=>({id:o.bundle_id,label:'OIG · '+o.tag})),...value.signals.map(s=>({id:s.bundle_id,label:s.signal.subject.code})),...(value.provider_refs??[]).map(s=>({id:s.bundle_id,label:s.subject.npi+' '+s.subject.code})),...(value.supplements??[]).map(s=>({id:s.supplement_id,label:s.title}))];
  async function send(item:Pending){
   setBusy(true);setError('');setPending(item);
   try{await request(item.path,receipt,{method:'POST',body:JSON.stringify(item.body)});setPending(undefined);setConflict(false);setLatest(false);setRationale('');setSeconds('');setConclusion('unresolved');setEvidence([]);setResolution('unresolved');setFirst('');setSecond('');setNotice('Independent review recorded.');await onReload();setAttempt(n=>n+1);}

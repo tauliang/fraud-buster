@@ -8,6 +8,9 @@ from fraud_scout.automation.surveillance import poll
 
 
 def tick(connection, actor, settings):
+    if settings.get("mode") == "oig":
+        from fraud_scout.oig.release import watch
+        return watch(connection,actor,settings)
     from fraud_scout.automation.intake import consume
     if settings.get('person_authority_file'):
         from fraud_scout.cases.independent import FilePersonAuthority

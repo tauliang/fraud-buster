@@ -148,7 +148,7 @@ def resolve_person(settings,sub):
 
 
 def material_snapshot(case):
-    result={k:deepcopy(case[k]) for k in ('signals','notes','provider_refs_version','provider_refs','cluster_refs','cluster_assessments') if k in case}
+    result={k:deepcopy(case[k]) for k in ('signals','notes','provider_refs_version','provider_refs','cluster_refs','cluster_assessments','oig_refs_version','oig_refs','oig_receipt') if k in case}
     result.update(material_records(case));result.update(material_assessments(case))
     return result
 
@@ -156,7 +156,9 @@ def material_snapshot(case):
 def material_basis(case):return canonical_id('independent_material',material_snapshot(case))
 
 
-def standalone(case):return case.get('provider_refs_version')==1 and bool(case.get('provider_refs'))
+def standalone(case):
+    return (case.get('provider_refs_version')==1 and bool(case.get('provider_refs'))
+            or case.get('oig_refs_version')==1 and bool(case.get('oig_refs')))
 
 
 def invalidate_round(cursor,case):
@@ -312,7 +314,10 @@ def _decision(connection,case_id,round_id,actor,command,settings,resolution):
         if prior:
             return prior
         _version(case,body);participants=_live(row,case,settings)
-        allowed={i['bundle_id'] for origin in ('signals','provider_refs','cluster_refs') for i in case.get(origin,[])}|{i['supplement_id'] for i in case.get('supplements',[])}
+        if case.get('oig_receipt'):
+            from fraud_scout.oig import adjudication
+            adjudication.require_current(cursor,case,person,settings)
+        allowed={i['bundle_id'] for origin in ('signals','provider_refs','cluster_refs','oig_refs') for i in case.get(origin,[])}|{i['supplement_id'] for i in case.get('supplements',[])}
         if len(set(body['evidence_refs']))!=len(body['evidence_refs']) or not set(body['evidence_refs'])<=allowed:
             raise ValueError('Evidence is not attached to this case')
         for item in case.get('provider_refs', []):

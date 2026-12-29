@@ -6,7 +6,15 @@ async function login(page:Page,persona:'analyst'|'reviewer'){
 }
 async function decision(page:Page,name:string){
  await page.getByLabel('Decision rationale').fill('Fictional evidence reviewed within its stated scope.');
- await page.getByRole('button',{name,exact:true}).click();
+ // Wait for the saved version before entering the same rationale for another action.
+ const [saved]=await Promise.all([
+   page.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/events')),
+   page.getByRole('button',{name,exact:true}).click()
+ ]);
+ expect(saved.ok()).toBeTruthy();
+ const {version}=await saved.json();
+ await expect(page.getByText(/^Case version:/)).toHaveText('Case version: '+version);
+ if (name !== 'Approve readiness') await expect(page.getByLabel('Decision rationale')).toHaveValue('');
 }
 async function openCase(page:Page,id:string){
  await page.getByRole('button',{name:'Cases',exact:true}).click();await page.getByLabel('Case ID').fill(id);
