@@ -1,0 +1,82 @@
+{
+  "clean_runs": 2,
+  "elapsed_seconds": 320.344,
+  "growth": {
+    "alerts": 80844,
+    "historical": true,
+    "sha256": "9ad43f7e106475bf2f21b7622efc3032b1b7632bd62f48cc34fd73f7e30c4a6a"
+  },
+  "interrupted_resumed": 1,
+  "peak_rss_bytes": 5571362816,
+  "stable": {
+    "audit": {
+      "historical": true,
+      "lines": 108151,
+      "locators": 112,
+      "locators_sha256": "d423650eed3dc192180393c2abcbdc9d80cdc5fb32035c19dceed6bc1f0d9611",
+      "narrow_leads": 3,
+      "narrow_lines": 80010,
+      "narrow_rows": 165,
+      "packets": 11,
+      "rows": 573,
+      "rows_sha256": "e3e1d26bc7307e570e42a5ad6c00b4a613a87ee752d47274deea20df2839a6c8"
+    },
+    "checks": {
+      "completed": 47,
+      "not_applicable": 19
+    },
+    "deliveries": {
+      "created": 11,
+      "reused": 11
+    },
+    "evidence_sha256": "8c1e31930a0df4fd0c9b4f736ebb80b98865077f444440cc7b631f27a88089f2",
+    "external_requests": 0,
+    "open_reviews": 11,
+    "policy": "oig-v1",
+    "run_id": "f23dcf42f4c2a22d3cb95bdf751fc39be0593c2d8cb6f39465c4e31c290e701d",
+    "scope_revoked": true,
+    "stage_count": 8,
+    "unsent_drafts": 11
+  },
+  "timings": {
+    "first": {
+      "analysis_seconds": 79.989,
+      "stages": {
+        "administrative": 0.919,
+        "continuity": 22.777,
+        "dental": 9.747,
+        "homecare": 3.234,
+        "network": 30.223,
+        "packets": 0.073,
+        "requests": 0.702,
+        "screen": 10.735
+      }
+    },
+    "recovery": {
+      "analysis_seconds": 77.03,
+      "stages": {
+        "administrative": 0.905,
+        "continuity": 22.628,
+        "dental": 8.968,
+        "homecare": 3.142,
+        "network": 27.141,
+        "packets": 0.07,
+        "requests": 0.701,
+        "screen": 10.356
+      }
+    },
+    "second": {
+      "analysis_seconds": 76.195,
+      "stages": {
+        "administrative": 0.89,
+        "continuity": 22.709,
+        "dental": 9.128,
+        "homecare": 3.164,
+        "network": 27.367,
+        "packets": 0.072,
+        "requests": 0.714,
+        "screen": 10.557
+      }
+    }
+  }
+}

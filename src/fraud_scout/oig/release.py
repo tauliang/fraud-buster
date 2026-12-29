@@ -18,6 +18,21 @@ import pyarrow
 import pyarrow.parquet as pq
 
 
+# The replay CLI, HTTP handlers and case workflow do not transform evidence.
+# Pin the implementation of each release stage, including packet assembly.
+ANALYTICS = (
+    "release",
+    "screen",
+    "administrative",
+    "dental",
+    "homecare",
+    "continuity",
+    "network",
+    "requests",
+    "packet",
+)
+
+
 def baseline():
     return json.loads(Path(__file__).with_name("baseline.json").read_text())
 
@@ -196,7 +211,10 @@ def run(settings, stages):
         policy = dict(
             catalog=cat,
             policy="oig-v1",
-            code={p.name: digest(p) for p in Path(__file__).parent.glob("*.py")},
+            code={
+                f"{name}.py": digest(Path(__file__).with_name(f"{name}.py"))
+                for name in ANALYTICS
+            },
             stages=list(stages),
             python=sys.version.split()[0],
             duckdb=duckdb.__version__,

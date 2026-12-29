@@ -46,3 +46,80 @@ months after listing and requires at least 20 beneficiaries in each cell. Neithe
 filter establishes clearance. An analyst can record a reasoned priority change
 through the case command service. A public line is not a visit or a payment.
 No total measures lost money.
+
+## One-command historical acceptance
+
+Use a source checkout on a POSIX host with Python 3.12, uv and an unprivileged
+account. Put the server installation of PostgreSQL on PATH, including
+`postgres`, `pg_ctl` and `initdb`. Unset PGHOSTADDR, PGSERVICE and PGSERVICEFILE.
+Install the locked dependencies with `uv sync --locked`. For the browser,
+build the local UI with `(cd web && npm ci && npm run build)` under Node 24.
+Allocate private spill space and enough memory for DuckDB, Arrow, PostgreSQL
+and the operating system. The receipt measures the Python process, excluding
+the PostgreSQL server and browser.
+
+Set `HHS_DATA_ROOT` to the four Parquet files' directory and
+`OIG_REFERENCE_ROOT` to the directory containing the approved `oig-current.csv`.
+Set `OIG_PRIVATE_OUTPUT` to an empty mode-0700 directory outside the checkout
+and both source trees. Do not use a production database or copy a current
+download over the historical snapshot. The input names and checksums are
+in the [catalog](../../src/fraud_scout/oig/baseline.json).
+
+```sh
+uv run --locked --no-sync python -m fraud_scout.oig.replay \
+  --raw-root "$HHS_DATA_ROOT" --reference-root "$OIG_REFERENCE_ROOT" \
+  --output-root "$OIG_PRIVATE_OUTPUT" --serve
+```
+
+Omit `--serve` for batch acceptance. The command replays two clean runs,
+interrupts a third after the source screen and resumes it. It checks every
+physical row against a second scan. It also recomputes the ordinary growth
+rule once and compares keys, minimum scoring lines and twice the baseline
+median with the archived digest. Each pass creates a temporary PostgreSQL
+cluster on a local socket and publishes the same results concurrently. An
+unauthorized worker must stop before preparing any data. A drift or integrity
+failure blocks the receipt.
+
+After success, `receipt.json` contains aggregate timings and stable evidence
+digests. Treat the rest of the directory as private. Keep backups of the
+entire directory, the approved source editions, dependency lock and matching
+source revision together. Restore a trusted backup to a new private location.
+To repeat only the local presentation, run
+
+```sh
+uv run --locked --no-sync python -m fraud_scout.oig.replay \
+  --output-root "$OIG_PRIVATE_OUTPUT" --serve-only
+```
+
+This checks the first run's inventory and analytical code, then builds a
+fresh disposable database from its packets. It does not reread the raw
+releases. Stop with Ctrl+C. Restarting discards demo assignments. For a
+new validation, choose an empty output directory. A source correction
+requires a separately reviewed edition, including new regression evidence.
+Never reset a shared case database to run this test.
+
+## Analyst walkthrough
+
+Open the [loopback workspace](http://127.0.0.1:8096) on a trusted single-user
+machine. Choose **Use configured local identity** and **OIG**. Anyone with
+local access can act as the demo investigator, so never forward this port.
+**Replay approved event** repeats publication only. Verify that all 11
+cases are reused. The server grants no external submission capability.
+
+1. Start with **All leads**. Open O06 and inspect October D0120 under
+   **Source rows**. Compare its count ratio with September's 23/12 cell.
+   **Comparisons** shows the matched panels and a smaller reporting control.
+2. In O03, compare the listing and status dates, missing service roles and
+   ordinary utilization. Use **Timeline** to examine all published and
+   unseen months. **Narrow** excludes all seven preliminary months. Reset
+   with **All leads** to return to the unresolved account question.
+3. Inspect **Records request** and its selection reasons. **Take review**
+   assigns responsibility. **Review case** opens triage, priority changes
+   with rationale, independent opinions and readiness controls. A local
+   test identity cannot serve as two independent reviewers.
+4. In an authorized deployment, follow [the protected evidence guide](oig-receipts.md)
+   for route editing and corrections. **Masked summary** checks the current
+   grant again and excludes source ordinals and protected records.
+
+The audit checks all 11 packets. See the [acceptance index](demo/oig-deep-dive/Acceptance.md)
+for evidence, limitations and executable tests.
