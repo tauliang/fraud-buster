@@ -9,13 +9,13 @@ services:
     profiles: [shared-analysis]
     command: [python, -m, fraud_buster.operations.shared_analysis]
     environment:
-      FRAUD_BUSTER_ANALYSIS_MANIFEST: /srv/fraud_buster/reviewed-analysis.json
+      FRAUD_BUSTER_ANALYSIS_MANIFEST: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/reviewed-analysis.json
       FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256: ${FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256:?Set checksum of operator-reviewed manifest}
       FRAUD_BUSTER_ANALYSIS_WORKSPACE: /app/workspace.yaml
     volumes:
       - type: bind
         source: ${FRAUD_BUSTER_ANALYSIS_MANIFEST_HOST:?Set existing operator-reviewed manifest file}
-        target: /srv/fraud_buster/reviewed-analysis.json
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/reviewed-analysis.json
         read_only: true
         bind:
           create_host_path: false

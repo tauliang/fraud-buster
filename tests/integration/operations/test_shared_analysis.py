@@ -301,6 +301,17 @@ def test_optional_compose_retains_shared_boundary_and_requires_reviewed_file(tmp
     mount=next(v for v in worker['volumes'] if v['target']=='/srv/fraud_buster/reviewed-analysis.json')
     assert mount['read_only'] and mount['bind'].get('create_host_path',False) is False
     assert 'fraud_buster.operations.shared_analysis' in services['user-code']['command']
+    previous = env | dict(COMPOSE_PROJECT_NAME='prior-shared', FRAUD_BUSTER_CONTAINER_ROOT='/srv/prior',
+                          FRAUD_BUSTER_POSTGRES_NAME='prior_catalog')
+    config = json.loads(subprocess.check_output(command, env=previous, text=True))
+    assert config['volumes']['postgres']['name'] == 'prior-shared_postgres'
+    services = config['services']
+    assert services['database']['environment']['POSTGRES_DB'] == 'prior_catalog'
+    for name in ('api', 'query-worker', 'analysis-worker', 'user-code'):
+        assert services[name]['environment']['FRAUD_BUSTER_ARTIFACT_ROOT'] == '/srv/prior/artifacts'
+        assert any(v['target'] == '/srv/prior/artifacts' for v in services[name]['volumes'])
+    assert services['analysis-worker']['environment']['FRAUD_BUSTER_ANALYSIS_MANIFEST'] == '/srv/prior/reviewed-analysis.json'
+    assert services['dagster-daemon']['environment']['DAGSTER_HOME'] == '/srv/prior/dagster'
     del env['FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256']
     refused=subprocess.run(command,env=env,capture_output=True,text=True)
     assert refused.returncode!=0 and 'FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256' in refused.stderr

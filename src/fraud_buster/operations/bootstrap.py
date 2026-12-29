@@ -1,6 +1,7 @@
 """Local-only storage initialization and transactional, checksum-pinned migrations."""
 import hashlib
 import os
+import re
 from pathlib import Path
 import secrets
 import tempfile
@@ -11,7 +12,7 @@ _LOCK = 1900190019
 _SECRET_FILES = {'database_url','postgres_password','cursor_secret','signing_key','complete'}
 
 
-def initialize_secrets(root: Path) -> None:
+def initialize_secrets(root: Path, *, database_name: str = 'fraud_buster') -> None:
     """Publish all secrets atomically as one directory; never rotate a partial store."""
     root=Path(root)
     if root.exists() and any(root.iterdir()):
@@ -25,7 +26,7 @@ def initialize_secrets(root: Path) -> None:
         stage=Path(temporary);password=secrets.token_urlsafe(48)
         key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
         values={'postgres_password':password.encode(),
-                'database_url':f'postgresql://fraud_buster:{password}@database:5432/fraud_buster'.encode(),
+                'database_url':f'postgresql://{database_name}:{password}@database:5432/{database_name}'.encode(),
                 'cursor_secret':secrets.token_bytes(48),
                 'signing_key':key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()),
                 'complete':b'1'}
@@ -77,7 +78,10 @@ def verify_migrations(connection,settings):
     if hashes!=applied:raise ValueError('Applied migration checksum changed')
 
 
-def initialize_storage(roots:dict[str,Path],owner:int|tuple[int,int]|None=10001)->None:
+def initialize_storage(roots:dict[str,Path],owner:int|tuple[int,int]|None=10001,
+                       *, database_name: str = 'fraud_buster')->None:
+    if not re.fullmatch(r'[a-z_][a-z0-9_]{0,62}', database_name):
+        raise ValueError('Invalid local database name')
     ownership=(owner,owner) if isinstance(owner,int) else owner
     paths=list(roots.values())
     if any(not p.is_absolute() or p.is_symlink() for p in paths):raise ValueError('Local volume roots must be absolute nonsymlink directories')
@@ -87,7 +91,7 @@ def initialize_storage(roots:dict[str,Path],owner:int|tuple[int,int]|None=10001)
     for name,path in roots.items():
         path.mkdir(parents=True,exist_ok=True);path.chmod(0o711 if name=='secrets' else 0o700)
         if owner is not None:os.chown(path,*ownership)
-    identity=roots['secrets']/'identity';initialize_secrets(identity)
+    identity=roots['secrets']/'identity';initialize_secrets(identity, database_name=database_name)
     identity.chmod(0o700)
     if owner is not None:
         os.chown(identity,*ownership)
@@ -98,7 +102,9 @@ def main(argv=None,*,roots=None,owner=10001,settings=None,connection_factory=Non
     import sys
     argv=sys.argv[1:] if argv is None else argv
     if argv==['init-storage']:
-        initialize_storage(roots or {name:Path('/srv/fraud_buster')/name for name in ('raw','build','artifacts','secrets')},owner=owner)
+        base = Path(os.environ.get('FRAUD_BUSTER_CONTAINER_ROOT', '/srv/fraud_buster'))
+        initialize_storage(roots or {name: base/name for name in ('raw', 'build', 'artifacts', 'secrets')},
+                           owner=owner, database_name=os.environ.get('FRAUD_BUSTER_POSTGRES_NAME', 'fraud_buster'))
     elif argv==['bootstrap']:
         import psycopg
         from fraud_buster.operations.local import load_local_settings

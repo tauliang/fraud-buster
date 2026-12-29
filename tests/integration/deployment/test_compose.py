@@ -40,3 +40,24 @@ def test_port_and_external_readonly_overrides_require_explicit_root(tmp_path):
         assert mount['type']=='bind' and mount['read_only'] is True
         assert service['environment']['FRAUD_BUSTER_SEED_DEMO']=='false'
     with pytest.raises(subprocess.CalledProcessError):config('compose.yaml','deploy/compose.raw.yaml',HHS_DATA_ROOT='')
+
+
+def test_upgrade_keeps_existing_volumes_and_absolute_evidence_paths(tmp_path):
+    env = dict(COMPOSE_PROJECT_NAME='prior-local', FRAUD_BUSTER_CONTAINER_ROOT='/srv/prior',
+               FRAUD_BUSTER_POSTGRES_NAME='prior_catalog', HHS_DATA_ROOT=str(tmp_path))
+    config_data = config('compose.yaml', 'deploy/compose.raw.yaml', **env)
+    assert config_data['volumes']['artifacts']['name'] == 'prior-local_artifacts'
+    assert config_data['volumes']['postgres']['name'] == 'prior-local_postgres'
+    services = config_data['services']
+    db = services['database']['environment']
+    assert db['POSTGRES_USER'] == db['POSTGRES_DB'] == 'prior_catalog'
+    assert db['POSTGRES_PASSWORD_FILE'] == '/srv/prior/secrets/identity/postgres_password'
+    assert services['init-storage']['environment']['FRAUD_BUSTER_POSTGRES_NAME'] == 'prior_catalog'
+    for name in ('init-storage', 'api', 'query-worker', 'bootstrap'):
+        service = services[name]
+        mounts = {volume['target']: volume for volume in service['volumes']}
+        assert set(mounts) == {'/srv/prior/' + leaf for leaf in ('raw', 'build', 'artifacts', 'secrets')}
+        assert service['environment']['FRAUD_BUSTER_ARTIFACT_ROOT'] == '/srv/prior/artifacts'
+        if name != 'init-storage':
+            assert mounts['/srv/prior/raw']['read_only']
+            assert mounts['/srv/prior/raw']['type'] == 'bind'

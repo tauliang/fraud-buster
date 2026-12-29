@@ -15,19 +15,19 @@ x-runtime: &runtime
     FRAUD_BUSTER_EXTERNAL_RAW: 'false'
     FRAUD_BUSTER_AUTH_MODE: oidc
     FRAUD_BUSTER_BIND: 0.0.0.0
-    HHS_DATA_ROOT: /srv/fraud_buster/raw
-    FRAUD_BUSTER_BUILD_ROOT: /srv/fraud_buster/build
-    FRAUD_BUSTER_ARTIFACT_ROOT: /srv/fraud_buster/artifacts
-    FRAUD_BUSTER_SECRET_ROOT: /srv/fraud_buster/secrets
+    HHS_DATA_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+    FRAUD_BUSTER_BUILD_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    FRAUD_BUSTER_ARTIFACT_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    FRAUD_BUSTER_SECRET_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets
     FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT: ${FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT:-256MiB}
     FRAUD_BUSTER_SPILL_LIMIT: ${FRAUD_BUSTER_SPILL_LIMIT:-1GiB}
     FRAUD_BUSTER_ANALYTICS_THREADS: ${FRAUD_BUSTER_ANALYTICS_THREADS:-2}
   entrypoint: [python, /app/local-entrypoint.py]
   volumes:
-    - fixtures:/srv/fraud_buster/raw:ro
-    - scratch:/srv/fraud_buster/build
-    - artifacts:/srv/fraud_buster/artifacts
-    - credentials:/srv/fraud_buster/secrets:ro
+    - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+    - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
 services:
   init-storage:
     <<: *runtime
@@ -39,27 +39,31 @@ services:
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     entrypoint: [python, -m, fraud_buster.operations.bootstrap]
     command: [init-storage]
+    environment:
+      <<: *environment
+      FRAUD_BUSTER_CONTAINER_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}
+      FRAUD_BUSTER_POSTGRES_NAME: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
     restart: 'no'
     volumes:
-      - fixtures:/srv/fraud_buster/raw
-      - scratch:/srv/fraud_buster/build
-      - artifacts:/srv/fraud_buster/artifacts
-      - credentials:/srv/fraud_buster/secrets
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets
   database:
     image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
     restart: unless-stopped
     environment:
-      POSTGRES_DB: fraud_buster
-      POSTGRES_USER: fraud_buster
-      POSTGRES_PASSWORD_FILE: /srv/fraud_buster/secrets/identity/postgres_password
+      POSTGRES_DB: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_USER: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_PASSWORD_FILE: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets/identity/postgres_password
     volumes:
       - postgres:/var/lib/postgresql/data
-      - credentials:/srv/fraud_buster/secrets:ro
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
     networks: [private]
     depends_on:
       init-storage: {condition: service_completed_successfully}
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U fraud_buster -d fraud_buster']
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
       timeout: 5s
       retries: 30
@@ -69,10 +73,10 @@ services:
     command: [bootstrap]
     mem_limit: ${FRAUD_BUSTER_BOOTSTRAP_MEMORY:-2g}
     volumes:
-      - fixtures:/srv/fraud_buster/raw
-      - scratch:/srv/fraud_buster/build
-      - artifacts:/srv/fraud_buster/artifacts
-      - credentials:/srv/fraud_buster/secrets:ro
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
     depends_on:
       database: {condition: service_healthy}
     restart: 'no'
@@ -82,10 +86,10 @@ services:
     restart: unless-stopped
     mem_limit: ${FRAUD_BUSTER_API_MEMORY:-1g}
     volumes:
-      - fixtures:/srv/fraud_buster/raw:ro
-      - scratch:/srv/fraud_buster/build
-      - artifacts:/srv/fraud_buster/artifacts:ro
-      - credentials:/srv/fraud_buster/secrets:ro
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts:ro
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
     depends_on:
       bootstrap: {condition: service_completed_successfully}
     healthcheck:

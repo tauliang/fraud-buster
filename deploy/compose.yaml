@@ -8,36 +8,36 @@ x-runtime: &runtime
   env_file: shared.env
   environment:
     FRAUD_BUSTER_HOST_ROOTS_JSON: ${FRAUD_BUSTER_HOST_ROOTS_JSON:?Run scripts/deploy_pilot.py to validate host roots}
-    HHS_DATA_ROOT: /srv/fraud_buster/raw
-    FRAUD_BUSTER_BUILD_ROOT: /srv/fraud_buster/build
-    FRAUD_BUSTER_ARTIFACT_ROOT: /srv/fraud_buster/artifacts
+    HHS_DATA_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+    FRAUD_BUSTER_BUILD_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    FRAUD_BUSTER_ARTIFACT_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
     DATABASE_URL_FILE: /run/secrets/database_url
     FRAUD_BUSTER_CURSOR_SECRET_FILE: /run/secrets/cursor_secret
     FRAUD_BUSTER_AUTH_MODE: oidc
     FRAUD_BUSTER_BIND: 0.0.0.0
-    DAGSTER_HOME: /srv/fraud_buster/dagster
+    DAGSTER_HOME: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster
   secrets: [database_url, cursor_secret]
   networks: [private]
   volumes:
-    - ${HHS_DATA_ROOT:?Set verified external raw directory}:/srv/fraud_buster/raw:ro
-    - ${FRAUD_BUSTER_BUILD_HOST:?Set private scratch directory}:/srv/fraud_buster/build
-    - ${FRAUD_BUSTER_ARTIFACT_HOST:?Set durable artifact directory}:/srv/fraud_buster/artifacts
-    - ${FRAUD_BUSTER_DAGSTER_HOST:?Set private Dagster directory}:/srv/fraud_buster/dagster
-    - ./dagster.yaml:/srv/fraud_buster/dagster/dagster.yaml:ro
+    - ${HHS_DATA_ROOT:?Set verified external raw directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+    - ${FRAUD_BUSTER_BUILD_HOST:?Set private scratch directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    - ${FRAUD_BUSTER_ARTIFACT_HOST:?Set durable artifact directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    - ${FRAUD_BUSTER_DAGSTER_HOST:?Set private Dagster directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster
+    - ./dagster.yaml:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster/dagster.yaml:ro
     - ./workspace.yaml:/app/workspace.yaml:ro
 services:
   database:
     image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
     restart: unless-stopped
     environment:
-      POSTGRES_DB: fraud_buster
-      POSTGRES_USER: fraud_buster
+      POSTGRES_DB: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_USER: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets: [postgres_password]
     volumes: [postgres:/var/lib/postgresql/data]
     networks: [private]
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U fraud_buster -d fraud_buster']
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -46,9 +46,9 @@ services:
     depends_on:
       database: {condition: service_healthy}
     volumes:
-      - ${HHS_DATA_ROOT}:/srv/fraud_buster/raw:ro
-      - ${FRAUD_BUSTER_BUILD_HOST}:/srv/fraud_buster/build
-      - ${FRAUD_BUSTER_ARTIFACT_HOST}:/srv/fraud_buster/artifacts:ro
+      - ${HHS_DATA_ROOT}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+      - ${FRAUD_BUSTER_BUILD_HOST}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - ${FRAUD_BUSTER_ARTIFACT_HOST}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts:ro
     networks: [private, identity]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]

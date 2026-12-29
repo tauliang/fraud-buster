@@ -7,7 +7,7 @@ services:
     volumes:
       - type: bind
         source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
-        target: /srv/fraud_buster/raw
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
         read_only: true
         bind: {create_host_path: false}
   api:
@@ -15,7 +15,7 @@ services:
     volumes:
       - type: bind
         source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
-        target: /srv/fraud_buster/raw
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
         read_only: true
         bind: {create_host_path: false}
   query-worker:
@@ -23,6 +23,6 @@ services:
     volumes:
       - type: bind
         source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
-        target: /srv/fraud_buster/raw
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
         read_only: true
         bind: {create_host_path: false}
