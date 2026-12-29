@@ -166,6 +166,7 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
       expected_version: value!.version,
       reason,
       evidence_refs: [
+        ...(value!.oig_refs ?? []).map((item) => item.bundle_id),
         ...value!.signals.map((item) => item.bundle_id),
         ...(value!.cluster_refs ?? []).map((item) => item.bundle_id),
         ...(value!.provider_refs ?? []).map((item) => item.bundle_id),
@@ -207,7 +208,8 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
     .filter(Boolean)
     .join('\n');
 
-  const provider = !!value.provider_refs?.length;
+  const exclusion = !!value.oig_refs?.length;
+  const provider = !!value.provider_refs?.length || exclusion;
   const episode = value.provider_refs?.some((p) => p.scope.cohort === 'deep-dive-97530');
   const findings = [value.deep_summary?.identifiers?.status, value.deep_summary?.volume?.status];
   const needsFindings =
@@ -285,7 +287,7 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
         )}
         <button onClick={() => evidence.current?.focus()}>Pinned evidence</button>
         <button onClick={() => requests.current?.focus()}>Requests</button>
-        {provider && <button onClick={() => assessment.current?.focus()}>Assessment</button>}
+        {provider && !exclusion && <button onClick={() => assessment.current?.focus()}>Assessment</button>}
         {provider && <button onClick={() => independent.current?.focus()}>First passes</button>}
         <button onClick={() => notes.current?.focus()}>Notes</button>
         <button onClick={() => decision.current?.focus()}>Decision</button>
@@ -436,13 +438,14 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
           </button>
         </div>
       )}
-      <AutomationPanel caseId={caseId} version={value.version} onSaved={() => void reload()}/>
+      {!exclusion && <AutomationPanel caseId={caseId} version={value.version} onSaved={() => void reload()}/>}
       <div role="group" aria-label="Pinned case evidence" ref={evidence} tabIndex={-1}>
         <h2>Pinned evidence</h2>
         <p>Changing the analytical snapshot leaves these case records unchanged.</p>
         {episode && (
           <DeepDive key={'episode-' + caseId} caseId={caseId} version={value.version} onChange={() => reload()} />
         )}
+        {value.oig_refs?.map(pin => <p key={pin.bundle_id}>OIG · {pin.tag} · {pin.roles.join(' + ')} · {pin.months.length} months · {pin.codes.join(', ')}</p>)}
         {value.signals.map((item) => (
           <div key={item.signal_id}>
             <p>Pinned snapshot: {item.snapshot_id}</p>
@@ -489,7 +492,7 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
                 />
               ),
           )}
-        {canEdit && !episode && (
+        {canEdit && !episode && !exclusion && (
           <>
             <p>Signals can be attached to multiple cases. Check related investigations before attaching a signal.</p>
             <label>
@@ -521,14 +524,14 @@ export function CaseWorkspace({ caseId, onCaseUpdated, onWorklist, headingRef }:
       </div>
       {provider && (
         <>
-          <div role="group" aria-label="Provider assessment" ref={assessment} tabIndex={-1}>
+          {!exclusion && <div role="group" aria-label="Provider assessment" ref={assessment} tabIndex={-1}>
             <InvestigationAssessment
               value={value}
               canEdit={canEdit && ['in_review', 'ready_for_external_review'].includes(value.state)}
               disabled={disabled}
               onCommand={act}
             />
-          </div>
+          </div>}
           <div role="group" aria-label="Case-wide review" ref={independent} tabIndex={-1}>
             <IndependentReview
               key={caseId}

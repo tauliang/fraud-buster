@@ -76,6 +76,11 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     prepare_episode(e['db'],deep_case,dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[SCOPE]),
                     None,e['settings'])
 
+    @app.get('/__test__/oig')
+    def oig_bootstrap():
+        from oig_fixture import seed
+        return seed(e)
+
     @app.get('/__test__/deep')
     def deep_bootstrap():
         reviewers = {name: e['token'](sub=name, roles=['reviewer'], data_scopes=[SCOPE])
