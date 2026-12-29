@@ -1,8 +1,8 @@
-name: fraud_scout
+name: fraud_buster
 version: '1.0.0'
 config-version: 2
-profile: fraud_scout
+profile: fraud_buster
 model-paths: [models]
 models:
-  fraud_scout:
+  fraud_buster:
     +materialized: table

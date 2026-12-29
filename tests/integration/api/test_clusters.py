@@ -41,9 +41,9 @@ def test_cluster_response_envelopes_match_existing_web_client(api_env,investigat
 
 
 def test_interactive_reads_do_not_reverify_full_population(api_env,investigation_chain,monkeypatch):
-    from fraud_scout.cases.cluster_cases import pin_cluster
-    from fraud_scout.api.auth import principal
-    import fraud_scout.investigations.evidence as evidence
+    from fraud_buster.cases.cluster_cases import pin_cluster
+    from fraud_buster.api.auth import principal
+    import fraud_buster.investigations.evidence as evidence
     e=api_env;snapshot,actor=cluster_setup(e['db'],investigation_chain)
     monkeypatch.setattr(evidence,'verify_cluster_bundle',lambda *args:(_ for _ in ()).throw(AssertionError('Population reconstruction must not run during interactive reads')))
     assert pin_cluster(e['db'],snapshot,principal(actor))['snapshot_id']==snapshot

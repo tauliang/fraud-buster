@@ -1,4 +1,4 @@
-{$FRAUD_SCOUT_PUBLIC_HOST} {
+{$FRAUD_BUSTER_PUBLIC_HOST} {
     tls /run/secrets/tls_certificate /run/secrets/tls_key
     handle /health/* {
         reverse_proxy api:8000

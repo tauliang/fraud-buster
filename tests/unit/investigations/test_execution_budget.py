@@ -3,9 +3,9 @@ import time
 
 import pytest
 
-from fraud_scout.contracts.identity import canonical_id, canonical_json
-from fraud_scout.investigations.execution import ExecutionLimit
-from fraud_scout.investigations.execution_budget import ExecutionBudget
+from fraud_buster.contracts.identity import canonical_id, canonical_json
+from fraud_buster.investigations.execution import ExecutionLimit
+from fraud_buster.investigations.execution_budget import ExecutionBudget
 
 
 PROTOCOL = '1' * 64

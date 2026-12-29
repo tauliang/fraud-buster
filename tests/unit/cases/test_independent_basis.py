@@ -4,8 +4,8 @@ from datetime import datetime,timedelta,timezone
 import json
 from uuid import uuid4
 import pytest
-from fraud_scout.cases.independent import Binding,FilePersonAuthority,Start,Submission,Resolution,identity_namespace,resolve_person,material_basis
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.cases.independent import Binding,FilePersonAuthority,Start,Submission,Resolution,identity_namespace,resolve_person,material_basis
+from fraud_buster.contracts.errors import Forbidden
 
 
 def binding(**changes):

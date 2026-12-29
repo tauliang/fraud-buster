@@ -4,10 +4,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fraud_scout.api import request_routes
-from fraud_scout.automation import hypotheses, packet, requests
-from fraud_scout.contracts.errors import IntegrityFailure, Forbidden, StaleVersion, IdempotencyConflict
-from fraud_scout.deep_dive import registry
+from fraud_buster.api import request_routes
+from fraud_buster.automation import hypotheses, packet, requests
+from fraud_buster.contracts.errors import IntegrityFailure, Forbidden, StaleVersion, IdempotencyConflict
+from fraud_buster.deep_dive import registry
 from tests.unit.automation.test_packet import case, context, paired, CASE_ID
 
 DIRECTORY = {q: dict(custodian='approved-unit', access_basis='Restricted review', days=12)

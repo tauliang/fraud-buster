@@ -7,13 +7,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.detection.growth import evaluate_growth, month_index, month_name
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.investigations.contracts import InvestigationConfig, make_manifest
-from fraud_scout.investigations.io import store
-from fraud_scout.playbook import thresholds as t
-from fraud_scout.playbook.review import replay_growth
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.detection.growth import evaluate_growth, month_index, month_name
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.investigations.contracts import InvestigationConfig, make_manifest
+from fraud_buster.investigations.io import store
+from fraud_buster.playbook import thresholds as t
+from fraud_buster.playbook.review import replay_growth
 
 COMMIT = "c3fdb2c6d7c139550db3a7176ff209436d34a299"
 RULE = resolve_rule("R001", dict(implementation_commit=COMMIT))

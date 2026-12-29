@@ -6,12 +6,12 @@ from uuid import uuid4
 
 import pytest
 
-from fraud_scout.api.request_routes import save
-from fraud_scout.automation import metrics, preparation, routing, surveillance, worker
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.independent import start_independent_review, submit_independent_review
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.api.request_routes import save
+from fraud_buster.automation import metrics, preparation, routing, surveillance, worker
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.independent import start_independent_review, submit_independent_review
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
 from independent_fixture import authority_settings
 
 
@@ -62,8 +62,8 @@ def test_unattended_journey(api_env, operator, policy, tmp_path, monkeypatch):
                                     'routing_policy','custodians')}
     path.write_text(json.dumps(dict(actor=operator,settings=config)))
     with monkeypatch.context() as patch:
-        patch.setenv('FRAUD_SCOUT_WATCH_FILE',str(path))
-        patch.setenv('FRAUD_SCOUT_DATABASE_URL','synthetic')
+        patch.setenv('FRAUD_BUSTER_WATCH_FILE',str(path))
+        patch.setenv('FRAUD_BUSTER_DATABASE_URL','synthetic')
         patch.setattr(worker.psycopg,'connect',lambda *a,**kw:contextlib.nullcontext(db))
         output=StringIO()
         with contextlib.redirect_stdout(output):

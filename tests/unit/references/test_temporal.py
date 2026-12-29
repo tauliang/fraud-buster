@@ -3,9 +3,9 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import pytest
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.references.adapters import interpret_reference
-from fraud_scout.references.temporal import match_month
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.references.adapters import interpret_reference
+from fraud_buster.references.temporal import match_month
 
 
 def policy():
@@ -125,7 +125,7 @@ def test_invalid_policy_metadata_locator_and_scope_contracts():
         with pytest.raises(ValueError):interpret_reference('enrollment',row,metadata,policy())
     with pytest.raises(ValueError):interpret_reference('enrollment',row|{'source_row_id':'d'*64},{'cohort':'fictional','observed':'2026-03-02'},policy())
     with pytest.raises(ValueError):match_month(subject(cohort='live'),'2020-02',[],policy())
-    from fraud_scout.references.temporal import validate_match
+    from fraud_buster.references.temporal import validate_match
     result=match_month(subject(),'2020-02',[],policy());assert validate_match(result)==result
     with pytest.raises(ValueError):validate_match(result|{'match_id':'d'*64})
 

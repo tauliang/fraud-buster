@@ -1,10 +1,10 @@
 import pytest
 
 from test_model_runner import synthetic_features
-from fraud_scout.investigations.model_runner import fit_score_population
-from fraud_scout.investigations.evaluation import evaluate_campaign
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import load_json
+from fraud_buster.investigations.model_runner import fit_score_population
+from fraud_buster.investigations.evaluation import evaluate_campaign
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import load_json
 
 
 def test_missing_reviews_keep_real_campaign_shadow_with_frozen_workload(investigation_env):
@@ -26,8 +26,8 @@ def test_missing_reviews_keep_real_campaign_shadow_with_frozen_workload(investig
 def test_deterministic_comparison_and_unflagged_controls_are_frozen(investigation_env):
     from pathlib import Path
     import pyarrow as pa,pyarrow.parquet as pq
-    from fraud_scout.storage.mounts import artifact_path
-    from fraud_scout.investigations.io import store
+    from fraud_buster.storage.mounts import artifact_path
+    from fraud_buster.investigations.io import store
     e=investigation_env;p=e['protocol'];f=synthetic_features(e)
     candidates=[r|dict(hypothesis='persistent_growth') for r in pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist() if r['billing_npi']=='provider-99' and r['service_month']=='2022-01']
     path=Path(e['settings']['build_root'])/'comparison-rules.parquet';pq.write_table(pa.Table.from_pylist(candidates),path)
@@ -40,7 +40,7 @@ def test_deterministic_comparison_and_unflagged_controls_are_frozen(investigatio
 
 
 def test_benchmark_observability_requires_scored_role_service_and_full_month(investigation_env):
-    from fraud_scout.investigations.io import store_json
+    from fraud_buster.investigations.io import store_json
     e=investigation_env;p=e['protocol'];f=synthetic_features(e);s=fit_score_population(f,p,e['settings'])
     a=make_manifest('assessments',p,dict(clusters=[],member_assessments=[]))
     base=dict(npi='provider-99',eligible=True,split='test',conduct_start='2022-01-01',conduct_end='2022-01-31',program='Medicaid',roles=['billing'],hcpcs_codes=['A'],known_at='2026-01-01')
@@ -58,8 +58,8 @@ def test_benchmark_observability_requires_scored_role_service_and_full_month(inv
 def test_duplicate_baseline_hypotheses_have_stable_review_hash(investigation_env):
     from pathlib import Path
     import pyarrow as pa,pyarrow.parquet as pq
-    from fraud_scout.storage.mounts import artifact_path
-    from fraud_scout.investigations.io import store
+    from fraud_buster.storage.mounts import artifact_path
+    from fraud_buster.investigations.io import store
     e=investigation_env;p=e['protocol'];base=synthetic_features(e)
     row=next(r for r in pq.read_table(artifact_path(base['payload']['feature_partitions'][0])).to_pylist() if r['billing_npi']=='provider-99' and r['service_month']=='2022-01')
     candidates=[row|dict(hypothesis='growth',reference_fact_ids=[]),row|dict(hypothesis='exclusion',reference_fact_ids=['context'])]
@@ -85,11 +85,11 @@ def related_review_campaign(investigation_env, monkeypatch):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.io import store, store_json
-    from fraud_scout.investigations.protocol import freeze_protocol
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.io import store, store_json
+    from fraud_buster.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.references import qualify_references
     from test_references import install_synthetic_curator, organization_record, organization_spec
 
     e = investigation_env
@@ -123,7 +123,7 @@ def related_review_campaign(investigation_env, monkeypatch):
     initial = load_json(evaluate_campaign(features, scores, assessments, references, None, protocol, settings)['payload']['metrics'][0])
 
     reviewer_key = Ed25519PrivateKey.generate()
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY', reviewer_key.public_key().public_bytes(
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PUBLIC_KEY', reviewer_key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
 
     def evaluate(specs, *, reverse=False, reviewers_by_member=None):
@@ -138,7 +138,7 @@ def related_review_campaign(investigation_env, monkeypatch):
                    for channel, member, claimed_group, disposition in specs
                    for reviewer in member_reviewers.get(member, ('one', 'two'))]
         now = int(time())
-        signed = dict(iss='fraud-scout-review-events', aud='investigation-assessment', community_id='campaign',
+        signed = dict(iss='fraud-buster-review-events', aud='investigation-assessment', community_id='campaign',
                       selection_hash=initial['selection_hash'], iat=now, exp=now+60,
                       reviews=reviews[::-1] if reverse else reviews)
         token = {'token': jwt.encode(signed, reviewer_key, algorithm='EdDSA')}

@@ -8,14 +8,14 @@ import pyarrow.parquet as pq
 import pytest
 
 from deep_fixtures.source import write_source, identifier
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
-from fraud_scout.deep_dive import source
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.playbook import verify
-from fraud_scout.storage.artifacts import commit_artifact
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.deep_dive import source
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.playbook import verify
+from fraud_buster.storage.artifacts import commit_artifact
+from fraud_buster.storage.mounts import artifact_path
 
 
 @pytest.fixture

@@ -6,11 +6,11 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.errors import IntegrityFailure
 
 
 def test_synthetic_replay_cannot_enable_ranking_or_drafts(capsys):
-    from fraud_scout.playbook.verify import main
+    from fraud_buster.playbook.verify import main
 
     assert main(['--synthetic']) == 0
     report = json.loads(capsys.readouterr().out)
@@ -26,7 +26,7 @@ def test_synthetic_replay_cannot_enable_ranking_or_drafts(capsys):
 
 
 def test_operator_replay_rejects_wrong_inputs(tmp_path):
-    from fraud_scout.playbook.verify import replay, checked_files
+    from fraud_buster.playbook.verify import replay, checked_files
 
     with pytest.raises((ValueError, IntegrityFailure, FileNotFoundError)):
         replay(tmp_path)
@@ -46,7 +46,7 @@ def test_operator_replay_rejects_wrong_inputs(tmp_path):
 
 
 def test_reconciliation_and_missing_month_fail_closed(tmp_path):
-    from fraud_scout.playbook.verify import verify_expected, measure, synthetic_inputs
+    from fraud_buster.playbook.verify import verify_expected, measure, synthetic_inputs
 
     with pytest.raises(IntegrityFailure):
         verify_expected({'growth': {'windows': 73466}})
@@ -66,7 +66,7 @@ def test_reconciliation_and_missing_month_fail_closed(tmp_path):
 
 
 def test_release_checks_bind_protocol_rules_and_all_three_partition_sets(tmp_path, monkeypatch):
-    from fraud_scout.playbook import verify
+    from fraud_buster.playbook import verify
 
     # Model the operator's storage layout with one small synthetic object per set.
     inputs = verify.synthetic_inputs(tmp_path)

@@ -1,9 +1,9 @@
 """Disposable recording server. Run explicitly with pytest, never against a shared database.
 
-Set FRAUD_SCOUT_DEMO_PORT for a second isolated process. Synthetic mode uses
+Set FRAUD_BUSTER_DEMO_PORT for a second isolated process. Synthetic mode uses
 seed_demo, optionally with DEEP_SCENARIO=split. A historical recording requires
-a private FRAUD_SCOUT_DEMO_BUNDLE from open_episode and two independently supplied
-canonical directories, HHS_DATA_ROOT and FRAUD_SCOUT_DEMO_ARTIFACT_ROOT.
+a private FRAUD_BUSTER_DEMO_BUNDLE from open_episode and two independently supplied
+canonical directories, HHS_DATA_ROOT and FRAUD_BUSTER_DEMO_ARTIFACT_ROOT.
 """
 
 import json
@@ -16,9 +16,9 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from fraud_scout.cases.provider_cases import create_provider_case, register_provider_dossier
-from fraud_scout.deep_dive import comparison
-from fraud_scout.deep_dive.source import SCOPE, exhibit
+from fraud_buster.cases.provider_cases import create_provider_case, register_provider_dossier
+from fraud_buster.deep_dive import comparison
+from fraud_buster.deep_dive.source import SCOPE, exhibit
 from tests.integration.independent_fixture import authority_settings
 
 
@@ -34,7 +34,7 @@ def _historical(env, filename):
     ):
         raise ValueError("Expected a private operator bundle")
     raw = Path(os.environ["HHS_DATA_ROOT"])
-    store = Path(os.environ["FRAUD_SCOUT_DEMO_ARTIFACT_ROOT"])
+    store = Path(os.environ["FRAUD_BUSTER_DEMO_ARTIFACT_ROOT"])
     if any(p.resolve(strict=True) != p or not p.is_dir() for p in (raw, store)):
         raise ValueError("Use canonical source and artifact roots")
     settings = dict(artifact_root=store, provider_source_roots=[raw])
@@ -111,7 +111,7 @@ def _recording_filter(app):
 
 
 @pytest.mark.skipif(
-    bool(os.getenv("FRAUD_SCOUT_TEST_DATABASE_URL")), reason="Use disposable PostgreSQL only"
+    bool(os.getenv("FRAUD_BUSTER_TEST_DATABASE_URL")), reason="Use disposable PostgreSQL only"
 )
 def test_recording_server(api_env, tmp_path, monkeypatch):
     env = api_env
@@ -120,9 +120,9 @@ def test_recording_server(api_env, tmp_path, monkeypatch):
     settings.update(authority_settings(settings, tmp_path / "demo-authority.json"))
     settings.update(provider_source_roots=[tmp_path], deep_dive_file=tmp_path / "empty-registry.json")
     env["actor"] = dict(sub="fictional-analyst", roles=["analyst"], data_scopes=[SCOPE])
-    monkeypatch.delenv("FRAUD_SCOUT_DEEP_DIVE_FILE", raising=False)
-    monkeypatch.delenv("FRAUD_SCOUT_DRAFT_TRIAL_FILE", raising=False)
-    filename = os.getenv("FRAUD_SCOUT_DEMO_BUNDLE")
+    monkeypatch.delenv("FRAUD_BUSTER_DEEP_DIVE_FILE", raising=False)
+    monkeypatch.delenv("FRAUD_BUSTER_DRAFT_TRIAL_FILE", raising=False)
+    filename = os.getenv("FRAUD_BUSTER_DEMO_BUNDLE")
     if filename:
         try:
             case = _historical(env, filename)
@@ -137,11 +137,11 @@ def test_recording_server(api_env, tmp_path, monkeypatch):
         scenario = os.getenv("DEEP_SCENARIO")
         case = seed_demo(env, tmp_path, **({"scenario": scenario} if scenario else {}))
 
-    if os.getenv("FRAUD_SCOUT_EXCEPTION_DEMO") == "1":
-        from fraud_scout.automation.replay import prepare_episode
+    if os.getenv("FRAUD_BUSTER_EXCEPTION_DEMO") == "1":
+        from fraud_buster.automation.replay import prepare_episode
         report = None
         if filename:
-            from fraud_scout.deep_dive.replay_receipt import _receipt
+            from fraud_buster.deep_dive.replay_receipt import _receipt
             pinned = case["provider_refs"][0]["bundle"]
             report = _receipt(pinned, exhibit(pinned))
         prepare_episode(env["db"],case,env["actor"],report,settings)
@@ -150,7 +150,7 @@ def test_recording_server(api_env, tmp_path, monkeypatch):
     config = uvicorn.Config(
         app,
         host="127.0.0.1",
-        port=int(os.getenv("FRAUD_SCOUT_DEMO_PORT", "8082")),
+        port=int(os.getenv("FRAUD_BUSTER_DEMO_PORT", "8082")),
         access_log=False,
         proxy_headers=False,
         log_level="critical",

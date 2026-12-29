@@ -10,8 +10,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.curation.normalize import normalize_cell
-from fraud_scout.curation.writer import write_typed_facts
+from fraud_buster.curation.normalize import normalize_cell
+from fraud_buster.curation.writer import write_typed_facts
 
 POLICY = {'version': 'synthetic-v1', 'sentinel_dates': ['9999-12-31']}
 REVISION = 'a'*64
@@ -255,7 +255,7 @@ def test_interrupted_writer_publishes_no_partial_artifact(tmp_path, monkeypatch)
                 raise OSError('simulated storage interruption')
             self.writer.write_batch(batch)
 
-    monkeypatch.setattr('fraud_scout.curation.writer.pq.ParquetWriter', InterruptedWriter)
+    monkeypatch.setattr('fraud_buster.curation.writer.pq.ParquetWriter', InterruptedWriter)
     with pytest.raises(OSError):
         write_typed_facts(path, REVISION, 'ndc', adapter, POLICY, root)
     assert not list(root.rglob('objects'))

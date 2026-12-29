@@ -3,7 +3,7 @@ import hashlib
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.operations.qualification import qualify_pilot,run_bounded_query,review_outcomes
+from fraud_buster.operations.qualification import qualify_pilot,run_bounded_query,review_outcomes
 
 @pytest.fixture
 def inputs(tmp_path):
@@ -78,7 +78,7 @@ def test_source_profile_preserves_missingness_grain_and_amount_limits(tmp_path,i
 
 def test_full_source_memory_limit_is_named(inputs,monkeypatch):
     import duckdb
-    import fraud_scout.operations.qualification as q
+    import fraud_buster.operations.qualification as q
     def exhausted(*args,**kwargs):raise duckdb.OutOfMemoryException('synthetic budget exhaustion')
     monkeypatch.setattr(q,'_scan',exhausted)
     result=q.qualify_pilot(*inputs)
@@ -91,8 +91,8 @@ def test_synthetic_inputs_do_not_claim_full_baselines(inputs):
     assert result['qualification_mode']=='fixture'
 
 def test_trigger_failure_and_performance_misses_are_visible(inputs,api_publication):
-    from fraud_scout.operations.acceptance import acceptance_basis
-    from fraud_scout.features.monthly import artifact_path
+    from fraud_buster.operations.acceptance import acceptance_basis
+    from fraud_buster.features.monthly import artifact_path
     import pyarrow.parquet as pq
     _,s=inputs
     artifact=api_publication['context']['sources'][0]['artifact']

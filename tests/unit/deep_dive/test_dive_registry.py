@@ -5,9 +5,9 @@ from uuid import uuid4
 import pytest
 from integration.deep_fixtures.registry import reference
 
-from fraud_scout.api.auth import principal
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict
-from fraud_scout.deep_dive.registry import (
+from fraud_buster.api.auth import principal
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict
+from fraud_buster.deep_dive.registry import (
     approved,
     current_history,
     draft_requests,
@@ -118,7 +118,7 @@ def test_catalog_admission_is_scoped_and_reloads_on_each_use(publish, tmp_path, 
     )
     assert not approved({}, ACTOR, CASE, 'synthetic', NOW)
     file = tmp_path / 'private.json'
-    monkeypatch.setenv('FRAUD_SCOUT_DEEP_DIVE_FILE', str(file))
+    monkeypatch.setenv('FRAUD_BUSTER_DEEP_DIVE_FILE', str(file))
     assert publish(RECORD)
     assert approved({}, ACTOR, CASE, 'synthetic', NOW)
     for data in ('{}', '{', '{"contract_version":1,"records":[],"records":[]}', ' ' * (8 * 1024**2 + 1)):
@@ -236,7 +236,7 @@ def test_receipts_track_changed_scope_and_require_access_to_every_version(publis
 
 
 def test_history_detects_corruption(publish):
-    from fraud_scout.contracts.errors import IntegrityFailure
+    from fraud_buster.contracts.errors import IntegrityFailure
 
     requests = receive(publish(RECORD))
     with pytest.raises(IntegrityFailure):
@@ -256,7 +256,7 @@ def test_catalog_cannot_be_reused_or_modified_after_admission(publish, monkeypat
     catalog[next(iter(catalog))].payload.update(changed=True)
     with pytest.raises(Forbidden):
         receive(catalog)
-    monkeypatch.setattr('fraud_scout.deep_dive.registry.MAX_RECORDS', 1)
+    monkeypatch.setattr('fraud_buster.deep_dive.registry.MAX_RECORDS', 1)
     requests = receive(publish(RECORD))
     with pytest.raises(ValueError, match='limit'):
         receive(publish(OTHER), requests)

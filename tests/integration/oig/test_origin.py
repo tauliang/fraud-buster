@@ -11,16 +11,16 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 import pytest
 
-from fraud_scout.api.app import create_app
-from fraud_scout.api.catalog import CatalogReads
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.cases.exports import download_export, request_export
-from fraud_scout.cases.independent import start_independent_review, submit_independent_review
-from fraud_scout.cases.service import get_case, list_events
-from fraud_scout.cases.worklist import list_cases
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict
-from fraud_scout.oig.origin import dispatch, intake
+from fraud_buster.api.app import create_app
+from fraud_buster.api.catalog import CatalogReads
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.cases.exports import download_export, request_export
+from fraud_buster.cases.independent import start_independent_review, submit_independent_review
+from fraud_buster.cases.service import get_case, list_events
+from fraud_buster.cases.worklist import list_cases
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict
+from fraud_buster.oig.origin import dispatch, intake
 from independent_fixture import authority_settings
 
 SCOPES = [dict(dataset='hcpcs', program='Medicaid', provider_role=r, cohort='fixture')
@@ -206,7 +206,7 @@ def test_upgrade_rolls_back_atomically_and_preserves_existing_payload(db):
 
 
 def test_dispatch_reuses_handoff_and_requires_all_role_grants(db, tmp_path):
-    from fraud_scout.automation.routing import inbox
+    from fraud_buster.automation.routing import inbox
 
     settings = authority_settings(dict(auth_mode='oidc',oidc_issuer='synthetic'), tmp_path/'registry')
     roster = [dict(sub=sub, roles=['reviewer'], data_scopes=SCOPES, programs=['Medicaid'],

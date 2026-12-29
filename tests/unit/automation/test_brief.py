@@ -3,10 +3,10 @@ from copy import deepcopy
 
 import pytest
 
-from fraud_scout.automation import brief, packet, quality
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.playbook.drafts import Trial, proposal
+from fraud_buster.automation import brief, packet, quality
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.playbook.drafts import Trial, proposal
 from tests.unit.automation.test_packet import case, context
 
 
@@ -103,7 +103,7 @@ def test_invalid_sources_dates_and_quality_fail_closed():
 def test_pinned_two_code_replay_shows_limits_and_links_only_comparison_evidence():
     import json
     from pathlib import Path
-    from fraud_scout.deep_dive.source import CONTRACT, RELEASE
+    from fraud_buster.deep_dive.source import CONTRACT, RELEASE
     args=inputs()
     args[0]['provider_refs'][0]['bundle']['coverage']=dict(contract=CONTRACT,release=RELEASE,
                                                          classification='historical')

@@ -11,9 +11,9 @@ from deep_fixtures.paired import paired_reference
 from deep_fixtures.payments import claims, event
 from deep_fixtures.sampled import LINE, sampled
 from deep_fixtures.votes import agree, opinion, start
-from fraud_scout.automation import deadlines, inputs, preparation, reassessment
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation import deadlines, inputs, preparation, reassessment
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden
 from tests.integration.deep_dive.test_comparison import link_input, paired  # noqa: F401
 
 
@@ -34,7 +34,7 @@ def receipt():
                              requests_sent=0, **values)
 
     yield add
-    if len(results) == 4 and (path := os.getenv("FRAUD_SCOUT_SYNTHETIC_RECEIPT")):
+    if len(results) == 4 and (path := os.getenv("FRAUD_BUSTER_SYNTHETIC_RECEIPT")):
         output = json.dumps(dict(classification="synthetic", **results), indent=2, sort_keys=True)
         assert all(case_id not in output for case_id in cases)
         assert all(marker not in output for marker in ("protected-", "private-", "ln_", "evt-", "fictional-"))

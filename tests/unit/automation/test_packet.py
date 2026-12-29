@@ -7,10 +7,10 @@ import json
 
 import pytest
 
-from fraud_scout.automation import packet
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
-from fraud_scout.deep_dive.registry import Reference
-from fraud_scout.deep_dive.source import SCOPE, CONTRACT, RELEASE, WINDOW, COUNTS
+from fraud_buster.automation import packet
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.deep_dive.registry import Reference
+from fraud_buster.deep_dive.source import SCOPE, CONTRACT, RELEASE, WINDOW, COUNTS
 from tests.integration.deep_fixtures.paired import paired_reference, PAIR
 
 CASE_ID = 'df29ebc2-7958-4a5b-87cf-429d2bddd441'

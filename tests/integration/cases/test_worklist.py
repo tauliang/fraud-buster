@@ -6,10 +6,10 @@ from uuid import uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 import pytest
-from fraud_scout.cases.service import create_case, get_case
-from fraud_scout.cases.commands import apply_command, basis
-from fraud_scout.cases.worklist import list_cases, related_cases
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict, StaleVersion
+from fraud_buster.cases.service import create_case, get_case
+from fraud_buster.cases.commands import apply_command, basis
+from fraud_buster.cases.worklist import list_cases, related_cases
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict, StaleVersion
 
 SECRET=b'worklist-fixture-secret-32-bytes!!'
 
@@ -176,7 +176,7 @@ def test_cursor_scope_order_is_canonical_and_retries_keep_ownership(api_env):
 ])
 def test_worklist_errors_use_safe_api_envelopes(api_env,monkeypatch,error,status,code):
     from fastapi.testclient import TestClient
-    from fraud_scout.api import worklist_routes
+    from fraud_buster.api import worklist_routes
     def fail(*args,**kwargs):raise error
     monkeypatch.setattr(worklist_routes,'list_cases',fail)
     with TestClient(api_env['app'],raise_server_exceptions=False) as client:
@@ -186,7 +186,7 @@ def test_worklist_errors_use_safe_api_envelopes(api_env,monkeypatch,error,status
 
 
 def test_worklist_requires_a_server_cursor_secret(api_env):
-    from fraud_scout.api.app import create_app
+    from fraud_buster.api.app import create_app
     for secret in (None,b'short','not bytes'):
         with pytest.raises(ValueError):create_app(api_env['settings'],api_env['services']|dict(cursor_secret=secret))
 

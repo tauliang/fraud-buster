@@ -3,11 +3,11 @@
 from copy import deepcopy
 
 import pytest
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.deep_dive.related_codes import assess, discover, episodes
-from fraud_scout.detection.growth import month_index, month_name
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.deep_dive.related_codes import assess, discover, episodes
+from fraud_buster.detection.growth import month_index, month_name
+from fraud_buster.detection.registry import resolve_rule
 
 RULE = resolve_rule("R001", dict(implementation_commit="d" * 40))
 

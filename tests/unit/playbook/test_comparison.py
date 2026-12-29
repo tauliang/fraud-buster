@@ -10,11 +10,11 @@ import pytest
 from fastapi import FastAPI, APIRouter
 from fastapi.testclient import TestClient
 
-from fraud_scout.api.auth import principal
-from fraud_scout.contracts.errors import CapabilityBlocked, Forbidden, IntegrityFailure
-from fraud_scout.detection.growth import month_index, month_name
-from fraud_scout.playbook import comparison as c, compare_routes as routes
-from fraud_scout.playbook.thresholds import Replay, Run
+from fraud_buster.api.auth import principal
+from fraud_buster.contracts.errors import CapabilityBlocked, Forbidden, IntegrityFailure
+from fraud_buster.detection.growth import month_index, month_name
+from fraud_buster.playbook import comparison as c, compare_routes as routes
+from fraud_buster.playbook.thresholds import Replay, Run
 
 
 def run(i, months, code="T1234"):
@@ -173,12 +173,12 @@ def test_api_requires_scope_on_each_request(source, monkeypatch):
         return TestClient(app)
 
     path = "/threshold-comparison?cutoff=6"
-    monkeypatch.delenv("FRAUD_SCOUT_THRESHOLD_ROOT", raising=False)
+    monkeypatch.delenv("FRAUD_BUSTER_THRESHOLD_ROOT", raising=False)
     with pytest.raises(CapabilityBlocked):
         register().get(path)
     app = FastAPI()
     app.state.services = {}
-    monkeypatch.setenv("FRAUD_SCOUT_THRESHOLD_ROOT", "operator")
+    monkeypatch.setenv("FRAUD_BUSTER_THRESHOLD_ROOT", "operator")
     calls = []
 
     def loader(root):

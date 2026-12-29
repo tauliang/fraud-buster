@@ -10,9 +10,9 @@ COPY config ./config
 COPY models ./models
 COPY migrations ./migrations
 COPY dbt_project.yml ./
-RUN uv sync --locked --no-dev && useradd --uid 10001 --create-home fraud_scout
+RUN uv sync --locked --no-dev && useradd --uid 10001 --create-home fraud_buster
 COPY deploy/entrypoint.py /app/entrypoint.py
 COPY deploy/local-entrypoint.py /app/local-entrypoint.py
 USER 10001:10001
 ENTRYPOINT ["python", "/app/entrypoint.py"]
-CMD ["uvicorn", "fraud_scout.operations.startup:application", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "fraud_buster.operations.startup:application", "--factory", "--host", "0.0.0.0", "--port", "8000"]

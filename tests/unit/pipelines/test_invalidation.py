@@ -5,9 +5,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.storage.artifacts import commit_artifact
-from fraud_scout.pipelines.invalidation import plan_backfill
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.storage.artifacts import commit_artifact
+from fraud_buster.pipelines.invalidation import plan_backfill
 
 
 def fixture(root,changed=False,reverse=False):
@@ -107,7 +107,7 @@ def test_missing_month_is_removed_not_zero_filled(tmp_path):
 
 
 def test_link_fingerprints_bind_source_and_configuration_inputs():
-    from fraud_scout.pipelines.invalidation import plan_link_invalidation
+    from fraud_buster.pipelines.invalidation import plan_link_invalidation
     before={'contract_version':1,'assets':[{'asset_id':'counts','kind':'monthly','months':['2024-01'],'uses_references':False,'depends_on':[]}],
             'cached_outputs':{},'base_fingerprints':{'counts':'a'*64}}
     first=plan_link_invalidation('0'*64,'1'*64,before)

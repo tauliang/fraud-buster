@@ -4,9 +4,9 @@ import duckdb
 import pyarrow as pa
 import pytest
 
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.playbook.review import replay_growth, select_workload, choose_vintage
-from fraud_scout.playbook.review_metrics import summarize
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.playbook.review import replay_growth, select_workload, choose_vintage
+from fraud_buster.playbook.review_metrics import summarize
 
 RULE = resolve_rule('R001', dict(implementation_commit='d' * 40))
 
@@ -160,10 +160,10 @@ def test_pilot_only_when_all_existing_and_new_gates_pass():
 
 
 def test_screening_receipt_is_mandatory_and_pinned_for_live_studies():
-    from fraud_scout.contracts.errors import IntegrityFailure
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.playbook.review import _exclusions
-    from fraud_scout.curation.common import npi
+    from fraud_buster.contracts.errors import IntegrityFailure
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.playbook.review import _exclusions
+    from fraud_buster.curation.common import npi
 
     names = [str(i) for i in range(1000000000, 1000000300) if npi(str(i))[1] == 'structurally_valid'][:24]
     records = [dict(record=dict(npi=name)) for name in names]
@@ -181,9 +181,9 @@ def test_screening_receipt_is_mandatory_and_pinned_for_live_studies():
 
 
 def test_sql_regression_and_invalid_date_are_visible(monkeypatch):
-    from fraud_scout.contracts.errors import IntegrityFailure
+    from fraud_buster.contracts.errors import IntegrityFailure
 
-    monkeypatch.setattr('fraud_scout.playbook.review.GROWTH', 'FALSE')
+    monkeypatch.setattr('fraud_buster.playbook.review.GROWTH', 'FALSE')
     with pytest.raises(IntegrityFailure):
         replay_growth({f'2022-{i:02}': 20 if i <= 6 else 120 for i in range(1, 10)}, '2022-09', RULE)
     with pytest.raises(ValueError):

@@ -1,6 +1,6 @@
 import duckdb
 import pytest
-from fraud_scout.oig import screen, release
+from fraud_buster.oig import screen, release
 from peer_helpers import npi
 
 

@@ -3,9 +3,9 @@ import json
 from uuid import uuid4
 import pytest
 from monetary_fixture import feature_input,approved,repin
-from fraud_scout.features.monetary import build_monetary_features
-from fraud_scout.features.monthly import artifact_path
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.features.monetary import build_monetary_features
+from fraud_buster.features.monthly import artifact_path
+from fraud_buster.contracts.errors import IntegrityFailure
 
 
 def test_metric_class_and_population_are_explicit(tmp_path):
@@ -70,8 +70,8 @@ def rewrite(m,c,tmp_path,mutate):
     import hashlib
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from fraud_scout.storage.artifacts import commit_artifact
-    from fraud_scout.quality.ledger import build_ledger
+    from fraud_buster.storage.artifacts import commit_artifact
+    from fraud_buster.quality.ledger import build_ledger
     rows=pq.read_table(artifact_path(m['facts'])).to_pylist();mutate(rows)
     stage=tmp_path/'changed.parquet';pq.write_table(pa.Table.from_pylist(rows),stage)
     m['facts']=commit_artifact(stage,tmp_path/'objects',hashlib.sha256(stage.read_bytes()).hexdigest())
@@ -125,8 +125,8 @@ def test_high_precision_units_do_not_round_twice_at_a_cent_boundary(tmp_path):
 
 @pytest.mark.parametrize('phase',['replay','calculation','publication'])
 def test_deadline_cannot_expire_and_still_publish_completion(tmp_path,monkeypatch,phase):
-    import fraud_scout.features.monetary as module
-    from fraud_scout.contracts.errors import CapabilityBlocked
+    import fraud_buster.features.monetary as module
+    from fraud_buster.contracts.errors import CapabilityBlocked
     m,c=feature_input(tmp_path);clock=[0.]
     monkeypatch.setattr(module,'monotonic',lambda:clock[0])
     if phase=='replay':
@@ -148,7 +148,7 @@ def test_deadline_cannot_expire_and_still_publish_completion(tmp_path,monkeypatc
 
 
 def test_json_staging_cannot_exceed_declared_spill_budget(tmp_path):
-    from fraud_scout.contracts.errors import CapabilityBlocked
+    from fraud_buster.contracts.errors import CapabilityBlocked
     m,c=feature_input(tmp_path)
     m['policy'],m['policy_evidence']=approved(tmp_path,source_interpretation='fictional-'+('x'*400000))
     m,c=repin(m,c);c['resource_limits']['spill_mb']=1

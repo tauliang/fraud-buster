@@ -1,4 +1,4 @@
-name: Fraud Scout checks
+name: Fraud Buster checks
 
 on:
   push:
@@ -21,19 +21,19 @@ jobs:
       postgres:
         image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
         env:
-          POSTGRES_DB: fraud_scout_test
+          POSTGRES_DB: fraud_buster_test
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d fraud_scout_test"
+          --health-cmd "pg_isready -U postgres -d fraud_buster_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env: &test-env
       DO_NOT_TRACK: '1'
       DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
-      FRAUD_SCOUT_TEST_DATABASE_URL: postgresql://postgres@localhost:5432/fraud_scout_test
+      FRAUD_BUSTER_TEST_DATABASE_URL: postgresql://postgres@localhost:5432/fraud_buster_test
     steps:
       - &checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -71,7 +71,7 @@ jobs:
               args+=("--ignore=$path")
             done
           fi
-          uv run --locked --no-sync python -m pytest "${args[@]}" --cov=fraud_scout --cov-branch --cov-report= --cov-fail-under=0 -q
+          uv run --locked --no-sync python -m pytest "${args[@]}" --cov=fraud_buster --cov-branch --cov-report= --cov-fail-under=0 -q
       - name: Save Python coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -137,8 +137,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      FRAUD_SCOUT_COMPOSE_ACCEPTANCE: '1'
-      FRAUD_SCOUT_ACCEPTANCE_PORT: '18073'
+      FRAUD_BUSTER_COMPOSE_ACCEPTANCE: '1'
+      FRAUD_BUSTER_ACCEPTANCE_PORT: '18073'
       DO_NOT_TRACK: '1'
       DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
     steps:
@@ -155,10 +155,10 @@ jobs:
       - working-directory: web
         run: npm ci && npx playwright install --with-deps chromium
       - name: Verify fresh containers, persistence, failures and compiled browser
-        run: uv run --locked --no-sync python -m pytest tests/integration/deployment/test_lifecycle.py --basetemp=/tmp/fraud_scout-compose-tests -q
+        run: uv run --locked --no-sync python -m pytest tests/integration/deployment/test_lifecycle.py --basetemp=/tmp/fraud_buster-compose-tests -q
       - name: Upload redacted lifecycle evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: local-compose-evidence
-          path: /tmp/fraud_scout-compose-tests/compose-evidence*/
+          path: /tmp/fraud_buster-compose-tests/compose-evidence*/

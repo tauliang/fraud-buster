@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fraud-scout"
+name = "fraud-buster"
 version = "0.1.0"
 description = "Reproducible HHS data investigation contracts and runtime"
 requires-python = ">=3.12,<3.13"
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-fraud-scout = "fraud_scout.cli:main"
+fraud-buster = "fraud_buster.cli:main"
 
 [dependency-groups]
 dev = [
@@ -40,16 +40,16 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"requirements/models.lock" = "fraud_scout/models/models.lock"
-"config/adapters" = "fraud_scout/ingestion/adapters"
-"dbt_project.yml" = "fraud_scout/features/dbt/dbt_project.yml"
-"models" = "fraud_scout/features/dbt/models"
+"requirements/models.lock" = "fraud_buster/models/models.lock"
+"config/adapters" = "fraud_buster/ingestion/adapters"
+"dbt_project.yml" = "fraud_buster/features/dbt/dbt_project.yml"
+"models" = "fraud_buster/features/dbt/models"
 
 [tool.coverage.run]
 branch = true
 concurrency = ["multiprocessing", "thread"]
 parallel = true
-source = ["fraud_scout"]
+source = ["fraud_buster"]
 
 [tool.coverage.report]
 fail_under = 80

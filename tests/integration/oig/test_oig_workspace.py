@@ -1,5 +1,5 @@
 import json
-from fraud_scout.oig import packet, release, requests
+from fraud_buster.oig import packet, release, requests
 from test_origin import client
 from test_packet import operator, bundle  # noqa: F401
 

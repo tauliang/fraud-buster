@@ -5,7 +5,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.curation.reader import read_located_batches
+from fraud_buster.curation.reader import read_located_batches
 
 REVISION = "a" * 64
 

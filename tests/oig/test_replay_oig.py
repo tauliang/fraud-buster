@@ -8,8 +8,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fraud_scout.oig import replay
-from fraud_scout.oig.release import Blocked
+from fraud_buster.oig import replay
+from fraud_buster.oig.release import Blocked
 
 pytest_plugins = ("test_release",)
 

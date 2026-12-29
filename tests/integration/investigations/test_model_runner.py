@@ -4,10 +4,10 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import store,load_json
-from fraud_scout.investigations.hypotheses import FEATURES
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import store,load_json
+from fraud_buster.investigations.hypotheses import FEATURES
+from fraud_buster.storage.mounts import artifact_path
 
 
 def synthetic_features(e,future=10.0,providers=100):
@@ -24,7 +24,7 @@ def synthetic_features(e,future=10.0,providers=100):
 
 
 def run(e,**kw):
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.model_runner import fit_score_population
     return fit_score_population(synthetic_features(e,**kw),e['protocol'],e['settings'])
 
 
@@ -49,7 +49,7 @@ def test_all_eligible_rows_are_scored_not_only_training_sample(investigation_env
     result=run(e)
     assert result['coverage']['scored_observations']==400
     assert sum(pq.read_metadata(artifact_path(a)).num_rows for a in result['payload']['score_partitions'])==400
-    from fraud_scout.investigations.selections import selection_cohorts
+    from fraud_buster.investigations.selections import selection_cohorts
     selection=list(selection_cohorts(result))
     assert sum(len(s['seeds']) for s in selection)==100
     assert sum(s['unselected_observations'] for s in selection)==300
@@ -57,7 +57,7 @@ def test_all_eligible_rows_are_scored_not_only_training_sample(investigation_env
 
 
 def test_model_loader_refuses_untrusted_or_corrupt_artifacts(investigation_env):
-    from fraud_scout.investigations.model_runner import load_trusted_model
+    from fraud_buster.investigations.model_runner import load_trusted_model
     e=investigation_env;r=run(e);m=load_json(r['payload']['model_artifacts'][0])['models'][0]
     assert load_trusted_model(m,e['settings']) is not None
     with pytest.raises(ValueError):load_trusted_model(m,e['settings']|{'artifact_root':e['settings']['build_root']})
@@ -76,7 +76,7 @@ def test_training_support_shortfall_is_explicit(investigation_env):
 
 
 def test_all_missing_optional_training_feature_retains_missingness(investigation_env):
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.model_runner import fit_score_population
     e=investigation_env;f=synthetic_features(e)
     rows=pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist()
     rows=[r|{'year_ratio':None} for r in rows]
@@ -87,7 +87,7 @@ def test_all_missing_optional_training_feature_retains_missingness(investigation
 
 
 def test_entity_and_prepandemic_sensitivity_use_separate_train_only_models(investigation_env):
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.model_runner import fit_score_population
     e=investigation_env;f=synthetic_features(e,providers=200)
     rows=pq.read_table(artifact_path(f['payload']['feature_partitions'][0])).to_pylist()
     rows=[r|dict(service_month='2019-01',observation_id=r['observation_id'].replace('2020','2019')) if r['service_month']=='2020-01' else r for r in rows]
@@ -144,8 +144,8 @@ def partitioned_features(env):
 
 
 def test_scoring_resumes_only_incomplete_families(investigation_env, monkeypatch):
-    from fraud_scout.investigations import model_runner
-    from fraud_scout.investigations.selections import selection_cohorts
+    from fraud_buster.investigations import model_runner
+    from fraud_buster.investigations.selections import selection_cohorts
 
     e = investigation_env
     e['protocol'] = e['prepare'](seed_budget=3)
@@ -206,7 +206,7 @@ def test_scoring_resumes_only_incomplete_families(investigation_env, monkeypatch
 
 
 def test_inventory_limits_training_to_supported_family_files(investigation_env, monkeypatch):
-    from fraud_scout.investigations import model_runner
+    from fraud_buster.investigations import model_runner
 
     e = investigation_env
     features, parts = partitioned_features(e)
@@ -236,7 +236,7 @@ def test_inventory_limits_training_to_supported_family_files(investigation_env, 
 
 def test_supervised_scoring_keeps_measurements_outside_semantic_manifest(investigation_env):
     import json
-    from fraud_scout.investigations.model_runner import fit_score_population, fit_score_population_supervised
+    from fraud_buster.investigations.model_runner import fit_score_population, fit_score_population_supervised
 
     e = investigation_env
     features = synthetic_features(e)
@@ -253,7 +253,7 @@ def test_supervised_scoring_keeps_measurements_outside_semantic_manifest(investi
 
 def test_supervised_scoring_with_expired_allocation_is_not_complete(investigation_env):
     import time
-    from fraud_scout.investigations.model_runner import fit_score_population_supervised
+    from fraud_buster.investigations.model_runner import fit_score_population_supervised
 
     e = investigation_env
     features = synthetic_features(e)
@@ -265,8 +265,8 @@ def test_supervised_scoring_with_expired_allocation_is_not_complete(investigatio
 
 
 def _checkpoint_key(e, features, family):
-    from fraud_scout.investigations.checkpoints import execution_policy_id
-    from fraud_scout.models.experiments import _model_lock
+    from fraud_buster.investigations.checkpoints import execution_policy_id
+    from fraud_buster.models.experiments import _model_lock
 
     protocol = e['protocol']
     return dict(stage='scores', family=family, config_hash=protocol['config_hash'], protocol_id=protocol['manifest_id'],
@@ -276,8 +276,8 @@ def _checkpoint_key(e, features, family):
 
 
 def test_scoring_rejects_checkpoint_claiming_supported_family_is_unsupported(investigation_env):
-    from fraud_scout.investigations.checkpoints import commit_unit
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.checkpoints import commit_unit
+    from fraud_buster.investigations.model_runner import fit_score_population
 
     e = investigation_env
     features = synthetic_features(e)
@@ -296,9 +296,9 @@ def test_scoring_rejects_checkpoint_claiming_supported_family_is_unsupported(inv
     'rank_method', 'linked_binary', 'selection_missing', 'selection_count', 'score_schema',
 ])
 def test_scoring_rejects_digest_valid_checkpoint_with_wrong_provenance(investigation_env, altered):
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
-    from fraud_scout.investigations.io import store_json
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.io import store_json
+    from fraud_buster.investigations.model_runner import fit_score_population
 
     e = investigation_env
     features, _ = partitioned_features(e)
@@ -353,7 +353,7 @@ def test_scoring_rejects_digest_valid_checkpoint_with_wrong_provenance(investiga
 
 
 def test_resume_accepts_real_training_provider_shortfall_after_capped_sampling(investigation_env):
-    from fraud_scout.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.model_runner import fit_score_population
 
     e = investigation_env
     e['protocol'] = e['prepare'](max_training_rows=100)
@@ -373,14 +373,14 @@ def test_resume_accepts_real_training_provider_shortfall_after_capped_sampling(i
 
 
 def test_documented_related_npis_share_holdout_fit_and_future_scores(investigation_env, monkeypatch):
-    from fraud_scout.curation.common import npi
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.evaluation import evaluate_campaign
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.model_runner import fit_score_population, heldout_entity
-    from fraud_scout.investigations.protocol import freeze_protocol
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.curation.common import npi
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.evaluation import evaluate_campaign
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.model_runner import fit_score_population, heldout_entity
+    from fraud_buster.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.references import qualify_references
     from test_references import install_synthetic_curator, organization_record, organization_spec
 
     e = investigation_env
@@ -420,7 +420,7 @@ def test_documented_related_npis_share_holdout_fit_and_future_scores(investigati
     assert sensitivity['organization_curator_key_fingerprint'] == load_json(group_artifact)['curator_key_fingerprint']
     assert fit_score_population(feature, protocol, settings) == scores
     with monkeypatch.context() as altered:
-        altered.delenv('FRAUD_SCOUT_REFERENCE_CURATOR_PUBLIC_KEY')
+        altered.delenv('FRAUD_BUSTER_REFERENCE_CURATOR_PUBLIC_KEY')
         with pytest.raises(ValueError, match='group artifact differs from verified sources'):
             fit_score_population(feature, protocol, settings)
     assessments = make_manifest('assessments', protocol, dict(clusters=[], member_assessments=[]))

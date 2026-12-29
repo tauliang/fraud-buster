@@ -11,23 +11,23 @@ import pytest
 from api_fixture import api_clean, api_env, api_publication, signing_key
 from independent_fixture import authority_settings
 
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.service import list_events
-from fraud_scout.cases.exports import request_export, download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
-from fraud_scout.curation.common import npi
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.evidence.provider import verify_provider_dossier
-from fraud_scout.investigations.curation import qualify_population
-from fraud_scout.investigations.references import qualify_references
-from fraud_scout.investigations.features import build_investigation_features
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import store
-from fraud_scout.storage.mounts import artifact_path
-from fraud_scout.playbook.review import freeze_workload
-from fraud_scout.playbook.review_packets import admit_observation
-from fraud_scout.playbook.review_metrics import report_workload
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.service import list_events
+from fraud_buster.cases.exports import request_export, download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.curation.common import npi
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.evidence.provider import verify_provider_dossier
+from fraud_buster.investigations.curation import qualify_population
+from fraud_buster.investigations.references import qualify_references
+from fraud_buster.investigations.features import build_investigation_features
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import store
+from fraud_buster.storage.mounts import artifact_path
+from fraud_buster.playbook.review import freeze_workload
+from fraud_buster.playbook.review_packets import admit_observation
+from fraud_buster.playbook.review_metrics import report_workload
 
 
 @pytest.fixture
@@ -100,9 +100,9 @@ def plan(investigation_env):
 def threshold_fixture(args, original):
     """120 lines is exactly 6× a 20-line baseline. Every original is lost."""
     import hashlib
-    from fraud_scout.playbook.thresholds import Replay, Run
-    from fraud_scout.playbook.comparison import compare
-    from fraud_scout.playbook.threshold_study import _freeze
+    from fraud_buster.playbook.thresholds import Replay, Run
+    from fraud_buster.playbook.comparison import compare
+    from fraud_buster.playbook.threshold_study import _freeze
 
     cfg = args['protocol']['payload']['config']
     parts = args['features']['payload']['feature_partitions']
@@ -182,7 +182,7 @@ def test_isolated_control_blinding_authorization_timings_and_adjudication(trial)
 
     def report():
         if study.get('kind') == 'threshold_study_v1':
-            from fraud_scout.playbook.threshold_study import report as evaluate
+            from fraud_buster.playbook.threshold_study import report as evaluate
             with pytest.raises(Forbidden):
                 evaluate(e['db'], actor, study, e['settings'])
             result = evaluate(e['db'], admin, study, e['settings'])
@@ -364,7 +364,7 @@ def test_heldout_training_members_are_rejected(plan):
 
 
 def test_private_archive_ignores_subsequent_outcomes_and_corrections(plan):
-    from fraud_scout.playbook.review import freeze_archive
+    from fraud_buster.playbook.review import freeze_archive
 
     args, study = plan
     control = {k: args[k] for k in ('cohort', 'synthetic', 'decision_cutoff', 'max_seconds')}
@@ -376,8 +376,8 @@ def test_private_archive_ignores_subsequent_outcomes_and_corrections(plan):
 
 
 def test_reference_timing_qualified_benchmark_and_unavailable_history(plan):
-    from fraud_scout.investigations.io import store_json
-    from fraud_scout.playbook.review import reference_evidence
+    from fraud_buster.investigations.io import store_json
+    from fraud_buster.playbook.review import reference_evidence
 
     args, study = plan
     obs = study['groups']['baseline'][0]
@@ -404,7 +404,7 @@ def test_reference_timing_qualified_benchmark_and_unavailable_history(plan):
 
 
 def test_role_free_queue_and_stale_material(trial):
-    from fraud_scout.playbook.review_packets import intake_order
+    from fraud_buster.playbook.review_packets import intake_order
 
     e, study, obs, actor, case = trial
     assert sorted(intake_order(study)) == sorted(study['observations'])
@@ -434,8 +434,8 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
     import time
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.cases.service import get_case
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.cases.service import get_case
 
     e, study, old_obs, actor, _ = trial
     study = {k: v for k, v in study.items() if k != 'sample_id'}
@@ -482,7 +482,7 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
 
     def report(tokens=None):
         if threshold:
-            from fraud_scout.playbook.threshold_study import report as evaluate
+            from fraud_buster.playbook.threshold_study import report as evaluate
             result = evaluate(e['db'], admin, study, e['settings'], attestations=tokens)
             assert result['status'] == 'unmeasured' and result['live_cutoff'] == 4
             assert not result['promotion_allowed']
@@ -495,7 +495,7 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
     assert result['groups']['baseline']['supported_concerns'] == 0
     key = Ed25519PrivateKey.generate()
     monkeypatch.setenv(
-        'FRAUD_SCOUT_REVIEW_PUBLIC_KEY',
+        'FRAUD_BUSTER_REVIEW_PUBLIC_KEY',
         key.public_key()
         .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
         .decode(),
@@ -504,7 +504,7 @@ def test_signed_exact_observation_review_and_stale_round_time(trial, monkeypatch
 
     def signed(**options):
         body = dict(
-            iss='fraud-scout-review-events',
+            iss='fraud-buster-review-events',
             aud='review-corroboration-v1',
             iat=now,
             exp=now + 3600,

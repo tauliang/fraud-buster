@@ -6,7 +6,7 @@ from api_fixture import api_env,api_publication,api_clean,signing_key
 
 
 def test_local_personas_and_claim_tampering(api_env,signing_key):
-    local=importlib.import_module('fraud_scout.operations.local')
+    local=importlib.import_module('fraud_buster.operations.local')
     app=local.make_local_app(api_env['settings']|{'local_demo':True,'seed_demo':True},b'x'*32,api_env['services'],private_key=signing_key)
     client=TestClient(app,base_url="http://127.0.0.1")
     assert client.get('/v1/demo/config').json()['enabled'] is True
@@ -29,14 +29,14 @@ def test_local_personas_and_claim_tampering(api_env,signing_key):
 
 def test_local_factory_refuses_shared_settings(api_env,signing_key):
     import pytest
-    local=importlib.import_module('fraud_scout.operations.local')
+    local=importlib.import_module('fraud_buster.operations.local')
     with pytest.raises(ValueError):local.make_local_app(api_env['settings'],b'x'*32,api_env['services'],private_key=signing_key)
 
 
 def test_seeded_starting_points_are_visible_without_filesystem_details(db,tmp_path,signing_key):
-    from fraud_scout.operations.demo_seed import seed_local_demo
-    from fraud_scout.api.catalog import CatalogReads
-    from fraud_scout.operations.local import make_local_app
+    from fraud_buster.operations.demo_seed import seed_local_demo
+    from fraud_buster.api.catalog import CatalogReads
+    from fraud_buster.operations.local import make_local_app
     from contextlib import contextmanager
     roots={key:tmp_path/key for key in ('raw_root','build_root','artifact_root')}
     for path in roots.values():path.mkdir()
@@ -51,7 +51,7 @@ def test_seeded_starting_points_are_visible_without_filesystem_details(db,tmp_pa
 
 
 def test_local_signin_refuses_untrusted_host_headers(api_env,signing_key):
-    from fraud_scout.operations.local import make_local_app
+    from fraud_buster.operations.local import make_local_app
     client=TestClient(make_local_app(api_env['settings']|{'local_demo':True},b'x'*32,api_env['services'],private_key=signing_key),base_url="http://127.0.0.1")
     response=client.post('/v1/demo/session',headers={'Host':'attacker.example'},json={'persona':'reviewer'})
     assert response.status_code==400 and 'access_token' not in response.text
@@ -62,13 +62,13 @@ def test_real_environment_factory_checks_worker_and_migration_receipts(db,tmp_pa
     from pathlib import Path
     from urllib.parse import quote
     from tests.unit.operations.test_local_startup import env
-    from fraud_scout.operations.local import create_local_application,worker_health
-    from fraud_scout.operations.demo_seed import seed_local_demo
+    from fraud_buster.operations.local import create_local_application,worker_health
+    from fraud_buster.operations.demo_seed import seed_local_demo
     import pytest
     values=env(tmp_path)
     schema=db.execute('SELECT current_schema()').fetchone()[0]
     values.update(DATABASE_URL=f'postgresql://{quote(db.info.user)}@localhost:{db.info.port}/{quote(db.info.dbname)}?host='+quote(db.info.host,safe='')+'&options='+quote('-csearch_path='+schema,safe=''),
-        FRAUD_SCOUT_MIGRATIONS_ROOT=str(Path('migrations').resolve()),FRAUD_SCOUT_SEED_DEMO='false',FRAUD_SCOUT_EXTERNAL_RAW='true')
+        FRAUD_BUSTER_MIGRATIONS_ROOT=str(Path('migrations').resolve()),FRAUD_BUSTER_SEED_DEMO='false',FRAUD_BUSTER_EXTERNAL_RAW='true')
     for name,value in values.items():monkeypatch.setenv(name,value)
     db.execute('CREATE TABLE local_migration(name text PRIMARY KEY,sha256 text)')
     for migration in sorted(Path('migrations').glob('*.sql')):
@@ -87,9 +87,9 @@ def test_real_environment_factory_checks_worker_and_migration_receipts(db,tmp_pa
 
 
 def test_unseeded_readiness_checks_external_directory_and_recovers(db,tmp_path,signing_key):
-    from fraud_scout.operations.demo_seed import seed_local_demo
-    from fraud_scout.api.catalog import CatalogReads
-    from fraud_scout.operations.local import make_local_app
+    from fraud_buster.operations.demo_seed import seed_local_demo
+    from fraud_buster.api.catalog import CatalogReads
+    from fraud_buster.operations.local import make_local_app
     raw=tmp_path/'raw';raw.mkdir();source=raw/'source';source.write_bytes(b'unchanged')
     cfg={'local_demo':True,'external_raw':True,'seed_demo':False,'raw_root':raw,
          'auth_mode':'oidc','bind':'0.0.0.0','oidc_issuer':'https://local.example.test',

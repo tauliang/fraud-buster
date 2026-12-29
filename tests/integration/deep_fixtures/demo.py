@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request
 
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.source import SCOPE
 from independent_fixture import authority_settings
 from tests.integration.deep_fixtures.clinical import notes
 from tests.integration.deep_fixtures.handoffs import handoff_payload

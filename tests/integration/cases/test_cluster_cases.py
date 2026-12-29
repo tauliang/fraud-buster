@@ -2,14 +2,14 @@ import json
 from pathlib import Path
 from uuid import uuid4
 import pytest
-from fraud_scout.investigations.evidence import package_clusters
-from fraud_scout.investigations.publication import publish_clusters
-from fraud_scout.cases.cluster_cases import create_cluster_case
-from fraud_scout.cases.service import get_case
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.exports import request_export,download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.errors import Forbidden,IdempotencyConflict
+from fraud_buster.investigations.evidence import package_clusters
+from fraud_buster.investigations.publication import publish_clusters
+from fraud_buster.cases.cluster_cases import create_cluster_case
+from fraud_buster.cases.service import get_case
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.exports import request_export,download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.errors import Forbidden,IdempotencyConflict
 
 
 from investigation_fixture import cluster_setup
@@ -49,9 +49,9 @@ def test_case_review_and_export_pin_old_cluster_after_rescore(db,investigation_c
 def test_member_review_uses_authenticated_events_and_attestation(db,investigation_chain,monkeypatch):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives import serialization
-    from fraud_scout.cases.cluster_cases import attest_cluster_reviews
-    from fraud_scout.investigations.assessment import authenticated_reviews
-    from fraud_scout.investigations.io import parquet_sql
+    from fraud_buster.cases.cluster_cases import attest_cluster_reviews
+    from fraud_buster.investigations.assessment import authenticated_reviews
+    from fraud_buster.investigations.io import parquet_sql
     import duckdb
     snapshot,actor=cluster_setup(db,investigation_chain);c=create_cluster_case(db,actor,'assess',dict(cluster_snapshot_id=snapshot,title='Review'))
     c=cmd(db,c,actor,'triage');c=cmd(db,c,actor,'start_review');bundle=c['cluster_refs'][0]['bundle']
@@ -63,8 +63,8 @@ def test_member_review_uses_authenticated_events_and_attestation(db,investigatio
     assert len(c['cluster_assessments'])==2
     with pytest.raises(ValueError):cmd(db,c,actor,'record_cluster_assessment',**(params|dict(disposition='supported_concern',independent_corroboration=True)))
     key=Ed25519PrivateKey.generate()
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     token=attest_cluster_reviews(db,c['case_id'],reviewer,c['cluster_refs'][0]['cluster_id'])
     # Unresolved records survive authentication so they can supersede prior concerns.
     review_date=db.execute('SELECT max(occurred_at)::date FROM review_event WHERE case_id=%s',(c['case_id'],)).fetchone()[0]
@@ -76,8 +76,8 @@ def test_member_review_uses_authenticated_events_and_attestation(db,investigatio
 
 
 def test_readiness_and_export_reject_same_size_changed_cluster_evidence(db,investigation_chain):
-    from fraud_scout.cases.cluster_cases import verify_cluster_refs
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.cases.cluster_cases import verify_cluster_refs
+    from fraud_buster.storage.mounts import artifact_path
     snapshot,actor=cluster_setup(db,investigation_chain);c=create_cluster_case(db,actor,'integrity',dict(cluster_snapshot_id=snapshot,title='Integrity'))
     source=c['cluster_refs'][0]['bundle']['sources'][0];path=artifact_path(source);original=path.read_bytes();path.chmod(0o600)
     try:
@@ -90,9 +90,9 @@ def test_readiness_and_export_reject_same_size_changed_cluster_evidence(db,inves
 
 def test_campaign_review_attestation_is_bound_to_frozen_workload(db,investigation_env,monkeypatch):
     from investigation_fixture import build_investigation_chain
-    from fraud_scout.cases.cluster_cases import attest_campaign_reviews
-    from fraud_scout.investigations.assessment import authenticated_reviews
-    from fraud_scout.investigations.io import parquet_sql,load_json
+    from fraud_buster.cases.cluster_cases import attest_campaign_reviews
+    from fraud_buster.investigations.assessment import authenticated_reviews
+    from fraud_buster.investigations.io import parquet_sql,load_json
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives import serialization
     import duckdb
@@ -103,8 +103,8 @@ def test_campaign_review_attestation_is_bound_to_frozen_workload(db,investigatio
     with duckdb.connect() as reader:row_id=reader.execute(f"SELECT source_row_id FROM {parquet_sql([bundle['row_map']])} WHERE billing_npi='1234567893' AND service_month=? LIMIT 1",[bundle['assessment']['scope']['service_month']]).fetchone()[0]
     c=cmd(db,c,actor,'record_cluster_assessment',snapshot_id=snapshot,member_npi='1234567893',mechanism='Unresolved activity',benign_checks=['Role checked'],source_observation_ids=[row_id],fact_ids=[],disposition='unresolved',review_seconds=5)
     reviewer=actor|dict(sub='reviewer',roles=['reviewer']);key=Ed25519PrivateKey.generate()
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PRIVATE_KEY',key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PUBLIC_KEY',key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     evaluation=chain[3];metrics=load_json(evaluation['payload']['metrics'][0]);token=attest_campaign_reviews(db,reviewer,evaluation)
     review_date=db.execute('SELECT max(occurred_at)::date FROM review_event WHERE case_id=%s',(c['case_id'],)).fetchone()[0]
     records=authenticated_reviews(token,'campaign',review_date.isoformat(),selection_hash=metrics['selection_hash'])
@@ -116,7 +116,7 @@ def test_campaign_review_attestation_is_bound_to_frozen_workload(db,investigatio
 
 
 def test_benign_review_must_cover_selected_month(db,investigation_chain):
-    from fraud_scout.investigations.io import parquet_sql
+    from fraud_buster.investigations.io import parquet_sql
     import duckdb
     snapshot,actor=cluster_setup(db,investigation_chain)
     c=create_cluster_case(db,actor,'old-evidence',dict(cluster_snapshot_id=snapshot,title='Scoped review'))

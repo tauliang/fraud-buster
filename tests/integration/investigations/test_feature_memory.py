@@ -4,11 +4,11 @@ from pathlib import Path
 import duckdb
 import pyarrow as pa
 
-from fraud_scout.investigations.curation import qualify_population
-from fraud_scout.investigations.features import build_investigation_features
-from fraud_scout.investigations.io import config, digest, parquet_sql
-from fraud_scout.investigations.protocol import freeze_protocol
-from fraud_scout.investigations.references import qualify_references
+from fraud_buster.investigations.curation import qualify_population
+from fraud_buster.investigations.features import build_investigation_features
+from fraud_buster.investigations.io import config, digest, parquet_sql
+from fraud_buster.investigations.protocol import freeze_protocol
+from fraud_buster.investigations.references import qualify_references
 
 
 def _npi(number):

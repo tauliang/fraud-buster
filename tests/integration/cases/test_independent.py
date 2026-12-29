@@ -7,13 +7,13 @@ import pytest
 from provider_fixture import provider_input
 from test_commands import actor,command
 from test_provider_assessments import reviewing
-from fraud_scout.cases.independent import start_independent_review,submit_independent_review,resolve_disagreement,independent_review_view,material_basis
-from fraud_scout.cases.service import get_case,list_events
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.exports import request_export,download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.contracts.errors import Forbidden,IdempotencyConflict,StaleVersion
+from fraud_buster.cases.independent import start_independent_review,submit_independent_review,resolve_disagreement,independent_review_view,material_basis
+from fraud_buster.cases.service import get_case,list_events
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.exports import request_export,download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.contracts.errors import Forbidden,IdempotencyConflict,StaleVersion
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def test_first_pass_queue_only_lists_the_current_accounts_own_unfinished_work(tr
 
 
 def test_sealed_action_is_account_specific_and_never_exported(trusted, provider_input, monkeypatch):
-    import fraud_scout.cases.independent as module
+    import fraud_buster.cases.independent as module
     e, s, _ = trusted
     c = reviewing(e, provider_input)
     r = start(e, s, c)
@@ -111,7 +111,7 @@ def test_sealed_action_is_account_specific_and_never_exported(trusted, provider_
 
 
 def test_only_distinct_third_reviewer_can_act_on_open_disagreement(trusted, provider_input, monkeypatch):
-    import fraud_scout.cases.independent as module
+    import fraud_buster.cases.independent as module
     e, s, _ = trusted
     c = reviewing(e, provider_input)
     r = start(e, s, c)
@@ -320,7 +320,7 @@ def test_protected_immutability_rollback_and_concurrent_same_slot(trusted,provid
 
 
 def test_private_path_attestation_omitted_and_complete_history_limit(trusted,provider_input,monkeypatch):
-    import fraud_scout.cases.independent as module
+    import fraud_buster.cases.independent as module
     e,s,path=trusted;entries=json.loads(path.read_text())
     for b in entries['bindings']:b['attestation_ref']='file:///private/identity/LOCAL-LOCATION-CANARY'
     path.write_text(json.dumps(entries));c=reviewing(e,provider_input);r=start(e,s,c);submit(e,s,c,r,'r1');submit(e,s,c,r,'r2')
@@ -335,8 +335,8 @@ def test_private_path_attestation_omitted_and_complete_history_limit(trusted,pro
 
 
 def test_disclosed_historical_public_basis_reconstructs_after_material_edit(trusted,provider_input):
-    from fraud_scout.api.catalog import public
-    from fraud_scout.cases.independent import material_snapshot
+    from fraud_buster.api.catalog import public
+    from fraud_buster.cases.independent import material_snapshot
     e,s,_=trusted;c=reviewing(e,provider_input);original=public(material_snapshot(c));r=start(e,s,c)
     submit(e,s,c,r,'r1');submit(e,s,c,r,'r2');c=command(e,current(e,c),'add_note',note='Later material correction outside frozen original')
     v=independent_review_view(e['db'],c['case_id'],actor(e),settings=s)['rounds'][0]
@@ -352,8 +352,8 @@ def test_disclosed_historical_public_basis_reconstructs_after_material_edit(trus
 
 
 def test_view_and_combined_export_budget_preflight_before_opinion_reads(trusted,provider_input,monkeypatch):
-    from fraud_scout.cases.limits import Capacity
-    import fraud_scout.cases.independent as module
+    from fraud_buster.cases.limits import Capacity
+    import fraud_buster.cases.independent as module
     e,s,_=trusted;c=reviewing(e,provider_input);r=start(e,s,c);submit(e,s,c,r,'r1');submit(e,s,c,r,'r2');c=current(e,c)
     def forbidden_read(*args):raise AssertionError('Opinion materialized before SQL budget preflight')
     monkeypatch.setattr(module,'_opinions',forbidden_read)
@@ -385,8 +385,8 @@ def test_start_exact_retry_no_body_nonparticipant_and_submission_rollback(truste
 
 def test_mixed_origin_requires_humans_and_assessment_retires_round(trusted,provider_input):
     from test_commands import reviewing as signal_reviewing
-    from fraud_scout.evidence.provider import build_provider_dossier
-    from fraud_scout.cases.provider_cases import register_provider_dossier
+    from fraud_buster.evidence.provider import build_provider_dossier
+    from fraud_buster.cases.provider_cases import register_provider_dossier
     from test_provider_assessments import params
     e,s,_=trusted;b=build_provider_dossier(**provider_input)
     register_provider_dossier(e['db'],actor(e),b,dict(artifact_root=provider_input['artifact_root'],provider_source_roots=[provider_input['source']['root']]))
@@ -426,7 +426,7 @@ def test_concurrent_restricted_round_cannot_cross_protected_preflight(trusted,pr
     """Actual second connection commits the review race, or waits on the view lock."""
     from concurrent.futures import ThreadPoolExecutor
     import psycopg
-    import fraud_scout.cases.independent as module
+    import fraud_buster.cases.independent as module
     from test_records import execute,upload
     e,s,_=trusted;c=reviewing(e,provider_input);narrow=actor(e)
     restricted=narrow['data_scopes'][0]|dict(cohort='restricted')

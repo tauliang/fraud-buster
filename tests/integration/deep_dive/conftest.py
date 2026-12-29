@@ -2,7 +2,7 @@ from pathlib import Path
 import pytest
 from api_fixture import api_env, api_clean, api_publication, signing_key
 from deep_fixtures.source import seed_episode
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.source import SCOPE
 from independent_fixture import authority_settings
 
 

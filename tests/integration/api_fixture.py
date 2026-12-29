@@ -9,10 +9,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from fraud_scout.catalog.publication import publish_snapshot
-from fraud_scout.catalog.revisions import register_revision
-from fraud_scout.api.app import create_app
-from fraud_scout.api.catalog import CatalogReads
+from fraud_buster.catalog.publication import publish_snapshot
+from fraud_buster.catalog.revisions import register_revision
+from fraud_buster.api.app import create_app
+from fraud_buster.api.catalog import CatalogReads
 from publication_fixture import build_publication
 
 
@@ -45,12 +45,12 @@ def api_env(db,api_publication,api_clean,signing_key,tmp_path):
     scope=api_publication['context']['count_input']['ledger']['scope']
     def token(**changes):
         now=datetime.now(timezone.utc)
-        claims={'iss':'https://identity.example.test','aud':'fraud-scout','sub':'fictional-analyst',
+        claims={'iss':'https://identity.example.test','aud':'fraud-buster','sub':'fictional-analyst',
                 'iat':now,'exp':now+timedelta(minutes=10),'roles':['analyst'],
                 'data_scopes':[{k:scope[k] for k in ('dataset','program','provider_role','cohort')}]}
         return jwt.encode(claims|changes,signing_key,algorithm='RS256',headers={'kid':'synthetic-key'})
     settings={'auth_mode':'oidc','bind':'127.0.0.1','oidc_issuer':'https://identity.example.test',
-              'oidc_audience':'fraud-scout','oidc_jwks_url':'https://identity.example.test/keys',
+              'oidc_audience':'fraud-buster','oidc_jwks_url':'https://identity.example.test/keys',
               'oidc_key_cache_seconds':60,'artifact_root':Path(api_publication['context']['artifact_root']),
               'query_timeout_seconds':60,'query_row_limit':10000,'query_output_limit_bytes':100*1024**2}
     services={'catalog':CatalogReads(db),'connection':db,'cursor_secret':b'synthetic-cursor-secret-32-bytes!!',

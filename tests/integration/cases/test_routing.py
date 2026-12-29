@@ -7,9 +7,9 @@ from threading import Barrier
 import psycopg
 import pytest
 
-from fraud_scout.automation.routing import route, inbox, respond
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden, StaleVersion
+from fraud_buster.automation.routing import route, inbox, respond
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden, StaleVersion
 from independent_fixture import authority_settings
 from test_worklist import actor, create, command, patch
 
@@ -131,7 +131,7 @@ def test_readiness_queue_rechecks_distinct_current_person(routed):
 
 def test_verified_capacity_and_private_review_tasks(routed):
     from uuid import uuid4
-    from fraud_scout.cases.independent import start_independent_review, submit_independent_review
+    from fraud_buster.cases.independent import start_independent_review, submit_independent_review
     e,s,(a,b,sup),admin = routed
     db=e['db']
     c=create(e,assignee='r1')
@@ -164,9 +164,9 @@ def test_verified_capacity_and_private_review_tasks(routed):
 
 def test_manual_assignment_and_export_cannot_bypass_policy(routed):
     from uuid import uuid4
-    from fraud_scout.cases.commands import apply_command
-    from fraud_scout.cases.exports import request_export
-    from fraud_scout.automation.routing import policy
+    from fraud_buster.cases.commands import apply_command
+    from fraud_buster.cases.exports import request_export
+    from fraud_buster.automation.routing import policy
     e,s,(a,b,sup),admin = routed
     c=create(e,unassigned=True)
     a['available']=False

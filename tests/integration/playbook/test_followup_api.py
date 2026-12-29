@@ -10,11 +10,11 @@ from api_fixture import api_clean, api_env, api_publication, signing_key
 from independent_fixture import authority_settings, qualified
 from provider_fixture import provider_input
 
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.independent import independent_review_view
-from fraud_scout.cases.provider_cases import create_provider_case, register_provider_dossier
-from fraud_scout.cases.service import get_case
-from fraud_scout.evidence.provider import build_provider_dossier
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.independent import independent_review_view
+from fraud_buster.cases.provider_cases import create_provider_case, register_provider_dossier
+from fraud_buster.cases.service import get_case
+from fraud_buster.evidence.provider import build_provider_dossier
 
 
 @pytest.fixture

@@ -6,13 +6,13 @@ import json
 import pytest
 from psycopg.types.json import Jsonb
 
-from fraud_scout.cases.exports import request_export, download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.cases.service import get_case, list_events
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict, StaleVersion
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.oig.adjudication import approved, history, receive
-from fraud_scout.oig.origin import intake
+from fraud_buster.cases.exports import request_export, download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.cases.service import get_case, list_events
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict, StaleVersion
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.oig.adjudication import approved, history, receive
+from fraud_buster.oig.origin import intake
 from independent_fixture import authority_settings
 from test_origin import command, EP, OP, RUN, SCOPES
 
@@ -207,7 +207,7 @@ def test_reloads_private_registry_and_checks_version_actor_and_checksum(db,tmp_p
 
 
 def test_receipt_requires_current_registry_for_human_reassessment(db,tmp_path):
-    from fraud_scout.automation.reassessment import resolve
+    from fraud_buster.automation.reassessment import resolve
 
     settings,cid,raw = prepare(db,tmp_path)
     body = offer(settings,raw | dict(ledger=ledger(LINE)))

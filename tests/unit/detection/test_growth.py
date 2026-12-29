@@ -10,14 +10,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.detection.growth import evaluate_growth
-from fraud_scout.detection.batch import evaluate_rule_snapshot
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.features.monthly import build_count_features
-from fraud_scout.quality.ledger import build_ledger
-from fraud_scout.quality.eligibility import evaluate_capability
-from fraud_scout.storage.artifacts import commit_artifact
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.detection.growth import evaluate_growth
+from fraud_buster.detection.batch import evaluate_rule_snapshot
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.features.monthly import build_count_features
+from fraud_buster.quality.ledger import build_ledger
+from fraud_buster.quality.eligibility import evaluate_capability
+from fraud_buster.storage.artifacts import commit_artifact
 
 RULE=resolve_rule('R001',{'implementation_commit':'c'*40})
 
@@ -157,7 +157,7 @@ def test_manifest_semantic_integrity(snapshot,mutation):
 ])
 def test_lineage_corruption_never_returns_partial_scan(snapshot,tmp_path,mutation):
     import json
-    from fraud_scout.contracts.identity import canonical_json
+    from fraud_buster.contracts.identity import canonical_json
     manifest,context=snapshot; changed=deepcopy(manifest); output=changed['outputs'][1]
     payload=json.loads(Path(urlparse(output['uri']).path).read_bytes()); mutation(payload)
     path=tmp_path/'changed.json'; path.write_bytes(canonical_json(payload))
@@ -167,8 +167,8 @@ def test_lineage_corruption_never_returns_partial_scan(snapshot,tmp_path,mutatio
 
 
 def test_blocked_count_capability_has_no_invented_denominator(snapshot):
-    from fraud_scout.contracts.identity import canonical_json
-    from fraud_scout.quality.eligibility import DecisionPolicy
+    from fraud_buster.contracts.identity import canonical_json
+    from fraud_buster.quality.eligibility import DecisionPolicy
     manifest,context=snapshot; changed=deepcopy(context)
     policy=DecisionPolicy.model_validate_json(canonical_json(context['capability']['policy_basis'])).model_dump()
     policy['expected_scope']['cohort']='different-cohort'
@@ -189,8 +189,8 @@ def test_seasonality_is_information_without_hidden_veto():
 
 
 def test_clean_and_blocked_records_retain_scoped_versioned_provenance(snapshot):
-    from fraud_scout.contracts.identity import canonical_json
-    from fraud_scout.quality.eligibility import DecisionPolicy
+    from fraud_buster.contracts.identity import canonical_json
+    from fraud_buster.quality.eligibility import DecisionPolicy
     manifest,context=snapshot; clean=deepcopy(context)
     clean['rule']=resolve_rule('R001',{'implementation_commit':'c'*40,'minimum_lines':1000})
     result=evaluate_rule_snapshot(manifest,clean)

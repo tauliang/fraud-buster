@@ -12,9 +12,9 @@ import time
 from psycopg.rows import dict_row
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.contracts.identity import canonical_id, canonical_json, input_fingerprint
-from fraud_scout.jobs.requests import accept_request
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.identity import canonical_id, canonical_json, input_fingerprint
+from fraud_buster.jobs.requests import accept_request
 
 
 def accepted(e, key='shared-analysis'):
@@ -31,7 +31,7 @@ def accepted(e, key='shared-analysis'):
 
 
 def test_missing_operator_mapping_blocks_accepted_request(api_env):
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env)
     result=work_once(api_env['db'],api_env['settings'],{'contract_version':1,'entries':[]})
     assert result['status']=='blocked'
@@ -43,7 +43,7 @@ def test_missing_operator_mapping_blocks_accepted_request(api_env):
 
 
 def reviewed(e, row, tmp_path):
-    from fraud_scout.operations.shared_analysis import mapping_key
+    from fraud_buster.operations.shared_analysis import mapping_key
     context=deepcopy(e['publication']['context'])
     run=context['batch_context']['feature_context']
     build=tmp_path/'shared-build';build.mkdir()
@@ -64,7 +64,7 @@ def reviewed(e, row, tmp_path):
 
 
 def test_operator_manifest_requires_exact_digest_and_entries(tmp_path):
-    from fraud_scout.operations.shared_analysis import load_operator_manifest
+    from fraud_buster.operations.shared_analysis import load_operator_manifest
     p=tmp_path/'operator.json';p.write_bytes(canonical_json({'contract_version':1,'entries':[]}))
     digest=hashlib.sha256(p.read_bytes()).hexdigest()
     assert load_operator_manifest(p,digest)['entries']==[]
@@ -76,8 +76,8 @@ def test_operator_manifest_requires_exact_digest_and_entries(tmp_path):
 
 
 def test_reviewed_inputs_cannot_change_accepted_scope_sources_or_rules(api_env,tmp_path):
-    from fraud_scout.jobs.reconcile import claim_recovery_attempt
-    from fraud_scout.operations.shared_analysis import prepare_request,load_operator_manifest
+    from fraud_buster.jobs.reconcile import claim_recovery_attempt
+    from fraud_buster.operations.shared_analysis import prepare_request,load_operator_manifest
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
     attempt=claim_recovery_attempt(api_env['db'],str(row['request_id']))
     prepared=prepare_request(row['resolved'],entry,attempt,settings)
@@ -98,7 +98,7 @@ def test_reviewed_inputs_cannot_change_accepted_scope_sources_or_rules(api_env,t
         elif altered=='foundation':bad['inputs']['foundation_checks']={'source':'failed'}
         elif altered=='inventory':bad['sources']=[]
         else:bad['sources'][0]['artifact']['root']=str(tmp_path)
-        from fraud_scout.contracts.errors import CapabilityBlocked
+        from fraud_buster.contracts.errors import CapabilityBlocked
         with pytest.raises((IntegrityFailure,ValueError,CapabilityBlocked)):
             prepare_request(row['resolved'],bad,attempt,settings)
     wrong=deepcopy(attempt);wrong['input_hash']='0'*64
@@ -108,9 +108,9 @@ def test_reviewed_inputs_cannot_change_accepted_scope_sources_or_rules(api_env,t
 
 
 def test_producer_closes_real_evidence_and_reuses_only_verified_receipt(api_env,tmp_path):
-    from fraud_scout.jobs.reconcile import claim_recovery_attempt
-    from fraud_scout.operations.shared_analysis import prepare_request,produce_completion,completion_path,shared_analysis_job
-    from fraud_scout.evidence.verify import recompute
+    from fraud_buster.jobs.reconcile import claim_recovery_attempt
+    from fraud_buster.operations.shared_analysis import prepare_request,produce_completion,completion_path,shared_analysis_job
+    from fraud_buster.evidence.verify import recompute
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
     attempt=claim_recovery_attempt(api_env['db'],str(row['request_id']))
     prepared=prepare_request(row['resolved'],entry,attempt,settings)
@@ -139,11 +139,11 @@ def test_actual_workspace_submission_publishes_once_and_preserves_channel(api_en
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import ModuleTarget
     from dagster._daemon.run_coordinator.queued_run_coordinator_daemon import QueuedRunCoordinatorDaemon
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
     before=api_env['db'].execute("SELECT snapshot_id FROM snapshot_channel WHERE channel_name='pilot'").fetchone()
     home=tmp_path/'dagster';home.mkdir()
-    target=ModuleTarget('fraud_scout.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
+    target=ModuleTarget('fraud_buster.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
     with DagsterInstance.local_temp(str(home)) as instance:
         with WorkspaceProcessContext(instance,target) as workspace:
             daemon=QueuedRunCoordinatorDaemon(interval_seconds=1)
@@ -168,10 +168,10 @@ def test_lost_submission_ack_reuses_queued_run_and_cancellation_prevents_publica
     from dagster import DagsterInstance, DagsterRunStatus
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import ModuleTarget
-    from fraud_scout.jobs.requests import cancel_request
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.jobs.requests import cancel_request
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
-    target=ModuleTarget('fraud_scout.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
+    target=ModuleTarget('fraud_buster.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
     home=tmp_path/'dagster';home.mkdir()
     with DagsterInstance.local_temp(str(home)) as instance:
         with WorkspaceProcessContext(instance,target) as workspace:
@@ -198,9 +198,9 @@ def test_removed_mapping_stops_existing_queued_executor_before_blocking(api_env,
     from dagster import DagsterInstance, DagsterRunStatus
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import ModuleTarget
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
-    target=ModuleTarget('fraud_scout.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
+    target=ModuleTarget('fraud_buster.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
     home=tmp_path/'dagster';home.mkdir()
     with DagsterInstance.local_temp(str(home)) as instance:
         with WorkspaceProcessContext(instance,target) as workspace:
@@ -214,9 +214,9 @@ def test_changed_descriptor_stops_queued_executor_and_records_conflict(api_env,t
     from dagster import DagsterInstance,DagsterRunStatus
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import ModuleTarget
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
-    target=ModuleTarget('fraud_scout.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
+    target=ModuleTarget('fraud_buster.operations.shared_analysis','defs',str(Path.cwd()),'shared-analysis')
     home=tmp_path/'dagster';home.mkdir()
     with DagsterInstance.local_temp(str(home)) as instance:
         with WorkspaceProcessContext(instance,target) as workspace:
@@ -229,8 +229,8 @@ def test_changed_descriptor_stops_queued_executor_and_records_conflict(api_env,t
 
 
 def test_terminal_cancellation_cannot_be_overwritten_by_input_block(api_env):
-    from fraud_scout.jobs.requests import cancel_request
-    from fraud_scout.operations.shared_analysis import _finish
+    from fraud_buster.jobs.requests import cancel_request
+    from fraud_buster.operations.shared_analysis import _finish
     row=accepted(api_env)
     actor={'sub':row['principal_id'],'roles':['administrator'],
            'data_scopes':[{k:api_env['scope'][k] for k in ('dataset','program','provider_role','cohort')}]}
@@ -240,8 +240,8 @@ def test_terminal_cancellation_cannot_be_overwritten_by_input_block(api_env):
 
 def test_expired_missing_executor_is_reconciled_before_another_writer(api_env,tmp_path):
     from dagster import DagsterInstance
-    from fraud_scout.jobs.reconcile import claim_recovery_attempt
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.jobs.reconcile import claim_recovery_attempt
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);entry,settings=reviewed(api_env,row,tmp_path)
     claim_recovery_attempt(api_env['db'],str(row['request_id']))
     api_env['db'].execute("UPDATE recovery_attempt SET lease_until=now()-interval '1 second' WHERE request_id=%s",(row['request_id'],))
@@ -252,8 +252,8 @@ def test_expired_missing_executor_is_reconciled_before_another_writer(api_env,tm
 
 
 def test_unknown_executor_cannot_be_declared_stopped_when_mapping_is_missing(api_env):
-    from fraud_scout.jobs.reconcile import claim_recovery_attempt
-    from fraud_scout.operations.shared_analysis import work_once
+    from fraud_buster.jobs.reconcile import claim_recovery_attempt
+    from fraud_buster.operations.shared_analysis import work_once
     row=accepted(api_env);claim_recovery_attempt(api_env['db'],str(row['request_id']))
     assert work_once(api_env['db'],api_env['settings'],{'contract_version':1,'entries':[]})['status']=='blocked_pending_executor'
     assert api_env['db'].execute('SELECT status FROM analysis_request WHERE request_id=%s',(row['request_id'],)).fetchone()[0]=='running'
@@ -262,7 +262,7 @@ def test_unknown_executor_cannot_be_declared_stopped_when_mapping_is_missing(api
 def test_service_loop_records_block_then_stops_without_losing_catalog(api_env):
     from contextlib import contextmanager
     from threading import Event,Timer
-    from fraud_scout.operations.shared_analysis import serve
+    from fraud_buster.operations.shared_analysis import serve
     row=accepted(api_env)
     @contextmanager
     def connection():yield api_env['db']
@@ -273,34 +273,34 @@ def test_service_loop_records_block_then_stops_without_losing_catalog(api_env):
 
 
 def test_optional_compose_retains_shared_boundary_and_requires_reviewed_file(tmp_path):
-    from fraud_scout.operations.host_paths import validate_host_roots
+    from fraud_buster.operations.host_paths import validate_host_roots
     deployment=tmp_path/'deploy';deployment.mkdir()
     for name in ('compose.yaml','compose.analysis.yaml'):
         shutil.copyfile(Path('deploy')/name,deployment/name)
-    (deployment/'shared.env').write_text('FRAUD_SCOUT_AUTH_MODE=oidc\n')
+    (deployment/'shared.env').write_text('FRAUD_BUSTER_AUTH_MODE=oidc\n')
     env=os.environ.copy()
-    for key,name in [('HHS_DATA_ROOT','raw'),('FRAUD_SCOUT_BUILD_HOST','build'),
-                     ('FRAUD_SCOUT_ARTIFACT_HOST','artifacts'),('FRAUD_SCOUT_DAGSTER_HOST','dagster'),
-                     ('FRAUD_SCOUT_SECRET_ROOT','secrets')]:
+    for key,name in [('HHS_DATA_ROOT','raw'),('FRAUD_BUSTER_BUILD_HOST','build'),
+                     ('FRAUD_BUSTER_ARTIFACT_HOST','artifacts'),('FRAUD_BUSTER_DAGSTER_HOST','dagster'),
+                     ('FRAUD_BUSTER_SECRET_ROOT','secrets')]:
         root=tmp_path/name;root.mkdir();env[key]=str(root)
     for name in ('postgres_password','database_url','cursor_secret','tls_certificate','tls_key'):
         (tmp_path/'secrets'/name).write_text('fictional-test-placeholder')
     manifest=tmp_path/'reviewed.json';manifest.write_text('{"contract_version":1,"entries":[]}')
-    env.update(FRAUD_SCOUT_PUBLIC_HOST='fictional.example.test',
-               FRAUD_SCOUT_ANALYSIS_MANIFEST_HOST=str(manifest),
-               FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
-               FRAUD_SCOUT_HOST_ROOTS_JSON=json.dumps(validate_host_roots(env)))
+    env.update(FRAUD_BUSTER_PUBLIC_HOST='fictional.example.test',
+               FRAUD_BUSTER_ANALYSIS_MANIFEST_HOST=str(manifest),
+               FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
+               FRAUD_BUSTER_HOST_ROOTS_JSON=json.dumps(validate_host_roots(env)))
     command=['docker','compose','-f',str(deployment/'compose.yaml'),'-f',str(deployment/'compose.analysis.yaml'),
              '--profile','shared-analysis','config','--format','json']
     result=subprocess.run(command,env=env,capture_output=True,text=True)
     assert result.returncode==0,result.stderr
     services=json.loads(result.stdout)['services'];worker=services['analysis-worker']
     assert not worker.get('ports') and set(worker['networks'])=={'private'}
-    assert worker['environment']['FRAUD_SCOUT_AUTH_MODE']=='oidc'
-    assert worker['command']==['python','-m','fraud_scout.operations.shared_analysis']
-    mount=next(v for v in worker['volumes'] if v['target']=='/srv/fraud_scout/reviewed-analysis.json')
+    assert worker['environment']['FRAUD_BUSTER_AUTH_MODE']=='oidc'
+    assert worker['command']==['python','-m','fraud_buster.operations.shared_analysis']
+    mount=next(v for v in worker['volumes'] if v['target']=='/srv/fraud_buster/reviewed-analysis.json')
     assert mount['read_only'] and mount['bind'].get('create_host_path',False) is False
-    assert 'fraud_scout.operations.shared_analysis' in services['user-code']['command']
-    del env['FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256']
+    assert 'fraud_buster.operations.shared_analysis' in services['user-code']['command']
+    del env['FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256']
     refused=subprocess.run(command,env=env,capture_output=True,text=True)
-    assert refused.returncode!=0 and 'FRAUD_SCOUT_ANALYSIS_MANIFEST_SHA256' in refused.stderr
+    assert refused.returncode!=0 and 'FRAUD_BUSTER_ANALYSIS_MANIFEST_SHA256' in refused.stderr

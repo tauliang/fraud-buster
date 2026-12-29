@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from fraud_scout.deep_dive.clinical import assess, sample, summarize
+from fraud_buster.deep_dive.clinical import assess, sample, summarize
 from tests.integration.deep_fixtures.clinical import notes, plan, rule
 from tests.integration.deep_fixtures.payments import claims, event
 from tests.integration.deep_fixtures.volume import growth

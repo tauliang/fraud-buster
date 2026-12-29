@@ -7,11 +7,11 @@ from uuid import uuid4
 import pytest
 
 from integration.deep_fixtures.registry import reference
-from fraud_scout.api.auth import principal
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict
-from fraud_scout.deep_dive.provider_context import timeline, documented_relationship
-from fraud_scout.deep_dive.registry import Reference
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.api.auth import principal
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict
+from fraud_buster.deep_dive.provider_context import timeline, documented_relationship
+from fraud_buster.deep_dive.registry import Reference
+from fraud_buster.deep_dive.source import SCOPE
 
 CASE = str(uuid4())
 ACTOR = principal(

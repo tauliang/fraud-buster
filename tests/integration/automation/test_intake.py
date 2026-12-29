@@ -1,8 +1,8 @@
 import pytest
-from fraud_scout.automation import intake
-from fraud_scout.automation.worker import tick
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation import intake
+from fraud_buster.automation.worker import tick
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden
 
 
 def test_intake(api_env, operator, policy):

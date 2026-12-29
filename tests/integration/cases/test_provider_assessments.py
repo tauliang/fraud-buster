@@ -3,11 +3,11 @@ from copy import deepcopy
 from uuid import uuid4
 import pytest
 from provider_fixture import provider_input
-from fraud_scout.evidence.provider import build_provider_dossier
-from fraud_scout.cases.provider_cases import register_provider_dossier,create_provider_case
-from fraud_scout.cases.commands import apply_command,basis
-from fraud_scout.cases.service import get_case,list_events
-from fraud_scout.contracts.errors import Forbidden,IntegrityFailure,StaleVersion
+from fraud_buster.evidence.provider import build_provider_dossier
+from fraud_buster.cases.provider_cases import register_provider_dossier,create_provider_case
+from fraud_buster.cases.commands import apply_command,basis
+from fraud_buster.cases.service import get_case,list_events
+from fraud_buster.contracts.errors import Forbidden,IntegrityFailure,StaleVersion
 from test_commands import actor
 from test_records import execute,upload
 
@@ -61,7 +61,7 @@ def test_assessment_and_changed_evidence_invalidate_approval_without_closing(api
 
 
 def test_corrupt_or_unlinked_citation_rejected_before_assessment(api_env,provider_input):
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
     e=api_env;c=reviewing(e,provider_input)
     with pytest.raises(ValueError):execute(e,c,'record_provider_assessment',**params(c,context_evidence_ids=['0'*64]))
     c=execute(e,c,'attach_supplement',**upload(e,b'Assessment citation'));s=c['supplements'][0];path=artifact_path(s['artifact']);original=path.read_bytes();path.chmod(0o600);path.write_bytes(b'corrupt')
@@ -73,7 +73,7 @@ def test_corrupt_or_unlinked_citation_rejected_before_assessment(api_env,provide
 
 
 def test_data_defect_is_a_distinct_discoverable_disposition(api_env,provider_input):
-    from fraud_scout.cases.worklist import list_cases
+    from fraud_buster.cases.worklist import list_cases
     e=api_env;c=reviewing(e,provider_input)
     body=dict(command_id=str(uuid4()),type='close',expected_version=c['version'],reason='Synthetic source defect',evidence_refs=[c['provider_refs'][0]['bundle_id']],parameters=dict(disposition='data_defect'))
     c=apply_command(e['db'],c['case_id'],actor(e),body)
@@ -84,8 +84,8 @@ def test_data_defect_is_a_distinct_discoverable_disposition(api_env,provider_inp
 def test_baseline_only_supplement_relation_is_recorded_by_api_and_frozen_in_export(api_env,provider_input):
     import json
     from pathlib import Path
-    from fraud_scout.cases.exports import request_export,download_export
-    from fraud_scout.cases.export_worker import run_export
+    from fraud_buster.cases.exports import request_export,download_export
+    from fraud_buster.cases.export_worker import run_export
     e=api_env;c=reviewing(e,provider_input);original=deepcopy(c['provider_refs'])
     supplement=upload(e,b'Synthetic baseline observation context')
     supplement.update(effective_start='2018-10-31',effective_end=None,applicability_scope=dict(npi='1234567893',provider_role='billing',program='Medicaid',state=None,service='A0001',observation_start='2018-02-01',observation_end='2018-04-30'))

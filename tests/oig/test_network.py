@@ -1,7 +1,7 @@
 import json
 import duckdb
 import pytest
-from fraud_scout.oig.network import run
+from fraud_buster.oig.network import run
 
 
 A, B, C = "1234567893", "1000000004", "1999999984"

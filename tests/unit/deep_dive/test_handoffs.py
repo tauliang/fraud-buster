@@ -4,8 +4,8 @@ from copy import deepcopy
 import pytest
 from integration.deep_fixtures.handoffs import handoff_payload
 
-from fraud_scout.deep_dive.handoffs import trace_handoffs
-from fraud_scout.deep_dive.registry import draft_requests
+from fraud_buster.deep_dive.handoffs import trace_handoffs
+from fraud_buster.deep_dive.registry import draft_requests
 
 
 def test_public_only_stops_before_identification_and_sending():

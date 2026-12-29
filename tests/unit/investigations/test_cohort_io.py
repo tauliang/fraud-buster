@@ -3,8 +3,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.investigations.cohort_io import family_sources
-from fraud_scout.investigations.io import store
+from fraud_buster.investigations.cohort_io import family_sources
+from fraud_buster.investigations.io import store
 
 
 @pytest.fixture

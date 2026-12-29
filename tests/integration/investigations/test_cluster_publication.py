@@ -4,13 +4,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from investigation_fixture import build_investigation_chain
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.evidence import package_clusters, verify_cluster_bundle, verify_pinned_cluster
-from fraud_scout.investigations.publication import publish_clusters
-from fraud_scout.investigations.io import artifacts, load_json, store, store_json
-from fraud_scout.storage.mounts import artifact_path
-from fraud_scout.contracts.errors import StaleVersion
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.evidence import package_clusters, verify_cluster_bundle, verify_pinned_cluster
+from fraud_buster.investigations.publication import publish_clusters
+from fraud_buster.investigations.io import artifacts, load_json, store, store_json
+from fraud_buster.storage.mounts import artifact_path
+from fraud_buster.contracts.errors import StaleVersion
 
 
 def package(chain):
@@ -162,9 +162,9 @@ def test_rehashed_lineage_must_bind_exact_predecessors(investigation_chain, chan
 
 def test_verified_population_and_feature_adoption_is_valid_dossier_lineage(investigation_chain, monkeypatch):
     import subprocess
-    from fraud_scout.investigations.lineage import require_predecessors
-    from fraud_scout.investigations.protocol import adopt_features, adopt_population, freeze_protocol
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.lineage import require_predecessors
+    from fraud_buster.investigations.protocol import adopt_features, adopt_population, freeze_protocol
+    from fraud_buster.investigations.references import qualify_references
 
     e, inputs, _, _ = investigation_chain
     source = {item['stage']: item for item in inputs}
@@ -266,7 +266,7 @@ def test_rehashed_row_map_is_checked_against_publisher_and_frozen_feature_facts(
 
 
 def test_publication_is_atomic_and_idempotent(db,investigation_chain,monkeypatch):
-    import fraud_scout.investigations.publication as pub
+    import fraud_buster.investigations.publication as pub
     packages=package(investigation_chain)
     assert packages['state']=='complete',packages
     first=publish_clusters(db,packages,'test',0)
@@ -305,12 +305,12 @@ def test_retention_records_all_dependencies(db,investigation_chain):
     p=package(investigation_chain);result=publish_clusters(db,p,'test',0)
     assert db.execute('SELECT count(*) FROM investigation_dependency').fetchone()[0]>10
     assert result['payload']['cluster_snapshot_ids']
-    from fraud_scout.storage.retention import REFERENCES
+    from fraud_buster.storage.retention import REFERENCES
     assert 'investigation_dependency' in REFERENCES and 'case_cluster_pin' in REFERENCES
 
 
 def test_publication_rejects_invalid_stage_channel_and_unverified_bundle(db,investigation_chain,monkeypatch):
-    import fraud_scout.investigations.publication as pub
+    import fraud_buster.investigations.publication as pub
     p=package(investigation_chain)
     with pytest.raises(ValueError,match='Complete packages'):publish_clusters(db,investigation_chain[0]['protocol'],'test',0)
     with pytest.raises(ValueError,match='Invalid channel'):publish_clusters(db,p,' bad',0)
@@ -321,7 +321,7 @@ def test_publication_rejects_invalid_stage_channel_and_unverified_bundle(db,inve
 
 @pytest.mark.parametrize('change', ('other_bundle_lineage', 'other_package_input'))
 def test_publication_binds_packages_and_bundles_to_the_same_lineage(db, investigation_chain, change):
-    from fraud_scout.investigations.evaluation import evaluate_campaign
+    from fraud_buster.investigations.evaluation import evaluate_campaign
 
     e, inputs, assessments, _ = investigation_chain
     protocol, settings = e['protocol'], e['settings']

@@ -4,7 +4,7 @@ import pytest
 
 
 def test_storage_initialization_is_private_idempotent_and_refuses_aliases(tmp_path):
-    module=importlib.import_module('fraud_scout.operations.bootstrap')
+    module=importlib.import_module('fraud_buster.operations.bootstrap')
     roots={name:tmp_path/name for name in ('raw','build','artifacts','secrets')}
     module.initialize_storage(roots,owner=None)
     before=(roots['secrets']/'identity'/'signing_key').read_bytes()
@@ -18,7 +18,7 @@ def test_storage_initialization_is_private_idempotent_and_refuses_aliases(tmp_pa
 
 def test_storage_owner_and_private_secret_permission_validation(tmp_path):
     import os
-    from fraud_scout.operations.bootstrap import initialize_storage,initialize_secrets
+    from fraud_buster.operations.bootstrap import initialize_storage,initialize_secrets
     roots={name:tmp_path/name for name in ('raw','build','artifacts','secrets')}
     initialize_storage(roots,owner=(os.getuid(),os.getgid()))
     assert (roots['secrets']/'identity').stat().st_uid==os.getuid()
@@ -29,7 +29,7 @@ def test_storage_owner_and_private_secret_permission_validation(tmp_path):
 
 def test_initializer_command_prepares_only_declared_volumes(tmp_path):
     import os
-    from fraud_scout.operations.bootstrap import main
+    from fraud_buster.operations.bootstrap import main
     roots={name:tmp_path/name for name in ('raw','build','artifacts','secrets')}
     main(['init-storage'],roots=roots,owner=(os.getuid(),os.getgid()))
     assert (roots['secrets']/'identity'/'complete').read_text()=='1'

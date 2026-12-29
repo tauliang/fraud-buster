@@ -1,7 +1,7 @@
 import pytest
-from fraud_scout.automation import surveillance as watch
-from fraud_scout.catalog.publication import publish_snapshot
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation import surveillance as watch
+from fraud_buster.catalog.publication import publish_snapshot
+from fraud_buster.contracts.errors import Forbidden
 
 
 def test_watch(api_env, operator, policy, monkeypatch):
@@ -44,11 +44,11 @@ def test_changed_month():
 def test_job(api_env, operator, policy, tmp_path, monkeypatch):
     import json
     import contextlib
-    from fraud_scout.automation import worker
+    from fraud_buster.automation import worker
     config=tmp_path/'watch.json'
     config.write_text(json.dumps({'actor':operator,'settings':policy}))
-    monkeypatch.setenv('FRAUD_SCOUT_WATCH_FILE',str(config))
-    monkeypatch.setenv('FRAUD_SCOUT_DATABASE_URL','test')
+    monkeypatch.setenv('FRAUD_BUSTER_WATCH_FILE',str(config))
+    monkeypatch.setenv('FRAUD_BUSTER_DATABASE_URL','test')
     monkeypatch.setattr(worker.psycopg,'connect',lambda *a,**kw:contextlib.nullcontext(api_env['db']))
     worker.main()
     config.write_text(json.dumps({'actor':operator,'settings':policy|{'channel':'other','approved_channels':['other']}}))

@@ -2,10 +2,10 @@ from copy import deepcopy
 
 import pytest
 from provider_fixture import provider_input as provider_input
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.evidence import provider
-from fraud_scout.playbook import attribution as a
-from fraud_scout.playbook.exhibits import timeline
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.evidence import provider
+from fraud_buster.playbook import attribution as a
+from fraud_buster.playbook.exhibits import timeline
 
 
 def cells(i, pairs):
@@ -126,7 +126,7 @@ def test_independently_reproduce_old_and_new_dossiers(provider_input, monkeypatc
 
 
 def test_first_window_replay_and_gaps(tmp_path, monkeypatch):
-    from fraud_scout.playbook import verify as v
+    from fraud_buster.playbook import verify as v
     import pyarrow as pa
     import pyarrow.parquet as pq
 

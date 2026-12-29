@@ -6,14 +6,14 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fraud_scout.cases.provider_cases import (
+from fraud_buster.cases.provider_cases import (
     create_provider_case,
     register_provider_dossier,
 )
-from fraud_scout.curation.common import npi
-from fraud_scout.deep_dive import source
-from fraud_scout.detection.growth import month_index, month_name
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.curation.common import npi
+from fraud_buster.deep_dive import source
+from fraud_buster.detection.growth import month_index, month_name
+from fraud_buster.detection.registry import resolve_rule
 
 
 def identifier(i):
@@ -96,7 +96,7 @@ def seed_episode(connection, actor, settings, *, related=False):
     )
     register_provider_dossier(connection, actor, bundle, settings)
     if related:
-        from fraud_scout.deep_dive.comparison import publish
+        from fraud_buster.deep_dive.comparison import publish
 
         publish(connection, actor, settings, bundle)
     return create_provider_case(

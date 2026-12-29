@@ -1,6 +1,6 @@
 """Independent simulations only. These small ledgers do not represent HHS patients."""
 
-from fraud_scout.deep_dive.payments import MONTHS
+from fraud_buster.deep_dive.payments import MONTHS
 
 
 def event(sequence, kind, cents=0, units=0, decided_on='2023-03-01'):

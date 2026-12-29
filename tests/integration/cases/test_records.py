@@ -6,13 +6,13 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 import pytest
-from fraud_scout.cases.commands import apply_command, basis
-from fraud_scout.cases.service import get_case, list_events
-from fraud_scout.cases.worklist import list_cases, related_cases
-from fraud_scout.cases.exports import request_export, download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure, StaleVersion
-from fraud_scout.features.monthly import artifact_path
+from fraud_buster.cases.commands import apply_command, basis
+from fraud_buster.cases.service import get_case, list_events
+from fraud_buster.cases.worklist import list_cases, related_cases
+from fraud_buster.cases.exports import request_export, download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure, StaleVersion
+from fraud_buster.features.monthly import artifact_path
 from test_commands import actor, new_case, ready
 
 
@@ -82,7 +82,7 @@ def test_scope_admission_download_worklist_and_export_authorization(api_env):
 
 
 def test_material_and_administrative_changes_and_legacy_hash(api_env):
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.contracts.identity import canonical_id
     e=api_env;c=ready(e)
     assert basis(c,'Same',[])==canonical_id('case_readiness',dict(signals=c['signals'],material_assertions=c['notes'],requested_conclusion='Same',evidence_refs=[]))
     c=request(e,c);assert c['readiness'] is None and c['state']=='in_review'
@@ -172,8 +172,8 @@ def test_metadata_dates_conflicts_and_optional_url(api_env,change):
 
 
 def test_byte_ceiling_trusted_storage_and_duplicate_admission(api_env):
-    from fraud_scout.cases.records import supplement_limit
-    from fraud_scout.contracts.errors import IdempotencyConflict
+    from fraud_buster.cases.records import supplement_limit
+    from fraud_buster.contracts.errors import IdempotencyConflict
     e=api_env;c=new_case(e)
     for value in [True,0,10*1024**2+1]:
         with pytest.raises(ValueError):supplement_limit(dict(supplement_max_bytes=value))
@@ -196,14 +196,14 @@ def test_byte_ceiling_trusted_storage_and_duplicate_admission(api_env):
 
 @pytest.mark.parametrize('mutation',['metadata','qualification','oversized','missing','same-size','uri'])
 def test_pinned_metadata_and_binary_tamper_fail_explicitly(api_env,mutation):
-    from fraud_scout.cases.records import supplement_bytes
+    from fraud_buster.cases.records import supplement_bytes
     e=api_env;c=execute(e,new_case(e),'attach_supplement',**upload(e));item=deepcopy(c['supplements'][0]);path=artifact_path(item['artifact']);original=path.read_bytes()
     try:
         if mutation=='metadata':item['title']='Changed title'
         elif mutation=='qualification':item['qualification']='qualified'
         elif mutation=='oversized':item['artifact']['bytes']=10*1024**2+1
         elif mutation=='uri':
-            from fraud_scout.contracts.identity import canonical_id
+            from fraud_buster.contracts.identity import canonical_id
             item['artifact']['uri']='file:///etc/passwd';item['supplement_id']=canonical_id('case_supplement',{k:v for k,v in item.items() if k!='supplement_id'})
         elif mutation=='missing':path.unlink()
         else:path.chmod(0o644);path.write_bytes(b'X'*len(original))
@@ -215,8 +215,8 @@ def test_pinned_metadata_and_binary_tamper_fail_explicitly(api_env,mutation):
 
 @pytest.mark.parametrize('supplements',[None,{},[{}],[dict(required_scopes=[])],[dict(required_scopes=[{}])],[dict(required_scopes=[dict(dataset='hcpcs',program='Medicaid',provider_role='billing',cohort='')])]])
 def test_sql_and_python_scope_validation_both_fail_closed(api_env,supplements):
-    from fraud_scout.cases.service import authorize
-    from fraud_scout.api.auth import principal
+    from fraud_buster.cases.service import authorize
+    from fraud_buster.api.auth import principal
     from psycopg.types.json import Jsonb
     e=api_env;c=new_case(e);c['supplements']=supplements
     with pytest.raises(Forbidden):authorize(principal(actor(e)),c)
@@ -274,8 +274,8 @@ def test_request_updates_serialize_and_preserve_retry(api_env):
 
 def test_json_projection_retains_supplement_artifacts_from_gc(api_env,tmp_path):
     from datetime import datetime,timedelta,timezone
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.storage.retention import garbage_collection_candidates,delete_staging_candidate
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.storage.retention import garbage_collection_candidates,delete_staging_candidate
     e=api_env;root=tmp_path/'staging';root.mkdir();path=root/'pending';content=b'Unique retained supplemental source';path.write_bytes(content);digest=hashlib.sha256(content).hexdigest();run=str(uuid4());identity=canonical_id('staging_object',dict(uri=path.as_uri(),hash=digest))
     e['db'].execute("INSERT INTO pipeline_run(run_id,fingerprint,attempt,resolved_inputs,stage,status) VALUES (%s,%s,1,'{}','failed','failed')",(run,canonical_id('fixture_run',dict(run=run))))
     e['db'].execute('INSERT INTO staging_object(object_id,run_id,uri,content_hash,bytes,created_at) VALUES (%s,%s,%s,%s,%s,%s)',(identity,run,path.as_uri(),digest,len(content),datetime.now(timezone.utc)-timedelta(days=8)))
@@ -296,8 +296,8 @@ def test_each_additional_supplement_changes_the_material_basis(api_env):
 
 @pytest.mark.parametrize('item',[None,1,'malformed'])
 def test_nonobject_supplement_scope_fails_as_forbidden(api_env,item):
-    from fraud_scout.cases.service import authorize
-    from fraud_scout.api.auth import principal
+    from fraud_buster.cases.service import authorize
+    from fraud_buster.api.auth import principal
     from psycopg.types.json import Jsonb
     e=api_env;c=new_case(e);c['supplements']=[item]
     with pytest.raises(Forbidden):authorize(principal(actor(e)),c)

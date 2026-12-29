@@ -1,9 +1,9 @@
 import pytest
-from fraud_scout.oig import drafts, packet, requests, release
-from fraud_scout.contracts.errors import Forbidden, StaleVersion
+from fraud_buster.oig import drafts, packet, requests, release
+from fraud_buster.contracts.errors import Forbidden, StaleVersion
 from test_packet import bundle, operator
 from test_origin import command
-from fraud_scout.cases.service import get_case
+from fraud_buster.cases.service import get_case
 
 
 def test_slot(db, bundle):

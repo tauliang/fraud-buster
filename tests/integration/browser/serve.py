@@ -3,19 +3,19 @@ from pathlib import Path
 from uuid import uuid4
 import uvicorn
 from fastapi import Request
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.service import get_case
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.jobs.query_worker import run_query
-from fraud_scout.catalog.publication import publish_snapshot
-from fraud_scout.features.monthly import artifact_path
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.service import get_case
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.jobs.query_worker import run_query
+from fraud_buster.catalog.publication import publish_snapshot
+from fraud_buster.features.monthly import artifact_path
 
 
 def neutral_control(e, chain):
     """Admit a known, unflagged nine-month fixture through the actual case intake."""
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.detection.registry import resolve_rule
-    from fraud_scout.playbook.review_packets import admit_observation
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.detection.registry import resolve_rule
+    from fraud_buster.playbook.review_packets import admit_observation
 
     env = chain[0]
     cfg = env['protocol']['payload']['config']
@@ -40,14 +40,14 @@ def neutral_control(e, chain):
 def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     e=api_env;app=e['app']
     # These are synthetic source cells and attestation fixtures, never live people.
-    from fraud_scout.evidence.provider import build_provider_dossier
-    from fraud_scout.cases.provider_cases import register_provider_dossier
+    from fraud_buster.evidence.provider import build_provider_dossier
+    from fraud_buster.cases.provider_cases import register_provider_dossier
     from independent_fixture import authority_settings
     native_input=provider_input|dict(artifact_root=e['settings']['artifact_root'])
     e['settings'].update(authority_settings(e['settings'],tmp_path/'synthetic-review-authority.json'))
     e['settings']['provider_source_roots']=[provider_input['source']['root']]
     native_bundle=build_provider_dossier(**native_input,include_exhibits=True)
-    from fraud_scout.playbook.drafts import Trial
+    from fraud_buster.playbook.drafts import Trial
     e['services']['draft_trial'] = Trial({native_bundle['bundle_id']: 'synthetic'})
     native_actor=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[provider_input['scope']])
     register_provider_dossier(e['db'],native_actor,native_bundle,e['settings'])
@@ -62,7 +62,7 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     graph=runpy.run_path('tests/integration/queries/test_neighborhood.py')['graph_fixture'](e['db'],tmp_path/'graph',105)
     graph_scopes=[scope.model_dump() for scope in graph['actor'].data_scopes]
     from tests.integration.linkage.test_review import sample
-    from fraud_scout.linkage.review import register_link_proposal
+    from fraud_buster.linkage.review import register_link_proposal
     link_root=tmp_path/'links';link_root.mkdir()
     proposal,_,operator,_,_=sample(link_root,e['scope'])
     register_link_proposal(e['db'],operator,proposal)
@@ -70,9 +70,9 @@ def test_browser_server(api_env,tmp_path,investigation_chain,provider_input):
     cluster_snapshot,cluster_actor=cluster_setup(e['db'],investigation_chain)
     observation_case=neutral_control(e,investigation_chain)
     from deep_fixtures.demo import seed_demo
-    from fraud_scout.deep_dive.source import SCOPE
+    from fraud_buster.deep_dive.source import SCOPE
     deep_case = seed_demo(e, tmp_path)
-    from fraud_scout.automation.replay import prepare_episode
+    from fraud_buster.automation.replay import prepare_episode
     prepare_episode(e['db'],deep_case,dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[SCOPE]),
                     None,e['settings'])
 

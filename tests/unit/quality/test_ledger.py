@@ -3,8 +3,8 @@ from datetime import date
 
 import pytest
 
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.quality.ledger import build_ledger
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.quality.ledger import build_ledger
 
 REVISION = 'a'*64
 POLICY = {'version': 'fixture-v1', 'scope': {'dataset':'hcpcs', 'program':'Medicaid',

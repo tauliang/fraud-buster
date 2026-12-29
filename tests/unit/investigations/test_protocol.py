@@ -13,7 +13,7 @@ def inputs(tmp_path):
 
 
 def test_protocol_rejects_unknown_fields_and_unsafe_paths(tmp_path):
-    from fraud_scout.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.protocol import freeze_protocol
     cfg,settings=inputs(tmp_path)
     with pytest.raises(ValueError):freeze_protocol(cfg|{'invented':True},settings)
     with pytest.raises(ValueError):freeze_protocol(cfg,settings|{'artifact_root':settings['raw_root']})
@@ -23,8 +23,8 @@ def test_protocol_rejects_unknown_fields_and_unsafe_paths(tmp_path):
 
 
 def test_policy_change_changes_protocol_id(tmp_path):
-    from fraud_scout.investigations.protocol import freeze_protocol,public_summary
-    from fraud_scout.investigations.contracts import validate_manifest
+    from fraud_buster.investigations.protocol import freeze_protocol,public_summary
+    from fraud_buster.investigations.contracts import validate_manifest
     cfg,settings=inputs(tmp_path)
     result=freeze_protocol(cfg,settings)
     assert result==freeze_protocol(cfg,settings)
@@ -37,14 +37,14 @@ def test_policy_change_changes_protocol_id(tmp_path):
 
 @pytest.mark.parametrize('patch',[{'seed':-1},{'max_training_rows':0},{'feature_limit':25},{'sources':[]},{'references':[]}])
 def test_invalid_partition_or_model_budget_is_rejected(tmp_path,patch):
-    from fraud_scout.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.protocol import freeze_protocol
     cfg,settings=inputs(tmp_path)
     with pytest.raises(ValueError):freeze_protocol(cfg|patch,settings)
 
 
 def test_closed_stage_payloads_and_incomplete_coverage_are_rejected(tmp_path):
-    from fraud_scout.investigations.protocol import freeze_protocol
-    from fraud_scout.investigations.contracts import validate_manifest,make_manifest
+    from fraud_buster.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.contracts import validate_manifest,make_manifest
     cfg,settings=inputs(tmp_path);protocol=freeze_protocol(cfg,settings)
     with pytest.raises(ValueError):make_manifest('qualified',protocol,{}, {'input_rows':2,'selected_rows':1})
     with pytest.raises(ValueError):make_manifest('similarity',protocol,{'anything':[]})

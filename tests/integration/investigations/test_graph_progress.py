@@ -7,15 +7,15 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from fraud_scout.investigations import (
+from fraud_buster.investigations import (
     graph_progress as progress,
     graph_replay as replay,
 )
-from fraud_scout.investigations.campaign import run_investigation
-from fraud_scout.investigations.communities import discover_communities, observed_graph
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import load_json, store_json
-from fraud_scout.investigations.selections import selection_cohorts
+from fraud_buster.investigations.campaign import run_investigation
+from fraud_buster.investigations.communities import discover_communities, observed_graph
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import load_json, store_json
+from fraud_buster.investigations.selections import selection_cohorts
 from test_communities import graph_inputs
 
 

@@ -1,7 +1,7 @@
 """The protected payment endpoint rechecks approval, assignment and payer support."""
-from fraud_scout.api import payment_routes
-from fraud_scout.api.auth import Authenticator
-from fraud_scout.deep_dive.registry import Reference
+from fraud_buster.api import payment_routes
+from fraud_buster.api.auth import Authenticator
+from fraud_buster.deep_dive.registry import Reference
 from deep_fixtures.client import auth, publish, receive
 from deep_fixtures.paired import paired_reference
 

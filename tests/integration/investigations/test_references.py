@@ -1,8 +1,8 @@
 import hashlib,json
 from pathlib import Path
 import pytest
-from fraud_scout.investigations.io import load_json
-from fraud_scout.investigations.protocol import freeze_protocol
+from fraud_buster.investigations.io import load_json
+from fraud_buster.investigations.protocol import freeze_protocol
 
 
 def prepared(e,records,kind='exclusion',known_at='2010-01-01'):
@@ -18,7 +18,7 @@ def fact(**kw):
 
 
 def test_exclusion_history_does_not_become_blanket_medicaid_ban(investigation_env):
-    from fraud_scout.investigations.references import qualify_references,interval_context
+    from fraud_buster.investigations.references import qualify_references,interval_context
     e=investigation_env;p=prepared(e,[fact(),fact(program='Medicare',start='2026-01-01',end=None)])
     refs=qualify_references(p,e['settings']);facts=load_json(refs['payload']['interval_facts'][0])
     assert interval_context(facts,'1234567893','billing','2018-06','2019-01-01')['status']=='known_overlap'
@@ -28,7 +28,7 @@ def test_exclusion_history_does_not_become_blanket_medicaid_ban(investigation_en
 
 
 def test_reference_join_conserves_source_rows(investigation_env):
-    from fraud_scout.investigations.references import qualify_references,reconcile_rows
+    from fraud_buster.investigations.references import qualify_references,reconcile_rows
     e=investigation_env;refs=qualify_references(prepared(e,[fact(),fact()]),e['settings'])
     facts=load_json(refs['payload']['interval_facts'][0])
     rows=[{'billing_npi':'1234567893','service_month':'2018-06'},{'billing_npi':'1234567893','service_month':'2018-07'}]
@@ -37,7 +37,7 @@ def test_reference_join_conserves_source_rows(investigation_env):
 
 
 def test_case_without_verified_identity_is_not_a_positive_label(investigation_env):
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.references import qualify_references
     e=investigation_env;p=prepared(e,[{'id':'case1','npi':'1234567893','disposition':'convicted','identity_basis':'similar_name'},
                                      {'id':'case2','npi':'1234567893','disposition':'charged','identity_basis':'exact_npi'}],kind='case')
     refs=qualify_references(p,e['settings']);cases=load_json(refs['payload']['case_benchmark'][0])
@@ -46,7 +46,7 @@ def test_case_without_verified_identity_is_not_a_positive_label(investigation_en
 
 
 def test_known_at_blocks_historical_leakage(investigation_env):
-    from fraud_scout.investigations.references import qualify_references,interval_context
+    from fraud_buster.investigations.references import qualify_references,interval_context
     e=investigation_env;refs=qualify_references(prepared(e,[fact()],known_at='2026-01-01'),e['settings'])
     facts=load_json(refs['payload']['interval_facts'][0])
     assert interval_context(facts,'1234567893','billing','2018-06','2019-01-01')['status']=='unknown'
@@ -54,7 +54,7 @@ def test_known_at_blocks_historical_leakage(investigation_env):
 
 
 def test_waivers_boundaries_bad_identities_and_changed_files_are_explicit(investigation_env):
-    from fraud_scout.investigations.references import qualify_references,interval_context
+    from fraud_buster.investigations.references import qualify_references,interval_context
     e=investigation_env;p=prepared(e,[fact(start='2018-06-15'),fact(npi='bad'),fact(npi='1000000004',waiver=True)])
     refs=qualify_references(p,e['settings']);facts=load_json(refs['payload']['interval_facts'][0])
     assert interval_context(facts,'1234567893','billing','2018-06','2019-01-01')['status']=='boundary_ambiguous'
@@ -64,7 +64,7 @@ def test_waivers_boundaries_bad_identities_and_changed_files_are_explicit(invest
 
 
 def test_official_oig_csv_is_pinned_and_missing_identifiers_are_counted(investigation_env):
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.references import qualify_references
     e=investigation_env;path=Path(e['settings']['reference_root'])/'oig.csv'
     path.write_text('NPI,EXCLDATE,REINDATE,WAIVERDATE,BUSNAME,EXCLTYPE\n1234567893,20170101,,,Test Entity,1128a1\n,20170101,,,Unknown,1128a1\n')
     cfg=e['protocol']['payload']['config'].copy();cfg['references']=[{'kind':'exclusion','filename':path.name,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'known_at':'2026-10-20','source_url':'https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv'}]
@@ -76,10 +76,10 @@ def test_official_oig_csv_is_pinned_and_missing_identifiers_are_counted(investig
 
 
 def test_case_split_is_global_across_reference_files(investigation_env):
-    from fraud_scout.investigations.references import qualify_references
-    from fraud_scout.investigations.io import store
-    from fraud_scout.curation.common import npi
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.investigations.references import qualify_references
+    from fraud_buster.investigations.io import store
+    from fraud_buster.curation.common import npi
+    from fraud_buster.contracts.identity import canonical_id
     e=investigation_env;s=e['settings'];cfg=e['protocol']['payload']['config'].copy()
     identities=[str(i) for i in range(1000000000,1000000200) if npi(str(i))[1]=='structurally_valid'][:12]
     ordered=sorted(identities,key=lambda v:canonical_id('benchmark_split',dict(npi=v,seed=cfg['seed'])))
@@ -101,10 +101,10 @@ def test_case_split_is_global_across_reference_files(investigation_env):
 
 
 def test_future_case_cannot_change_present_frozen_split(investigation_env):
-    from fraud_scout.investigations.references import qualify_references
-    from fraud_scout.investigations.io import store
-    from fraud_scout.curation.common import npi
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.investigations.references import qualify_references
+    from fraud_buster.investigations.io import store
+    from fraud_buster.curation.common import npi
+    from fraud_buster.contracts.identity import canonical_id
     e=investigation_env;s=e['settings'];cfg=e['protocol']['payload']['config'].copy()
     ids=[str(i) for i in range(1000000000,1000000200) if npi(str(i))[1]=='structurally_valid'][:12]
     ids=sorted(ids,key=lambda n:canonical_id('benchmark_split',dict(npi=n,seed=cfg['seed'])))
@@ -128,12 +128,12 @@ def install_synthetic_curator(e, monkeypatch):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     e['synthetic_curator'] = curator = Ed25519PrivateKey.generate()
-    monkeypatch.setenv('FRAUD_SCOUT_REFERENCE_CURATOR_PUBLIC_KEY', curator.public_key().public_bytes(
+    monkeypatch.setenv('FRAUD_BUSTER_REFERENCE_CURATOR_PUBLIC_KEY', curator.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
 
 
 def organization_record(e, left, right, *, relationship='common_ownership', status='documented', **patch):
-    from fraud_scout.investigations.io import store
+    from fraud_buster.investigations.io import store
 
     label = relationship.replace('_', ' ')
     if status == 'disputed':
@@ -153,8 +153,8 @@ def organization_record(e, left, right, *, relationship='common_ownership', stat
 
 def organization_spec(e, records, *, known_at='2019-03-01', name='organizations.json', sign=True,
                       source_url='https://www.justice.gov/opa/pr/synthetic-organization-fixture'):
-    from fraud_scout.contracts.identity import canonical_json
-    from fraud_scout.investigations.entity_groups import ownership_attestation_payload
+    from fraud_buster.contracts.identity import canonical_json
+    from fraud_buster.investigations.entity_groups import ownership_attestation_payload
 
     if sign:
         curator = e['synthetic_curator']
@@ -169,10 +169,10 @@ def organization_spec(e, records, *, known_at='2019-03-01', name='organizations.
 
 
 def test_documented_related_npis_stay_together_in_global_benchmark(investigation_env, monkeypatch):
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.curation.common import npi
-    from fraud_scout.investigations.io import store
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.curation.common import npi
+    from fraud_buster.investigations.io import store
+    from fraud_buster.investigations.references import qualify_references
 
     e = investigation_env
     install_synthetic_curator(e, monkeypatch)
@@ -211,7 +211,7 @@ def test_documented_related_npis_stay_together_in_global_benchmark(investigation
 
 
 def test_only_supported_dated_ownership_evidence_forms_groups(investigation_env, monkeypatch):
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.references import qualify_references
 
     e = investigation_env
     install_synthetic_curator(e, monkeypatch)
@@ -243,12 +243,12 @@ def test_only_supported_dated_ownership_evidence_forms_groups(investigation_env,
 
 
 def test_scoring_requires_group_artifact_to_match_pinned_reference_evidence(investigation_env, monkeypatch):
-    from fraud_scout.investigations.contracts import make_manifest
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.entity_groups import feature_grouping
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.io import store_json
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.contracts import make_manifest
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.entity_groups import feature_grouping
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.io import store_json
+    from fraud_buster.investigations.references import qualify_references
     e = investigation_env
     install_synthetic_curator(e, monkeypatch)
     settings = e['settings']
@@ -272,12 +272,12 @@ def test_scoring_requires_group_artifact_to_match_pinned_reference_evidence(inve
 def test_adopted_features_resolve_original_pinned_grouping(investigation_env, monkeypatch, group_producer):
     import subprocess
 
-    from fraud_scout.investigations.contracts import make_manifest
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.entity_groups import feature_grouping
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.protocol import adopt_features, adopt_population
-    from fraud_scout.investigations.references import qualify_references
+    from fraud_buster.investigations.contracts import make_manifest
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.entity_groups import feature_grouping
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.protocol import adopt_features, adopt_population
+    from fraud_buster.investigations.references import qualify_references
 
     e = investigation_env
     install_synthetic_curator(e, monkeypatch)

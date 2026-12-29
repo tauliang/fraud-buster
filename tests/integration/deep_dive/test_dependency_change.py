@@ -4,7 +4,7 @@ from deep_fixtures.client import auth, read, post, receive
 from deep_fixtures.sampled import sampled
 from deep_fixtures.votes import agree, start, opinion
 from deep_fixtures.handoffs import handoff_payload
-from fraud_scout.automation.reassessment import observe
+from fraud_buster.automation.reassessment import observe
 
 
 def test_native_correction_does_not_retire_independent_volume(dive):

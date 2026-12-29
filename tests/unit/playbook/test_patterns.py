@@ -1,8 +1,8 @@
 """All counts and structurally valid identifiers here are synthetic."""
 import pytest
 
-from fraud_scout.curation.common import npi
-from fraud_scout.playbook.patterns import (
+from fraud_buster.curation.common import npi
+from fraud_buster.playbook.patterns import (
     HYPOTHESES, ShiftPlan, SyncPlan, compare_holdout, freeze_holdout, substitution,
     synchronized_changes, turnover,
 )

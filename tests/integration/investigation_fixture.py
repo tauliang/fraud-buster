@@ -3,13 +3,13 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.investigations.protocol import freeze_protocol
+from fraud_buster.investigations.protocol import freeze_protocol
 
 
 @pytest.fixture
 def investigation_env(tmp_path,monkeypatch):
     # Synthetic contracts use placeholder commit/lock IDs; production execution has no bypass.
-    monkeypatch.setattr("fraud_scout.investigations.campaign.verify_execution",lambda config:None)
+    monkeypatch.setattr("fraud_buster.investigations.campaign.verify_execution",lambda config:None)
     settings={k:str(tmp_path/k) for k in ('raw_root','build_root','artifact_root','reference_root')}
     for v in settings.values():Path(v).mkdir()
     rows=[]
@@ -36,14 +36,14 @@ def investigation_chain(investigation_env):
 
 
 def build_investigation_chain(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.references import qualify_references
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.model_runner import fit_score_population
-    from fraud_scout.investigations.similarity import cluster_similarity
-    from fraud_scout.investigations.communities import discover_communities
-    from fraud_scout.investigations.assessment import assess_clusters
-    from fraud_scout.investigations.evaluation import evaluate_campaign
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.references import qualify_references
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.model_runner import fit_score_population
+    from fraud_buster.investigations.similarity import cluster_similarity
+    from fraud_buster.investigations.communities import discover_communities
+    from fraud_buster.investigations.assessment import assess_clusters
+    from fraud_buster.investigations.evaluation import evaluate_campaign
     e=investigation_env;p=e['protocol'];s=e['settings']
     q=qualify_population(p,s);r=qualify_references(p,s);f=build_investigation_features(q,r,p,s);scores=fit_score_population(f,p,s)
     similarity=cluster_similarity(scores,f,p,s);c=discover_communities(f,scores,r,p,s)
@@ -52,8 +52,8 @@ def build_investigation_chain(investigation_env):
 
 
 def cluster_setup(db,chain):
-    from fraud_scout.investigations.evidence import package_clusters
-    from fraud_scout.investigations.publication import publish_clusters
+    from fraud_buster.investigations.evidence import package_clusters
+    from fraud_buster.investigations.publication import publish_clusters
     e,inputs,a,v=chain;p=package_clusters(a,v,inputs,e['protocol'],e['settings']);published=publish_clusters(db,p,'investigations',0)
     actor=dict(sub='analyst',roles=['analyst'],data_scopes=[dict(dataset='hcpcs',program='Medicaid',provider_role=r,cohort='tryharder') for r in ('billing','servicing')])
     return published['payload']['cluster_snapshot_ids'][0],actor

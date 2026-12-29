@@ -2,7 +2,7 @@ from copy import deepcopy
 import json
 import pytest
 
-from fraud_scout.deep_dive import reviews
+from fraud_buster.deep_dive import reviews
 from test_reviews import ctx, vote, KEY, NOW, START
 
 

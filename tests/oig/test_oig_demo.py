@@ -7,7 +7,7 @@ import shutil
 import subprocess
 
 import pytest
-from fraud_scout.oig import demo
+from fraud_buster.oig import demo
 
 
 def test_packaged_demo():

@@ -1,6 +1,6 @@
 """The investigator can select a reference without uploading the protected response."""
-from fraud_scout.cases.service import get_case
-from fraud_scout.oig import packet, release, requests
+from fraud_buster.cases.service import get_case
+from fraud_buster.oig import packet, release, requests
 from independent_fixture import authority_settings
 from test_adjudication import LINE, ledger, offer
 from test_origin import client, command

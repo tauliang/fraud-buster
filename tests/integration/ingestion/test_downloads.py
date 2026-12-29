@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from fraud_scout.ingestion.downloads import fetch_source
+from fraud_buster.ingestion.downloads import fetch_source
 
 BODY = b"synthetic transfer bytes"
 HOST = "stopendataprod.blob.core.windows.net"
@@ -259,7 +259,7 @@ def test_transient_dns_failure_is_recorded_and_retried(server_factory):
 def test_default_transport_uses_bounded_socket_reads_and_preserves_query(server_factory, monkeypatch):
     source, settings, requests, _ = server_factory([truncated(), {"body": BODY}])
     port = settings["test_server_port"]
-    monkeypatch.setattr("fraud_scout.ingestion.downloads.http.client.HTTPSConnection",
+    monkeypatch.setattr("fraud_buster.ingestion.downloads.http.client.HTTPSConnection",
         lambda host, port_arg, timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout))
     del settings["transport"]
     result = fetch_source(source | {"url": source["url"] + "?fixture=1"}, settings)
@@ -293,7 +293,7 @@ def test_partial_network_failure_fsyncs_staging_before_retry(server_factory, mon
             if (path.stat().st_dev,path.stat().st_ino) == (info.st_dev,info.st_ino):
                 synced_parts.append(path.stat().st_size)
         real_fsync(fd)
-    monkeypatch.setattr("fraud_scout.ingestion.downloads.os.fsync", fsync)
+    monkeypatch.setattr("fraud_buster.ingestion.downloads.os.fsync", fsync)
     result = fetch_source(source, settings)
     assert result["state"] == "failed"
     assert result["error_code"] == "retry_exhausted"
@@ -317,7 +317,7 @@ def test_completed_transfer_survives_lost_acknowledgement(server_factory):
 def test_slow_response_headers_obey_total_attempt_deadline(server_factory, monkeypatch):
     source, settings, requests, _ = server_factory([{"body": BODY, "slow_headers": True}] * 5)
     port = settings["test_server_port"]
-    monkeypatch.setattr("fraud_scout.ingestion.downloads.http.client.HTTPSConnection",
+    monkeypatch.setattr("fraud_buster.ingestion.downloads.http.client.HTTPSConnection",
         lambda host, port_arg, timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout))
     del settings["transport"]
     start = time.monotonic()

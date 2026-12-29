@@ -1,8 +1,8 @@
 from test_communities import graph_inputs
-from fraud_scout.investigations.communities import discover_communities
-from fraud_scout.investigations.assessment import assess_clusters
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import load_json
+from fraud_buster.investigations.communities import discover_communities
+from fraud_buster.investigations.assessment import assess_clusters
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import load_json
 
 
 def test_assessment_wrapper_retains_member_specific_provisional_evidence(investigation_env):
@@ -16,9 +16,9 @@ def test_assessment_wrapper_retains_member_specific_provisional_evidence(investi
 
 
 def test_benchmark_outcomes_do_not_corrobate_novel_discovery(investigation_chain):
-    from fraud_scout.investigations.contracts import make_manifest
-    from fraud_scout.investigations.io import store_json,load_json
-    from fraud_scout.investigations.assessment import assess_clusters
+    from fraud_buster.investigations.contracts import make_manifest
+    from fraud_buster.investigations.io import store_json,load_json
+    from fraud_buster.investigations.assessment import assess_clusters
     e,stages,assessments,_=investigation_chain;q,refs,f,scores,similarity,communities=stages
     facts=[dict(npi='1234567893',eligible=True,case_key='heldout-outcome',split='test',known_at='2019-01-01',program='Medicaid',roles=['billing'],
         conduct_start='2018-01-01',conduct_end='2018-12-31',hcpcs_codes=['A0001'])]

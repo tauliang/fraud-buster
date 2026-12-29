@@ -4,8 +4,8 @@ from uuid import UUID
 
 import pytest
 
-from fraud_scout.automation import evaluation as study
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.automation import evaluation as study
+from fraud_buster.contracts.errors import IntegrityFailure
 
 SCOPE = dict(dataset='public',cohort='new',program='Medicaid',provider_role='billing')
 

@@ -1,8 +1,8 @@
 """Reporting overlap tests use hypothetical completed assessment outputs."""
 import pytest
-from fraud_scout.investigations.io import store_json,load_json
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.campaign import finish_campaign
+from fraud_buster.investigations.io import store_json,load_json
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.campaign import finish_campaign
 
 
 def report(chain,*,different_conduct=False):

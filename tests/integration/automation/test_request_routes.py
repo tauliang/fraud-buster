@@ -1,8 +1,8 @@
 """Real case edits remain internal drafts and cannot be repeated from stale snapshots."""
-from fraud_scout.api import request_routes
-from fraud_scout.api.auth import Authenticator
-from fraud_scout.automation import requests, hypotheses, packet
-from fraud_scout.cases.service import get_case
+from fraud_buster.api import request_routes
+from fraud_buster.api.auth import Authenticator
+from fraud_buster.automation import requests, hypotheses, packet
+from fraud_buster.cases.service import get_case
 from tests.integration.cases.test_commands import reviewing, actor
 
 

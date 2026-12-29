@@ -1,17 +1,17 @@
 """The actual-demo wrapper uses the native authenticated API, without person attestation."""
 from fastapi.testclient import TestClient
 import pytest
-from fraud_scout.api.catalog import CatalogReads
-from fraud_scout.cases.independent import resolve_person
-from fraud_scout.contracts.errors import Forbidden
-from fraud_scout.operations.review_demo import make_review_demo_app
+from fraud_buster.api.catalog import CatalogReads
+from fraud_buster.cases.independent import resolve_person
+from fraud_buster.contracts.errors import Forbidden
+from fraud_buster.operations.review_demo import make_review_demo_app
 
 
 def test_real_routes_validate_demo_signatures_and_refuse_human_qualification(db,tmp_path):
     raw=tmp_path/'raw';raw.mkdir();frontend=tmp_path/'dist';frontend.mkdir();(frontend/'index.html').write_text('Compiled frontend')
     settings={'actual_public_data':True,'local_demo':True,'seed_demo':False,'external_raw':True,'bind':'127.0.0.1',
-        'auth_mode':'oidc','oidc_issuer':'https://actual-demo.fraud-scout.invalid','oidc_audience':'actual-demo',
-        'oidc_jwks_url':'https://actual-demo.fraud-scout.invalid/keys','raw_root':raw,'frontend_root':frontend,
+        'auth_mode':'oidc','oidc_issuer':'https://actual-demo.fraud-buster.invalid','oidc_audience':'actual-demo',
+        'oidc_jwks_url':'https://actual-demo.fraud-buster.invalid/keys','raw_root':raw,'frontend_root':frontend,
         'person_authority':object(),'person_authority_file':'/private/genuine-people'}
     app=make_review_demo_app(settings,b'x'*32,{'catalog':CatalogReads(None),'connection':db,'person_authority':object()})
     client=TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345))

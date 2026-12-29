@@ -2,7 +2,7 @@ import pytest
 
 from peer_helpers import database, npi, subject
 
-from fraud_scout.oig.verification import verify, verify_growth
+from fraud_buster.oig.verification import verify, verify_growth
 
 
 def test_growth_requires_nine_complete_months_and_preserves_exact_threshold(tmp_path):
@@ -114,7 +114,7 @@ def test_packet_and_locator_drift_is_rejected(damage):
 
 def test_historical_controls_fail_on_peer_drift():
     # Exercise the masked comparison contract independently of raw HHS files.
-    from fraud_scout.oig.verification import _controls
+    from fraud_buster.oig.verification import _controls
 
     case = {f"O{i:02}": {} for i in range(1, 12)}
     case["O01"]["continuity"] = dict(

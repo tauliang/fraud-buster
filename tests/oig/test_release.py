@@ -6,7 +6,7 @@ import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fraud_scout.oig import release as r
+from fraud_buster.oig import release as r
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_budget_and_catalog(settings):
 
 
 def test_worker(settings):
-    from fraud_scout.automation.worker import tick
+    from fraud_buster.automation.worker import tick
 
     assert (
         tick(None, {}, settings | dict(mode="oig", verify_only=True))["reason"]

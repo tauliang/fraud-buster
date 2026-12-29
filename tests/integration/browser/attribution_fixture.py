@@ -7,9 +7,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fraud_scout.cases.provider_cases import register_provider_dossier
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.evidence.provider import build_provider_dossier
+from fraud_buster.cases.provider_cases import register_provider_dossier
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.evidence.provider import build_provider_dossier
 
 
 def attribution_dossiers(env, base, actor):

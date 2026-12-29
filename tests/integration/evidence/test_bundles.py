@@ -6,10 +6,10 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.features.monthly import artifact_path
-from fraud_scout.evidence.bundles import package_evidence
-from fraud_scout.evidence.verify import recompute, verify_bundle
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.features.monthly import artifact_path
+from fraud_buster.evidence.bundles import package_evidence
+from fraud_buster.evidence.verify import recompute, verify_bundle
 
 
 def test_bundle_recomputes_trigger_and_rejects_tamper(evidence_case):
@@ -82,8 +82,8 @@ def test_manifest_file_is_separately_verified(evidence_case):
 
 def reseal(bundle,tmp_path):
     import hashlib
-    from fraud_scout.contracts.identity import canonical_id,canonical_json
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.contracts.identity import canonical_id,canonical_json
+    from fraud_buster.storage.artifacts import commit_artifact
     payload={k:v for k,v in bundle.items() if k not in ('bundle_id','manifest_artifact')}
     path=tmp_path/'resealed.json'; path.write_bytes(canonical_json(payload))
     bundle['bundle_id']=canonical_id('evidence_bundle',payload)
@@ -105,8 +105,8 @@ def test_resealed_invalid_completion_metadata_is_rejected(evidence_case,tmp_path
 
 def test_resealed_calculation_fails_independent_reproduction(evidence_case,tmp_path):
     import hashlib
-    from fraud_scout.contracts.identity import canonical_json
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.contracts.identity import canonical_json
+    from fraud_buster.storage.artifacts import commit_artifact
     bundle=deepcopy(package_evidence(evidence_case['candidate'],evidence_case['context']))
     trigger=next(f for f in bundle['files'] if f['path']=='calculations/trigger.json')
     changed=deepcopy(evidence_case['candidate']['trigger']); changed['scoring_counts'][0]=999
@@ -135,9 +135,9 @@ def test_reproduction_survives_private_build_cleanup(evidence_case,tmp_path):
 
 def test_feature_contributors_must_match_original_months(evidence_case,tmp_path):
     import hashlib
-    from fraud_scout.contracts.identity import canonical_id,canonical_json
-    from fraud_scout.detection.batch import evaluate_rule_snapshot
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.contracts.identity import canonical_id,canonical_json
+    from fraud_buster.detection.batch import evaluate_rule_snapshot
+    from fraud_buster.storage.artifacts import commit_artifact
     context=deepcopy(evidence_case['context'])
     output=context['feature_manifest']['outputs'][1]
     lineage=json.loads(artifact_path(output).read_bytes())

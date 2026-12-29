@@ -1,7 +1,7 @@
 from copy import deepcopy
 import pytest
 from provider_fixture import provider_input
-from fraud_scout.evidence.provider import build_provider_dossier, verify_provider_dossier
+from fraud_buster.evidence.provider import build_provider_dossier, verify_provider_dossier
 
 
 def test_versioned_exhibit_replays_source_and_preserves_legacy(provider_input):
@@ -22,7 +22,7 @@ def test_versioned_exhibit_replays_source_and_preserves_legacy(provider_input):
 
 
 def test_missing_and_repeated_servicing_ids_use_different_denominators():
-    from fraud_scout.playbook.exhibits import concentration
+    from fraud_buster.playbook.exhibits import concentration
     def cell(n, identifier=None):
         return dict(released_lines=n, servicing_npi=identifier)
     result = concentration([cell(900), cell(50,'1234567893'), cell(30,'1999999984'), cell(20,'1999999984')])
@@ -32,7 +32,7 @@ def test_missing_and_repeated_servicing_ids_use_different_denominators():
 
 
 def test_calendar_runs_split_on_every_identity_boundary_and_gap():
-    from fraud_scout.playbook.exhibits import episodes
+    from fraud_buster.playbook.exhibits import episodes
     def flag(end, **changes):
         return dict(billing_npi='a',hcpcs='X',source_revision_id='r',rule_hash='p',
                     end_month=end) | changes
@@ -48,7 +48,7 @@ def test_calendar_runs_split_on_every_identity_boundary_and_gap():
 
 
 def test_peer_exhibit_counts_any_month_and_uses_strict_ratio_without_floor(tmp_path):
-    from fraud_scout.playbook.exhibits import peers
+    from fraud_buster.playbook.exhibits import peers
     import pyarrow as pa
     import pyarrow.parquet as pq
     rows = []
@@ -67,7 +67,7 @@ def test_peer_exhibit_counts_any_month_and_uses_strict_ratio_without_floor(tmp_p
 
 
 def test_frozen_pair_of_models_reports_unchanged_and_unscorable():
-    from fraud_scout.playbook.ranks import compare_ranks
+    from fraud_buster.playbook.ranks import compare_ranks
     train = [dict(observation_id=str(i),log_lines=i,known_provider_concentration=.5,
                   counterparty_concentration=.5,service_month='2019-01') for i in range(256)]
     held = [train[0] | dict(observation_id='new', service_month='2020-01')]
@@ -79,7 +79,7 @@ def test_frozen_pair_of_models_reports_unchanged_and_unscorable():
 
 def test_shadow_cohort_combines_observed_links_without_inventing_ids():
     import duckdb
-    from fraud_scout.playbook.ranks import paired_cohort
+    from fraud_buster.playbook.ranks import paired_cohort
     with duckdb.connect() as db:
         db.execute("""create table feature_source as select * from (values
             ('X','code:X','a','2019-02','evaluable','train', 10.,'a'),

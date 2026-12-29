@@ -1,5 +1,5 @@
 import pytest
-from fraud_scout.investigations.selections import persist_cohorts,selection_cohorts
+from fraud_buster.investigations.selections import persist_cohorts,selection_cohorts
 
 
 def test_scope_chunks_are_bounded_and_streamed(tmp_path):

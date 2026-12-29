@@ -1,13 +1,13 @@
 from copy import deepcopy
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.storage.mounts import artifact_path
-from fraud_scout.investigations.curation import qualify_population
-from fraud_scout.investigations.references import qualify_references
+from fraud_buster.storage.mounts import artifact_path
+from fraud_buster.investigations.curation import qualify_population
+from fraud_buster.investigations.references import qualify_references
 
 
 def build(e,rows=None):
-    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_buster.investigations.features import build_investigation_features
     p=e['prepare'](rows) if rows is not None else e['protocol']
     return build_investigation_features(qualify_population(p,e['settings']),qualify_references(p,e['settings']),p,e['settings'])
 
@@ -58,7 +58,7 @@ def test_growth_threshold_uses_exact_counts_above_float_precision(investigation_
 
 def test_exclusion_screen_preserves_roles_and_month_boundaries(investigation_env):
     from test_references import prepared,fact
-    from fraud_scout.investigations.features import build_investigation_features
+    from fraud_buster.investigations.features import build_investigation_features
     e=investigation_env
     p=prepared(e,[fact(npi='1999999984',roles=['servicing'],start='2018-01-01',end='2018-04-01'),
                   fact(npi='1234567893',roles=['prescribing'],end=None)])
@@ -72,9 +72,9 @@ def test_exclusion_screen_preserves_roles_and_month_boundaries(investigation_env
 
 
 def test_overlapping_family_mappings_fail_without_multiplying_population(investigation_env):
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.io import store_json
-    from fraud_scout.investigations.contracts import make_manifest
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.io import store_json
+    from fraud_buster.investigations.contracts import make_manifest
     e=investigation_env;p=e['protocol'];q=qualify_population(p,e['settings']);r=qualify_references(p,e['settings'])
     mapping=dict(code='A0001',family='overlap',start='2010-01',end='2030-01',known_at='2010-01-01')
     artifact=store_json([mapping,mapping|dict(family='other')],e['settings'])
@@ -91,8 +91,8 @@ def test_no_selected_source_cells_cannot_produce_complete_features(investigation
 
 def test_feature_failure_retains_progress_and_named_budget_diagnostic(investigation_env,monkeypatch):
     import duckdb
-    import fraud_scout.investigations.features as module
-    from fraud_scout.investigations.io import load_json
+    import fraud_buster.investigations.features as module
+    from fraud_buster.investigations.io import load_json
     e=investigation_env;p=e['protocol'];s=e['settings'];q=qualify_population(p,s);r=qualify_references(p,s)
     def exhausted(*args,**kwargs):raise duckdb.OutOfMemoryException('Synthetic bounded-worker memory failure')
     monkeypatch.setattr(module,'copy_table',exhausted)
@@ -109,7 +109,7 @@ def test_feature_failure_retains_progress_and_named_budget_diagnostic(investigat
     ('interrupt','feature_execution_interrupted'),('process','feature_process_memory_budget_exceeded'),('spill','feature_spill_budget_exceeded')])
 def test_feature_failure_distinguishes_resource_stops(investigation_env,monkeypatch,kind,reason):
     import duckdb
-    import fraud_scout.investigations.features as module
+    import fraud_buster.investigations.features as module
     e=investigation_env;p=e['protocol'];s=e['settings'];q=qualify_population(p,s);r=qualify_references(p,s)
     def stopped(*args,**kwargs):
         if kind=='interrupt':raise duckdb.InterruptException('Synthetic interrupted query')

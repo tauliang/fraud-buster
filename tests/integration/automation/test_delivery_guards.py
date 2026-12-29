@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import psycopg
 from psycopg import sql
 import pytest
-from fraud_scout.automation import surveillance,worker,preparation
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.automation import surveillance,worker,preparation
+from fraud_buster.contracts.errors import IntegrityFailure
 
 
 def test_concurrent_delivery_and_crash(api_env,operator,policy,postgres_url,monkeypatch):
@@ -43,7 +43,7 @@ def test_closed_case_receives_edition_event_without_new_alert(api_env,operator,p
     from independent_fixture import authority_settings
     policy=policy|authority_settings(api_env["settings"],tmp_path/"people.json")
     from tests.integration.cases.test_commands import new_case,command
-    from fraud_scout.cases.service import get_case
+    from fraud_buster.cases.service import get_case
     db=api_env['db']
     case=command(api_env,new_case(api_env),'close',disposition='insufficient_evidence')
     cid=case['case_id']

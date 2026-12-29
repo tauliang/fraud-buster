@@ -9,24 +9,24 @@ from tests.unit.operations.test_startup import environment
 
 def config(tmp_path):
     env=environment(tmp_path)
-    database=tmp_path/'database';database.write_text('postgresql://demo@127.0.0.1:55493/fraud_scout_epic93');database.chmod(0o600)
+    database=tmp_path/'database';database.write_text('postgresql://demo@127.0.0.1:55493/fraud_buster_epic93');database.chmod(0o600)
     secret=tmp_path/'cursor';secret.chmod(0o600)
-    owner=tmp_path/'owner.json';owner.write_text(json.dumps({'purpose':'epic93-owned-isolated-ui-demo','owner_uid':__import__('os').getuid(),'host':'127.0.0.1','port':55493,'database':'fraud_scout_epic93'}))
-    for key in ['DATABASE_URL','FRAUD_SCOUT_AUTH_MODE','FRAUD_SCOUT_BIND','FRAUD_SCOUT_OIDC_ISSUER','FRAUD_SCOUT_OIDC_AUDIENCE','FRAUD_SCOUT_OIDC_JWKS_URL','FRAUD_SCOUT_CURSOR_SECRET_FILE','PATH']:env.pop(key)
+    owner=tmp_path/'owner.json';owner.write_text(json.dumps({'purpose':'epic93-owned-isolated-ui-demo','owner_uid':__import__('os').getuid(),'host':'127.0.0.1','port':55493,'database':'fraud_buster_epic93'}))
+    for key in ['DATABASE_URL','FRAUD_BUSTER_AUTH_MODE','FRAUD_BUSTER_BIND','FRAUD_BUSTER_OIDC_ISSUER','FRAUD_BUSTER_OIDC_AUDIENCE','FRAUD_BUSTER_OIDC_JWKS_URL','FRAUD_BUSTER_CURSOR_SECRET_FILE','PATH']:env.pop(key)
     return {'contract_version':1,'actual_public_data':True,'settings':env,'database_url_file':str(database),'cursor_secret_file':str(secret),'owner_file':str(owner),'receipt_path':str(tmp_path/'receipt.json'),'provider_source_roots':[env['HHS_DATA_ROOT']]}
 
 
 def test_config_requires_opt_in_fixed_bind_isolation_and_explicit_settings(tmp_path,monkeypatch):
-    from fraud_scout.operations.review_demo import load_demo_config
+    from fraud_buster.operations.review_demo import load_demo_config
     cfg=config(tmp_path);path=tmp_path/'config.json'
     def load(value):path.write_text(json.dumps(value));return load_demo_config(path)
     settings,secret=load(cfg)
     assert settings['bind']=='127.0.0.1' and settings['external_raw'] and not settings['seed_demo']
     assert settings['demo_cohort']=='hhs-screen-2026-12-11' and settings['require_worker'] and len(secret)==32
     assert settings['migrations_root']==Path('migrations').resolve()
-    monkeypatch.setenv('FRAUD_SCOUT_PERSON_AUTHORITY_FILE','/private/genuine-persons.json')
+    monkeypatch.setenv('FRAUD_BUSTER_PERSON_AUTHORITY_FILE','/private/genuine-persons.json')
     assert 'person_authority_file' not in load(cfg)[0]
-    for change in [{'actual_public_data':False},{'unknown':True},{'port':8080},{'cohort':'other'},{'schema':'public'},{'settings':cfg['settings']|{'FRAUD_SCOUT_BIND':'0.0.0.0'}},{'settings':cfg['settings']|{'FRAUD_SCOUT_PERSON_AUTHORITY_FILE':'/private/people'}}]:
+    for change in [{'actual_public_data':False},{'unknown':True},{'port':8080},{'cohort':'other'},{'schema':'public'},{'settings':cfg['settings']|{'FRAUD_BUSTER_BIND':'0.0.0.0'}},{'settings':cfg['settings']|{'FRAUD_BUSTER_PERSON_AUTHORITY_FILE':'/private/people'}}]:
         with pytest.raises(ValueError):load(cfg|change)
     for field in ['database_url_file','cursor_secret_file','owner_file']:
         with pytest.raises(ValueError):load(cfg|{field:str(tmp_path/'missing')})
@@ -35,13 +35,13 @@ def test_config_requires_opt_in_fixed_bind_isolation_and_explicit_settings(tmp_p
 
 
 def app_settings(tmp_path):
-    from fraud_scout.operations.review_demo import load_demo_config
+    from fraud_buster.operations.review_demo import load_demo_config
     path=tmp_path/'config.json';path.write_text(json.dumps(config(tmp_path)));return load_demo_config(path)
 
 
 def test_factory_guards_hosts_clients_claims_and_keeps_authority_absent(tmp_path,monkeypatch):
     import jwt
-    from fraud_scout.operations.review_demo import make_review_demo_app
+    from fraud_buster.operations.review_demo import make_review_demo_app
     settings,secret=app_settings(tmp_path);original=dict(settings)
     settings['person_authority_file']='/private/people';settings['person_authority']=object()
     services={'catalog':SimpleNamespace(),'connection_factory':lambda:None,'person_authority':object()}
@@ -71,8 +71,8 @@ def test_factory_guards_hosts_clients_claims_and_keeps_authority_absent(tmp_path
 
 
 def test_ready_requires_native_intake_migrations_and_worker_and_hides_private_errors(tmp_path,monkeypatch):
-    from fraud_scout.operations import review_demo as module
-    from fraud_scout.api.connections import HttpConnections
+    from fraud_buster.operations import review_demo as module
+    from fraud_buster.api.connections import HttpConnections
     from contextlib import contextmanager
     settings,secret=app_settings(tmp_path);calls=[];failure={'stage':None}
     @contextmanager
@@ -97,7 +97,7 @@ def test_ready_requires_native_intake_migrations_and_worker_and_hides_private_er
 
 
 def test_frontend_is_optional_and_registered_after_real_api_routes(tmp_path,monkeypatch):
-    from fraud_scout.operations.review_demo import make_review_demo_app
+    from fraud_buster.operations.review_demo import make_review_demo_app
     settings,secret=app_settings(tmp_path);front=tmp_path/'dist';front.mkdir();(front/'index.html').write_text('<h1>Compiled app</h1>')
     client=TestClient(make_review_demo_app(settings|{'frontend_root':front},secret,{'catalog':SimpleNamespace(),'connection_factory':lambda:None}),base_url='http://127.0.0.1',client=('127.0.0.1',1))
     assert 'Compiled app' in client.get('/').text
@@ -107,7 +107,7 @@ def test_frontend_is_optional_and_registered_after_real_api_routes(tmp_path,monk
 
 
 def test_connection_factory_pins_schema_on_every_acquisition_and_closes_on_error(tmp_path,monkeypatch):
-    from fraud_scout.operations import review_demo as module
+    from fraud_buster.operations import review_demo as module
     settings,secret=app_settings(tmp_path);created=[]
     class Connection:
         def execute(self,sql,params):self.params=params
@@ -123,7 +123,7 @@ def test_connection_factory_pins_schema_on_every_acquisition_and_closes_on_error
 
 
 def test_cli_dispatch_uses_fixed_loopback_and_disables_proxy_headers(tmp_path,monkeypatch):
-    from fraud_scout.operations import review_demo as module
+    from fraud_buster.operations import review_demo as module
     import uvicorn
     settings,secret=app_settings(tmp_path);calls=[]
     monkeypatch.setattr(module,'load_demo_config',lambda path:(settings,secret))
@@ -136,7 +136,7 @@ def test_cli_dispatch_uses_fixed_loopback_and_disables_proxy_headers(tmp_path,mo
 
 
 def test_bounded_scopes_and_other_configuration_failures(tmp_path):
-    from fraud_scout.operations.review_demo import load_demo_config,_scopes
+    from fraud_buster.operations.review_demo import load_demo_config,_scopes
     cfg=config(tmp_path);path=tmp_path/'config.json'
     def load(value):path.write_text(json.dumps(value));return load_demo_config(path)
     primary={'dataset':'hcpcs','program':'Medicaid','provider_role':'billing','cohort':'hhs-screen-2026-12-11'}
@@ -159,7 +159,7 @@ def test_bounded_scopes_and_other_configuration_failures(tmp_path):
 
 def test_worker_lifecycle_reuses_settings_factory_and_stops_with_app(tmp_path,monkeypatch):
     from threading import Event
-    from fraud_scout.operations import review_demo as module,worker
+    from fraud_buster.operations import review_demo as module,worker
     settings,secret=app_settings(tmp_path);started=Event();stopped=Event();factory=lambda:None
     def run_worker(*,settings,stop,connection_factory):
         assert settings['seed_demo'] is False and connection_factory is factory
@@ -174,13 +174,13 @@ def test_worker_lifecycle_reuses_settings_factory_and_stops_with_app(tmp_path,mo
 def test_native_receipt_verifier_is_the_default_health_dependency(tmp_path,monkeypatch):
     import sys
     from contextlib import contextmanager
-    from fraud_scout.operations import review_demo as module
-    from fraud_scout.api.connections import HttpConnections
+    from fraud_buster.operations import review_demo as module
+    from fraud_buster.api.connections import HttpConnections
     settings,secret=app_settings(tmp_path);calls=[]
     @contextmanager
     def acquire(self):yield 'db'
     monkeypatch.setattr(HttpConnections,'acquire',acquire)
-    monkeypatch.setitem(sys.modules,'fraud_scout.operations.screening_intake',SimpleNamespace(verify_intake_receipt=lambda *args:calls.append(args)))
+    monkeypatch.setitem(sys.modules,'fraud_buster.operations.screening_intake',SimpleNamespace(verify_intake_receipt=lambda *args:calls.append(args)))
     monkeypatch.setattr(module,'verify_migrations',lambda *args:None)
     monkeypatch.setattr(module,'worker_available',lambda db:True)
     client=TestClient(module.make_review_demo_app(settings,secret,{'catalog':SimpleNamespace(),'connection_factory':lambda:None}),base_url='http://127.0.0.1')

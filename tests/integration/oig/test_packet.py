@@ -1,9 +1,9 @@
 import json
 import duckdb
 import pytest
-from fraud_scout.oig import packet, release
-from fraud_scout.api.catalog import NotFound
-from fraud_scout.cases.service import get_case
+from fraud_buster.oig import packet, release
+from fraud_buster.api.catalog import NotFound
+from fraud_buster.cases.service import get_case
 
 
 @pytest.fixture

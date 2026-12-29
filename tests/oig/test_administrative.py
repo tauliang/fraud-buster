@@ -3,7 +3,7 @@ import json
 import duckdb
 import pytest
 
-from fraud_scout.oig.administrative import run
+from fraud_buster.oig.administrative import run
 
 
 @pytest.fixture

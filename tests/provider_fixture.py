@@ -4,8 +4,8 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.detection.registry import resolve_rule
 
 @pytest.fixture
 def provider_input(tmp_path):

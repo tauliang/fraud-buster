@@ -1,6 +1,6 @@
-from fraud_scout.automation import brief_routes,brief,packet,quality
-from fraud_scout.api.auth import Authenticator
-from fraud_scout.contracts.identity import canonical_id
+from fraud_buster.automation import brief_routes,brief,packet,quality
+from fraud_buster.api.auth import Authenticator
+from fraud_buster.contracts.identity import canonical_id
 from psycopg.types.json import Jsonb
 from tests.integration.cases.test_commands import reviewing, actor, command
 
@@ -10,7 +10,7 @@ def test_immutable_authenticated_review(api_env):
     if not any('automation/brief' in getattr(r,'path','') for r in e['app'].routes):
         brief_routes.register_briefs(e['app'],Authenticator(e['settings'],e['services']))
     c=reviewing(e)
-    from fraud_scout.cases.service import get_case
+    from fraud_buster.cases.service import get_case
     case=get_case(e['db'],c['case_id'],actor(e))
     evidence=packet.build(case,dict(actor=actor(e),as_of='2026-12-01'))
     data=[case,evidence,dict(checks=[]),[],dict(status='unavailable'),dict(status='available')]

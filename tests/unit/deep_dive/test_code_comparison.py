@@ -9,13 +9,13 @@ import pyarrow.parquet as pq
 import pytest
 from integration.deep_fixtures.source import identifier
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.deep_dive import source
-from fraud_scout.deep_dive.code_history import load_history
-from fraud_scout.deep_dive.code_comparison import compare
-from fraud_scout.detection.growth import month_index, month_name
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.evidence.provider import (
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.deep_dive import source
+from fraud_buster.deep_dive.code_history import load_history
+from fraud_buster.deep_dive.code_comparison import compare
+from fraud_buster.detection.growth import month_index, month_name
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.evidence.provider import (
     _LOCATORS,
     _original_rows,
     build_provider_dossier,

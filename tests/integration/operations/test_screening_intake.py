@@ -10,12 +10,12 @@ import pyarrow.parquet as pq
 import pytest
 from psycopg.types.json import Jsonb
 
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.curation.common import npi
-from fraud_scout.detection.growth import evaluate_growth
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.operations.screening_intake import load_intake_config, run_screening_intake, verify_intake_receipt
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.curation.common import npi
+from fraud_buster.detection.growth import evaluate_growth
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.operations.screening_intake import load_intake_config, run_screening_intake, verify_intake_receipt
 
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -45,7 +45,7 @@ def intake(tmp_path,postgres_url):
     (reports/'source-integrity.json').write_text(json.dumps(dict(path='/untrusted/never/read',bytes=source.stat().st_size,sha256=sha,verified=True)))
     for name in ('relative_growth.sql','high_volume_growth.sql','verify_screen.py'):(reports/name).write_text('fixture '+name)
     secret=tmp_path/'database_url';secret.write_text(postgres_url);secret.chmod(0o600)
-    config=dict(contract_version=1,settings=dict(HHS_DATA_ROOT=str(raw),FRAUD_SCOUT_BUILD_ROOT=str(build),FRAUD_SCOUT_ARTIFACT_ROOT=str(artifacts),FRAUD_SCOUT_AUTH_MODE='local',FRAUD_SCOUT_ANALYTICS_MEMORY_LIMIT='256MiB',FRAUD_SCOUT_SPILL_LIMIT='256MiB'),database_url_file=str(secret),provider_source_roots=[str(raw)],operator_subject='screening-operator',report_dir=str(reports),input_sha256={p.name:digest(p) for p in reports.iterdir()},source=dict(path=str(source),sha256=sha,bytes=source.stat().st_size,revision_id=revision,population_rows=len(rows)),source_commit='c'*40,feature_manifest_id='f'*64,rule_hash=rule['rule_hash'],config_hash=rule['config_hash'],cohort='fixture-screen',expected_count=24)
+    config=dict(contract_version=1,settings=dict(HHS_DATA_ROOT=str(raw),FRAUD_BUSTER_BUILD_ROOT=str(build),FRAUD_BUSTER_ARTIFACT_ROOT=str(artifacts),FRAUD_BUSTER_AUTH_MODE='local',FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT='256MiB',FRAUD_BUSTER_SPILL_LIMIT='256MiB'),database_url_file=str(secret),provider_source_roots=[str(raw)],operator_subject='screening-operator',report_dir=str(reports),input_sha256={p.name:digest(p) for p in reports.iterdir()},source=dict(path=str(source),sha256=sha,bytes=source.stat().st_size,revision_id=revision,population_rows=len(rows)),source_commit='c'*40,feature_manifest_id='f'*64,rule_hash=rule['rule_hash'],config_hash=rule['config_hash'],cohort='fixture-screen',expected_count=24)
     config_path=tmp_path/'operator.json';config_path.write_text(json.dumps(config))
     return dict(config=config,path=config_path,reports=reports,receipt=tmp_path/'receipt.json',source=source)
 
@@ -67,7 +67,7 @@ def test_24_native_cases_replay_no_new_events_and_later_claim_healthy(db,intake)
     config=load_intake_config(intake['path']);actor=config['actor'];settings=config['settings']
     health=verify_intake_receipt(db,intake['receipt'],actor,settings)
     assert health['case_count']==24 and health['selection_id']==result['selection_id']
-    from fraud_scout.cases.commands import apply_command
+    from fraud_buster.cases.commands import apply_command
     case_id=result['records'][0]['case_id']
     apply_command(db,case_id,actor,dict(command_id=str(uuid4()),type='claim',expected_version=1,reason='Demonstration claim',parameters={}))
     assert verify_intake_receipt(db,intake['receipt'],actor,settings)['case_count']==24
@@ -126,7 +126,7 @@ def test_crash_after_commit_recovers_by_principal_bound_case_key(db,intake):
 
 
 def test_registered_without_case_is_accepted_and_creation_failure_rolls_back(db,intake,monkeypatch):
-    import fraud_scout.operations.screening_intake as module
+    import fraud_buster.operations.screening_intake as module
     actual=module.create_provider_case
     def fail(*args,**kwargs):raise ValueError('creation unavailable')
     monkeypatch.setattr(module,'create_provider_case',fail)
@@ -163,7 +163,7 @@ def test_health_missing_corrupt_artifact_and_current_scope_fail(db,intake):
     result=run(intake,db);c=load_intake_config(intake['path'])
     with pytest.raises(Forbidden):verify_intake_receipt(db,intake['receipt'],c['actor']|dict(data_scopes=[]),c['settings'])
     row=db.execute('SELECT payload FROM review_case WHERE case_id=%s',(result['records'][0]['case_id'],)).fetchone()[0]
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
     path=artifact_path(row['provider_refs'][0]['bundle']['row_map']);path.chmod(0o600);path.write_bytes(b'corrupt')
     with pytest.raises(IntegrityFailure):verify_intake_receipt(db,intake['receipt'],c['actor'],c['settings'])
 
@@ -182,7 +182,7 @@ def test_prior_year_informational_observations_do_not_fail_native_nine_month_int
 
 
 def test_existing_dossier_without_case_creates_accepted_case(db,intake,monkeypatch):
-    import fraud_scout.operations.screening_intake as module
+    import fraud_buster.operations.screening_intake as module
     c=load_intake_config(intake['path']);prepared=module._prepare(c);bundle=module._bundle(c,prepared,0)
     module.register_provider_dossier(db,c['actor'],bundle,c['settings'])
     result=run(intake,db)
@@ -190,7 +190,7 @@ def test_existing_dossier_without_case_creates_accepted_case(db,intake,monkeypat
 
 
 def test_changed_case_body_fails_and_does_not_report_duplicate(db,intake):
-    import fraud_scout.operations.screening_intake as module
+    import fraud_buster.operations.screening_intake as module
     c=load_intake_config(intake['path']);prepared=module._prepare(c);bundle=module._bundle(c,prepared,0)
     module.register_provider_dossier(db,c['actor'],bundle,c['settings'])
     module.create_provider_case(db,c['actor'],'provider-intake:'+bundle['dossier_id'],dict(dossier_id=bundle['dossier_id'],title='Changed body',unassigned=True))
@@ -209,7 +209,7 @@ def test_false_reconciliation_record_failure_and_out_of_range_locator(db,intake)
 
 
 def test_receipt_missing_invalid_and_current_additional_scope_are_not_ready(db,intake):
-    from fraud_scout.contracts.errors import IntegrityFailure,Forbidden
+    from fraud_buster.contracts.errors import IntegrityFailure,Forbidden
     c=load_intake_config(intake['path'])
     with pytest.raises(IntegrityFailure):verify_intake_receipt(db,intake['receipt'],c['actor'],c['settings'])
     intake['receipt'].write_text('{broken')
@@ -248,7 +248,7 @@ def test_private_secret_permissions_and_canonical_nonsymlink_paths(intake):
 
 
 def test_duplicate_json_keys_and_json_budget_rejected(intake,monkeypatch):
-    from fraud_scout.operations import screening_intake as module
+    from fraud_buster.operations import screening_intake as module
     intake['path'].write_text('{"contract_version":1,"contract_version":1}')
     with pytest.raises(ValueError):load_intake_config(intake['path'])
     with pytest.raises(ValueError):module._json(intake['path'],budget=1)
@@ -283,7 +283,7 @@ def test_duplicate_semantic_records_rejected_in_complete_ranked_list(db,intake):
 
 
 def test_population_and_extraction_bounds_checked_before_mutation(db,intake,monkeypatch):
-    from fraud_scout.operations import screening_intake as module
+    from fraud_buster.operations import screening_intake as module
     intake['config']['source']['population_rows']+=1;intake['path'].write_text(json.dumps(intake['config']))
     assert run(intake,db)['attempted_count']==0
     intake['config']['source']['population_rows']-=1;intake['path'].write_text(json.dumps(intake['config']));monkeypatch.setattr(module,'MAX_LOCATORS',1)
@@ -298,8 +298,8 @@ def test_configured_schema_applied_on_every_real_factory_acquisition(db,intake):
 
 
 def test_runtime_root_symlinks_cannot_be_normalized_into_trust(intake):
-    path=Path(intake['config']['settings']['FRAUD_SCOUT_BUILD_ROOT']);link=path.parent/'build-link';link.symlink_to(path,target_is_directory=True)
-    intake['config']['settings']['FRAUD_SCOUT_BUILD_ROOT']=str(link);intake['path'].write_text(json.dumps(intake['config']))
+    path=Path(intake['config']['settings']['FRAUD_BUSTER_BUILD_ROOT']);link=path.parent/'build-link';link.symlink_to(path,target_is_directory=True)
+    intake['config']['settings']['FRAUD_BUSTER_BUILD_ROOT']=str(link);intake['path'].write_text(json.dumps(intake['config']))
     with pytest.raises(ValueError):load_intake_config(intake['path'])
 
 
@@ -311,7 +311,7 @@ def test_corrected_operator_config_recovers_after_failure_without_known_subject(
 
 
 def test_receipt_runtime_provenance_is_separate_from_replay_identity(db,intake,monkeypatch):
-    from fraud_scout.operations import screening_intake as module
+    from fraud_buster.operations import screening_intake as module
     monkeypatch.setattr(module,'_implementation_commit',lambda:'a'*40)
     monkeypatch.setattr(module,'_worktree_dirty',lambda:False)
     first=run(intake,db)
@@ -339,8 +339,8 @@ def intake_scope(dataset='hcpcs',program='Medicaid',provider_role='billing',coho
 ])
 def test_trusted_reference_scopes_allow_replay_after_legitimate_supplement_without_reset(db,intake,extra_scope):
     import base64
-    from fraud_scout.cases.commands import apply_command
-    from fraud_scout.cases.service import get_case,list_events
+    from fraud_buster.cases.commands import apply_command
+    from fraud_buster.cases.service import get_case,list_events
     original=run(intake,db);assert original['counts']==dict(accepted=24,duplicate=0,failed=0)
     health_receipt=intake['receipt'].read_bytes();config=load_intake_config(intake['path'])
     primary=config['actor']['data_scopes'][0]

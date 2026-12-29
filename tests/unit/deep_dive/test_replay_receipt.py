@@ -8,9 +8,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.deep_dive import code_comparison, replay_receipt, source
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.deep_dive import code_comparison, replay_receipt, source
+from fraud_buster.detection.registry import resolve_rule
 from tests.integration.browser import deep_demo
 from tests.integration.deep_fixtures.source import identifier, write_source
 
@@ -176,7 +176,7 @@ def test_recording_publishes_only_after_verifying_the_historical_bundle(tmp_path
     path.write_text(json.dumps({"dossier_id": "private"}))
     path.chmod(0o600)
     monkeypatch.setenv("HHS_DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("FRAUD_SCOUT_DEMO_ARTIFACT_ROOT", str(tmp_path))
+    monkeypatch.setenv("FRAUD_BUSTER_DEMO_ARTIFACT_ROOT", str(tmp_path))
     events = []
     env = dict(db=type("DB", (), {"transaction": nullcontext})(), actor={"sub": "operator"})
 

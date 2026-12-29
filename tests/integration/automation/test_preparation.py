@@ -1,6 +1,6 @@
 import pytest
-from fraud_scout.automation import preparation, worker
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation import preparation, worker
+from fraud_buster.contracts.errors import Forbidden
 
 
 def test_packet(api_env,operator,policy):
@@ -29,8 +29,8 @@ def test_packet(api_env,operator,policy):
 
 
 def test_preflight_rejects_stale_case(api_env,operator,policy):
-    from fraud_scout.cases.service import get_case
-    from fraud_scout.contracts.errors import IntegrityFailure
+    from fraud_buster.cases.service import get_case
+    from fraud_buster.contracts.errors import IntegrityFailure
     db=api_env['db']
     worker.tick(db,operator,policy)
     cid=str(db.execute('SELECT case_id FROM automation_packet').fetchone()[0])
@@ -44,8 +44,8 @@ def test_preflight_rejects_stale_case(api_env,operator,policy):
 def test_unresolved_gaps_block_false_clearance_but_permit_insufficient_evidence(api_env):
     from uuid import uuid4
     from tests.integration.cases.test_commands import reviewing,actor
-    from fraud_scout.cases.commands import apply_command
-    from fraud_scout.contracts.errors import IdempotencyConflict
+    from fraud_buster.cases.commands import apply_command
+    from fraud_buster.contracts.errors import IdempotencyConflict
     c=reviewing(api_env)
     who=actor(api_env)
     conn=api_env['db']
@@ -62,7 +62,7 @@ def test_unresolved_gaps_block_false_clearance_but_permit_insufficient_evidence(
 def test_first_pass_does_not_reveal_automated_conclusions(api_env,tmp_path):
     from uuid import uuid4
     from tests.integration.cases.test_commands import reviewing,actor
-    from fraud_scout.cases.independent import start_independent_review
+    from fraud_buster.cases.independent import start_independent_review
     from independent_fixture import authority_settings
     c=reviewing(api_env)
     who=actor(api_env)

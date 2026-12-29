@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from fraud_scout.contracts.errors import IdempotencyConflict
-from fraud_scout.playbook.followup import Finding, checkpoint, reconcile
+from fraud_buster.contracts.errors import IdempotencyConflict
+from fraud_buster.playbook.followup import Finding, checkpoint, reconcile
 
 
 START = datetime(2023, 1, 1, tzinfo=UTC)

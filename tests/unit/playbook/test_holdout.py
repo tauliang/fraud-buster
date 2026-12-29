@@ -4,8 +4,8 @@ import json
 import duckdb
 import pytest
 
-from fraud_scout.curation.common import npi
-from fraud_scout.playbook.holdout import holdout
+from fraud_buster.curation.common import npi
+from fraud_buster.playbook.holdout import holdout
 
 IDS = [str(i) for i in range(1000000000, 1000000500) if npi(str(i))[1] == 'structurally_valid']
 

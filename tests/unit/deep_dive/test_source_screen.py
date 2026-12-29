@@ -3,10 +3,10 @@
 import duckdb
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.deep_dive import source
-from fraud_scout.detection.growth import month_index, month_name
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.deep_dive import source
+from fraud_buster.detection.growth import month_index, month_name
+from fraud_buster.detection.registry import resolve_rule
 
 
 MONTHS = [month_name(month_index("2022-06") + i) for i in range(9)]

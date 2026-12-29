@@ -2,9 +2,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.io import store,store_json,load_json
-from fraud_scout.investigations.communities import discover_communities
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.io import store,store_json,load_json
+from fraud_buster.investigations.communities import discover_communities
 
 
 def graph_inputs(e, seeds=('b',), reverse_lines=0):
@@ -55,7 +55,7 @@ def test_actual_edges_and_external_degree_are_retained(investigation_env):
 
 
 def test_stability_matches_members_not_arbitrary_cluster_labels():
-    from fraud_scout.investigations.graph_stability import jaccard
+    from fraud_buster.investigations.graph_stability import jaccard
     assert jaccard(['a','b','c'],['c','a','b'])==1
     assert jaccard(['a','b'],['b','c'])==1/3
     assert jaccard([],[])==0
@@ -129,10 +129,10 @@ def test_sensitivity_partitions_each_graph_once_per_parameter_pair(investigation
 
 
 def test_community_reads_all_and_only_matching_edges_with_the_full_union_schema(investigation_env, monkeypatch):
-    from fraud_scout.investigations import communities
-    from fraud_scout.investigations.io import config, engine, parquet_sql
-    from fraud_scout.investigations.selections import selection_cohorts
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.investigations import communities
+    from fraud_buster.investigations.io import config, engine, parquet_sql
+    from fraud_buster.investigations.selections import selection_cohorts
+    from fraud_buster.storage.mounts import artifact_path
 
     e = investigation_env
     f, s, r = graph_inputs(e)

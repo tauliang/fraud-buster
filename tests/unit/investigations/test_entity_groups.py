@@ -4,17 +4,17 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from fraud_scout.contracts.identity import canonical_json
-from fraud_scout.investigations.entity_groups import build_entity_groups, member_groups
-from fraud_scout.investigations.io import store, store_json
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.contracts.identity import canonical_json
+from fraud_buster.investigations.entity_groups import build_entity_groups, member_groups
+from fraud_buster.investigations.io import store, store_json
+from fraud_buster.storage.mounts import artifact_path
 
 
 A, B, C = '1234567893', '1000000004', '1999999984'
 STUDY = dict(start_month='2018-01', end_month='2024-12', as_of='2026-10-20')
 DOJ = 'https://www.justice.gov/opa/pr/fictional-fixture'
 OIG = 'https://oig.hhs.gov/fraud/enforcement/fictional-fixture'
-CURATOR_PUBLIC_KEY = 'FRAUD_SCOUT_REFERENCE_CURATOR_PUBLIC_KEY'
+CURATOR_PUBLIC_KEY = 'FRAUD_BUSTER_REFERENCE_CURATOR_PUBLIC_KEY'
 
 
 def signed_record(row, key, url=DOJ, known_at='2019-02-01'):
@@ -172,6 +172,6 @@ def test_trusted_curator_attests_non_template_source_and_exact_claims(organizati
     monkeypatch.setenv(CURATOR_PUBLIC_KEY, 'invalid key material')
     assert build_entity_groups([source([row], sign=False)], STUDY, root)['groups'] == []
     monkeypatch.delenv(CURATOR_PUBLIC_KEY)
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY', public_key.public_bytes(
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PUBLIC_KEY', public_key.public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode())
     assert build_entity_groups([source([row], sign=False)], STUDY, root)['groups'] == []

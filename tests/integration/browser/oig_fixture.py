@@ -1,6 +1,6 @@
 """One masked synthetic episode, scoped away from all other browser fixtures."""
 
-from fraud_scout.oig import packet, release, requests
+from fraud_buster.oig import packet, release, requests
 
 
 def seed(e):

@@ -1,9 +1,9 @@
 from test_model_runner import synthetic_features
 import pytest
-from fraud_scout.investigations.contracts import make_manifest
-from fraud_scout.investigations.model_runner import fit_score_population
-from fraud_scout.investigations.similarity import cluster_similarity
-from fraud_scout.investigations.io import load_json, store_json
+from fraud_buster.investigations.contracts import make_manifest
+from fraud_buster.investigations.model_runner import fit_score_population
+from fraud_buster.investigations.similarity import cluster_similarity
+from fraud_buster.investigations.io import load_json, store_json
 
 
 def test_similarity_uses_frozen_models_and_exact_selected_scope(investigation_env):
@@ -70,10 +70,10 @@ def test_similarity_scopes_all_family_partitions_and_reuses_only_current_model(i
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    from fraud_scout.investigations import similarity
-    from fraud_scout.investigations.io import config, literal, parquet_sql, store
-    from fraud_scout.investigations.selections import selection_cohorts
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.investigations import similarity
+    from fraud_buster.investigations.io import config, literal, parquet_sql, store
+    from fraud_buster.investigations.selections import selection_cohorts
+    from fraud_buster.storage.mounts import artifact_path
 
     e = investigation_env
     settings, protocol = e['settings'], e['protocol']
@@ -158,7 +158,7 @@ def test_similarity_scopes_all_family_partitions_and_reuses_only_current_model(i
 
 
 def test_similarity_refuses_seed_from_other_family_and_corrupt_transform(investigation_env):
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
 
     e = investigation_env
     protocol, settings = e['protocol'], e['settings']

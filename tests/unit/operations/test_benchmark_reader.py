@@ -1,7 +1,7 @@
 from queue import Queue
 from threading import Event
 import cloudpickle
-from fraud_scout.operations.reader import run_reader
+from fraud_buster.operations.reader import run_reader
 
 
 def run(lookup,cancel=None,payload=None):

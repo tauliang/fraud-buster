@@ -1,8 +1,8 @@
 from datetime import date
 import pytest
-from fraud_scout.deep_dive.questions import change, initial, guard_close, summary
-from fraud_scout.contracts.errors import IdempotencyConflict
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.questions import change, initial, guard_close, summary
+from fraud_buster.contracts.errors import IdempotencyConflict
+from fraud_buster.deep_dive.source import SCOPE
 
 def finding(**overrides):
     return dict(question_id="identifiers",owner="r1",due_date="2026-12-01",

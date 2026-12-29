@@ -1,6 +1,6 @@
 """Two isolated exercises. These fabricated records are never historical evidence."""
 
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.source import SCOPE
 from tests.integration.deep_fixtures.payments import event, line
 from tests.integration.deep_fixtures.registry import reference
 

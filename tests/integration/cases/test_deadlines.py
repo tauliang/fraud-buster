@@ -5,11 +5,11 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 import pytest
 
-from fraud_scout.automation.deadlines import tick
-from fraud_scout.automation.routing import route, inbox, respond
-from fraud_scout.cases.independent import start_independent_review, submit_independent_review
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation.deadlines import tick
+from fraud_buster.automation.routing import route, inbox, respond
+from fraud_buster.cases.independent import start_independent_review, submit_independent_review
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import Forbidden
 from test_routing import routed, NOW
 from test_worklist import create, patch, command
 

@@ -5,11 +5,11 @@ from uuid import uuid4
 
 import pytest
 
-from fraud_scout.api.auth import principal
-from fraud_scout.cases.independent import resolve_person
-from fraud_scout.contracts.errors import Forbidden
-from fraud_scout.deep_dive import clinical, payments, reviews
-from fraud_scout.deep_dive.registry import Reference
+from fraud_buster.api.auth import principal
+from fraud_buster.cases.independent import resolve_person
+from fraud_buster.contracts.errors import Forbidden
+from fraud_buster.deep_dive import clinical, payments, reviews
+from fraud_buster.deep_dive.registry import Reference
 from tests.integration.deep_fixtures.clinical import notes, plan
 from tests.integration.deep_fixtures.payments import claims
 from tests.integration.deep_fixtures.registry import reference

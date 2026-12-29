@@ -3,11 +3,11 @@ from uuid import uuid4
 
 import pytest
 
-from fraud_scout.automation.reassessment import observe, resolve
-from fraud_scout.automation.routing import inbox
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.service import get_case
-from fraud_scout.contracts.errors import IdempotencyConflict, Forbidden, StaleVersion
+from fraud_buster.automation.reassessment import observe, resolve
+from fraud_buster.automation.routing import inbox
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.service import get_case
+from fraud_buster.contracts.errors import IdempotencyConflict, Forbidden, StaleVersion
 from test_routing import routed, NOW
 from test_worklist import create, patch
 
@@ -73,7 +73,7 @@ def test_reopen_requires_owner_decision_and_legacy_recheck(routed):
 
 
 def test_assignment_transfers_one_pending_reassessment_with_an_audit_trail(routed):
-    from fraud_scout.automation.routing import route
+    from fraud_buster.automation.routing import route
     e,s,(a,b,sup),admin=routed
     db=e['db']
     case=create(e,assignee='r1')['case_id']

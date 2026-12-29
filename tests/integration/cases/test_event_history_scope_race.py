@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import psycopg
 import pytest
-from fraud_scout.cases.service import get_case,list_events
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.cases.service import get_case,list_events
+from fraud_buster.contracts.errors import Forbidden
 from test_commands import actor,new_case
 from test_records import execute,upload
 
@@ -13,7 +13,7 @@ from test_records import execute,upload
 @pytest.mark.parametrize('after,limit',[(0,100),(1,1)])
 def test_restricted_supplement_cannot_cross_event_history_authorization(api_env,monkeypatch,via_api,after,limit):
     """Attempt the real committed writer exactly after reader authorization."""
-    import fraud_scout.cases.service as module
+    import fraud_buster.cases.service as module
     e=api_env;case=new_case(e);narrow=actor(e)
     restricted=narrow['data_scopes'][0]|dict(cohort='restricted-history')
     broad=actor(e);broad['data_scopes'].append(restricted)

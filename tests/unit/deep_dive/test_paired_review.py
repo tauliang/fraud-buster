@@ -5,9 +5,9 @@ import json
 from uuid import uuid4
 
 import pytest
-from fraud_scout.deep_dive.registry import Reference
-from fraud_scout.deep_dive.paired_review import review
-from fraud_scout.contracts.errors import Forbidden, IdempotencyConflict
+from fraud_buster.deep_dive.registry import Reference
+from fraud_buster.deep_dive.paired_review import review
+from fraud_buster.contracts.errors import Forbidden, IdempotencyConflict
 from tests.integration.deep_fixtures.paired import PAIR, paired_reference, policy, event
 
 CASE = str(uuid4())

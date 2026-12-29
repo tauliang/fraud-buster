@@ -5,13 +5,13 @@ import json
 import pytest
 
 from deep_fixtures.demo import seed_demo
-from fraud_scout.api.auth import principal
-from fraud_scout.cases.service import get_case
-from fraud_scout.deep_dive.handoffs import trace_handoffs
-from fraud_scout.deep_dive.payments import reconcile
-from fraud_scout.deep_dive.registry import approved
-from fraud_scout.deep_dive.source import SCOPE
-from fraud_scout.deep_dive.volume import analyze
+from fraud_buster.api.auth import principal
+from fraud_buster.cases.service import get_case
+from fraud_buster.deep_dive.handoffs import trace_handoffs
+from fraud_buster.deep_dive.payments import reconcile
+from fraud_buster.deep_dive.registry import approved
+from fraud_buster.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.volume import analyze
 from tests.integration.browser.deep_demo import _historical, _recording_filter
 
 
@@ -32,7 +32,7 @@ def test_simulations_preserve_sources_and_release_a_late_correction(api_env, tmp
 
     start = available()
     assert not approved(settings, reviewer, case["case_id"], "historical", clock())
-    from fraud_scout.deep_dive import paired_review, provider_context
+    from fraud_buster.deep_dive import paired_review, provider_context
     audit = start["audit", "v1"]
     context = provider_context.timeline(
         reviewer, case["case_id"], "synthetic", cutoff=clock().date(), records=[audit]
@@ -82,7 +82,7 @@ def test_simulation_cannot_be_used_as_historical_input(dive, tmp_path, monkeypat
     private.write_text(json.dumps(case["provider_refs"][0]["bundle"]))
     private.chmod(0o600)
     monkeypatch.setenv("HHS_DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("FRAUD_SCOUT_DEMO_ARTIFACT_ROOT", str(dive["settings"]["artifact_root"]))
+    monkeypatch.setenv("FRAUD_BUSTER_DEMO_ARTIFACT_ROOT", str(dive["settings"]["artifact_root"]))
     with pytest.raises(ValueError, match="pinned publisher"):
         _historical(dive, private)
     private.chmod(0o644)

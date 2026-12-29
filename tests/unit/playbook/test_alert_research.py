@@ -10,10 +10,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.api.auth import principal
-from fraud_scout.contracts.errors import CapabilityBlocked, Forbidden, StaleVersion
-from fraud_scout.playbook import alert_research as ar, draft_model
-from fraud_scout.playbook.thresholds import Replay, Run
+from fraud_buster.api.auth import principal
+from fraud_buster.contracts.errors import CapabilityBlocked, Forbidden, StaleVersion
+from fraud_buster.playbook import alert_research as ar, draft_model
+from fraud_buster.playbook.thresholds import Replay, Run
 
 
 def actor(name, role="reviewer", scoped=True):

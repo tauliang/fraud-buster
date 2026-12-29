@@ -73,7 +73,7 @@ function RequestEditor({item, catalog, apply}:{item:Item,catalog:EvidenceData['c
           {sources[c.source_type]} · {c.source_version} · Available {c.available_at}
         </option>)}
       </select></label>}
-    {requested&&<p>Use this status only for a request already made outside Fraud Scout.</p>}
+    {requested&&<p>Use this status only for a request already made outside Fraud Buster.</p>}
     <button disabled={receiving&&missing}>Save request</button>
   </form>;
 }

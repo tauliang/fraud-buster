@@ -3,7 +3,7 @@
 import duckdb
 import pytest
 
-from fraud_scout.investigations import network_context as nc
+from fraud_buster.investigations import network_context as nc
 
 A, B, C = "1234567893", "1000000004", "1999999984"
 

@@ -11,7 +11,7 @@ npm run build
 npm run dev
 ```
 
-The development server binds to loopback and proxies `/v1` to `http://127.0.0.1:8081` (override with `FRAUD_SCOUT_API_PROXY`). Run the configured FastAPI application with its existing PostgreSQL, artifact store, OIDC and worker services. Production hosting must serve the built `dist` directory and proxy `/v1` to the same authenticated origin; do not expose an unconfigured development server.
+The development server binds to loopback and proxies `/v1` to `http://127.0.0.1:8081` (override with `FRAUD_BUSTER_API_PROXY`). Run the configured FastAPI application with its existing PostgreSQL, artifact store, OIDC and worker services. Production hosting must serve the built `dist` directory and proxy `/v1` to the same authenticated origin; do not expose an unconfigured development server.
 
 Sign in with a verified OIDC bearer token, or use the server's explicitly configured loopback local identity. Tokens and review drafts stay in memory; refreshing or signing out discards them. The UI never decodes claims to grant access. Server authorization remains authoritative for every read, command and download.
 
@@ -31,4 +31,4 @@ npx playwright install chromium
 npm run e2e
 ```
 
-Put PostgreSQL `initdb` and `pg_ctl` on PATH or supply `FRAUD_SCOUT_TEST_DATABASE_URL` pointing to an isolated test database. Playwright starts a loopback API fixture and Vite server, creates a fresh database schema, signs fictional OIDC identities, builds actual synthetic Parquet/dbt publications, and invokes real query/export workers. Test-only control routes exist exclusively in `tests/integration/browser/serve.py`; the production application has none. Tests shut the server down before database cleanup. Unit tests and acceptance use no live HHS data or saved private notes.
+Put PostgreSQL `initdb` and `pg_ctl` on PATH or supply `FRAUD_BUSTER_TEST_DATABASE_URL` pointing to an isolated test database. Playwright starts a loopback API fixture and Vite server, creates a fresh database schema, signs fictional OIDC identities, builds actual synthetic Parquet/dbt publications, and invokes real query/export workers. Test-only control routes exist exclusively in `tests/integration/browser/serve.py`; the production application has none. Tests shut the server down before database cleanup. Unit tests and acceptance use no live HHS data or saved private notes.

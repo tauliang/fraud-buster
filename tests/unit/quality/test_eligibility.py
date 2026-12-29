@@ -5,10 +5,10 @@ import hashlib
 
 import pytest
 
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.quality.ledger import build_ledger
-from fraud_scout.quality.eligibility import evaluate_capability
-from fraud_scout.storage.artifacts import commit_artifact
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.quality.ledger import build_ledger
+from fraud_buster.quality.eligibility import evaluate_capability
+from fraud_buster.storage.artifacts import commit_artifact
 
 SCOPE={'dataset':'hcpcs','program':'Medicaid','provider_role':'billing','revision_ids':['a'*64],'cohort':'fictional'}
 QUALITY={'version':'quality-v1','scope':SCOPE,'minimum_lines':11,'minimum_beneficiaries':11,'suppression_basis':'synthetic-methodology'}

@@ -3,8 +3,8 @@ from copy import deepcopy
 import json
 import pytest
 
-from fraud_scout.automation import payments
-from fraud_scout.contracts.errors import Forbidden
+from fraud_buster.automation import payments
+from fraud_buster.contracts.errors import Forbidden
 from tests.integration.deep_fixtures.paired import event, policy
 from tests.unit.automation.test_packet import paired, context
 
@@ -105,9 +105,9 @@ def test_later_edition_invalidates_an_old_confirmation():
 
 
 def test_invalid_or_competing_payer_records_cannot_support_confirmation():
-    from fraud_scout.deep_dive.registry import Reference
+    from fraud_buster.deep_dive.registry import Reference
     from tests.integration.deep_fixtures.registry import reference
-    from fraud_scout.deep_dive.source import SCOPE
+    from fraud_buster.deep_dive.source import SCOPE
     ctx, batch = setup()
     source = ctx["paired_records"][0]
     finding = dict(evidence_id=source.edition().evidence_id,

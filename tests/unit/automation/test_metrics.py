@@ -3,8 +3,8 @@ from datetime import datetime, UTC, timedelta
 
 import pytest
 
-from fraud_scout.automation.metrics import dashboard
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.automation.metrics import dashboard
+from fraud_buster.contracts.errors import IntegrityFailure
 
 SCOPE=dict(dataset='test',cohort='new',program='Medicaid',provider_role='billing')
 NOW=datetime(2026,4,9,12,tzinfo=UTC)
@@ -103,16 +103,16 @@ def test_distinct_historical_and_synthetic_evidence_cannot_qualify_as_a_pilot():
 
 
 def test_file_gate_and_validation(tmp_path):
-    from fraud_scout.automation.metrics import load_reporting
+    from fraud_buster.automation.metrics import load_reporting
     import json
 
     path=tmp_path/'reporting.json'
-    env={'FRAUD_SCOUT_METRICS_FILE':str(path)}
+    env={'FRAUD_BUSTER_METRICS_FILE':str(path)}
     assert load_reporting({},'oidc')=={}
     with pytest.raises(ValueError):
         load_reporting(env,'local')
     with pytest.raises(ValueError):
-        load_reporting({'FRAUD_SCOUT_METRICS_FILE':'relative.json'},'oidc')
+        load_reporting({'FRAUD_BUSTER_METRICS_FILE':'relative.json'},'oidc')
     for bad in ('{"auth_mode":"local"}','{"metrics_min_cell":1}',
                 '{"metrics_min_cell":5,"metrics_min_cell":6}','{"finance_records":[{}]}'):
         path.write_text(bad)

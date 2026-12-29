@@ -4,11 +4,11 @@ from copy import deepcopy
 
 import pytest
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.playbook import threshold_study as study
-from fraud_scout.playbook.comparison import Change
-from fraud_scout.playbook.thresholds import Run
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.playbook import threshold_study as study
+from fraud_buster.playbook.comparison import Change
+from fraud_buster.playbook.thresholds import Run
 
 
 def test_review_api_does_not_import_optional_ranking_packages():
@@ -19,8 +19,8 @@ def test_review_api_does_not_import_optional_ranking_packages():
             """
 import sys
 sys.modules['sklearn'] = sys.modules['threadpoolctl'] = None
-from fraud_scout.playbook import compare_routes, threshold_study
-assert 'fraud_scout.playbook.ranks' not in sys.modules
+from fraud_buster.playbook import compare_routes, threshold_study
+assert 'fraud_buster.playbook.ranks' not in sys.modules
 """,
         ],
         check=True,

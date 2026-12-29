@@ -9,10 +9,10 @@ import psycopg
 from psycopg import sql
 import pytest
 from dagster import DagsterInstance, op, job, in_process_executor
-from fraud_scout.jobs.requests import accept_request, get_request, cancel_request
-from fraud_scout.jobs.dispatcher import dispatch_once, DagsterLauncher
-from fraud_scout.jobs.query_worker import run_query, get_result
-from fraud_scout.contracts.errors import IdempotencyConflict, Forbidden, IntegrityFailure, CapabilityBlocked
+from fraud_buster.jobs.requests import accept_request, get_request, cancel_request
+from fraud_buster.jobs.dispatcher import dispatch_once, DagsterLauncher
+from fraud_buster.jobs.query_worker import run_query, get_result
+from fraud_buster.contracts.errors import IdempotencyConflict, Forbidden, IntegrityFailure, CapabilityBlocked
 
 
 def actor(e,roles=None):
@@ -66,7 +66,7 @@ def test_changed_input_version(api_env):
 
 
 def test_partial_failure_is_visible(api_env):
-    from fraud_scout.features.monthly import artifact_path
+    from fraud_buster.features.monthly import artifact_path
     e=api_env; db=e['db'];who=actor(e);req=accept_request(db,who,'failure',query(e))
     payload=e['publication']['context']['feature_manifest']['outputs'][0]
     path=artifact_path(payload);original=path.read_bytes()
@@ -213,7 +213,7 @@ def test_operator_bounds_cannot_be_raised(api_env):
 
 def test_timeout_is_a_visible_failure(api_env,monkeypatch):
     import time
-    from fraud_scout.jobs import query_worker
+    from fraud_buster.jobs import query_worker
     e=api_env;db=e['db'];who=actor(e);req=accept_request(db,who,'timeout',query(e))
     # Clock is the external dependency: after input validation its deadline has
     # passed. No asserted outcome is provided by a fake job/query implementation.
@@ -225,7 +225,7 @@ def test_timeout_is_a_visible_failure(api_env,monkeypatch):
 
 
 def test_worker_lease_is_exclusive(api_env):
-    from fraud_scout.jobs.query_worker import Capacity
+    from fraud_buster.jobs.query_worker import Capacity
     e=api_env;db=e['db'];who=actor(e);req=accept_request(db,who,'lease',query(e))
     db.execute("UPDATE analysis_request SET status='running' WHERE request_id=%s",(req['request_id'],))
     db.execute("UPDATE query_job SET status='running',lease_token=%s,lease_until=now()+interval '1 minute' WHERE request_id=%s",(uuid4(),req['request_id']))
@@ -253,7 +253,7 @@ def test_analysis_requires_execution_role_and_data_scope(api_env):
     with pytest.raises(Forbidden): accept_request(db,actor(e),'analysis-denied',analysis(e))
     with pytest.raises(Forbidden): accept_request(db,actor(e,['administrator'])|{'data_scopes':[]},'analysis-denied',analysis(e))
     body=analysis(e);body['rules'][0]['config_hash']='f'*64
-    from fraud_scout.api.catalog import NotFound
+    from fraud_buster.api.catalog import NotFound
     with pytest.raises(NotFound): accept_request(db,actor(e,['administrator']),'unknown-config',body)
 
 
@@ -281,7 +281,7 @@ def test_dispatch_identity_conflict_is_terminal(api_env):
 
 def test_running_cancellation_discards_unpublished_result(api_env,monkeypatch):
     from threading import Event
-    from fraud_scout.jobs import query_worker
+    from fraud_buster.jobs import query_worker
     e=api_env;db=e['db'];who=actor(e);req=accept_request(db,who,'safe-publish',query(e))
     schema=db.execute('SELECT current_schema()').fetchone()[0]
     ready=Event();resume=Event();real_commit=query_worker.commit_artifact
@@ -306,8 +306,8 @@ def test_running_cancellation_discards_unpublished_result(api_env,monkeypatch):
 
 
 def test_reference_analysis_is_accepted_but_blocked(api_env,tmp_path):
-    from fraud_scout.catalog.revisions import register_revision
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.catalog.revisions import register_revision
+    from fraud_buster.storage.artifacts import commit_artifact
     import hashlib
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -368,7 +368,7 @@ def test_cancelled_retry_does_not_launch_again(api_env):
 
 
 def test_query_execution_is_interrupted_at_deadline(tmp_path):
-    from fraud_scout.jobs.query_worker import _execute
+    from fraud_buster.jobs.query_worker import _execute
     # The bounded executor, not DuckDB's API alone, schedules cancellation and
     # translates an interrupted scan into the service's timeout outcome.
     with pytest.raises(TimeoutError):
@@ -377,7 +377,7 @@ def test_query_execution_is_interrupted_at_deadline(tmp_path):
 
 
 def test_published_result_integrity_failure_is_visible(api_env):
-    from fraud_scout.features.monthly import artifact_path
+    from fraud_buster.features.monthly import artifact_path
     e=api_env;db=e['db'];who=actor(e);req=accept_request(db,who,'result-integrity',query(e))
     run_query(db,req['request_id'],who,e['settings'])
     manifest=db.execute('SELECT result_manifest FROM query_job WHERE request_id=%s',(req['request_id'],)).fetchone()[0]
@@ -430,7 +430,7 @@ def test_lost_ack_cancellation_keeps_reconciling_until_external_ack(api_env):
 
 def test_dagster_cancellation_reconciles_persistent_run_state():
     from dagster import DagsterRunStatus
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.contracts.identity import canonical_id
     from uuid import uuid5,NAMESPACE_URL
     @op
     def tiny(): return 1
@@ -445,9 +445,9 @@ def test_dagster_cancellation_reconciles_persistent_run_state():
         assert instance.get_run_by_id(identity).status==DagsterRunStatus.CANCELED
         assert launcher.cancel_run('a'*64,resolved) is True  # repeated acknowledgment
         with pytest.raises(IntegrityFailure): launcher.cancel_run('a'*64,{'version':2})
-        key='b'*64;running=str(uuid5(NAMESPACE_URL,'fraud-scout:'+key))
+        key='b'*64;running=str(uuid5(NAMESPACE_URL,'fraud-buster:'+key))
         instance.create_run_for_job(tiny_job,run_id=running,status=DagsterRunStatus.STARTED,
-            tags={'dagster/run_key':key,'fraud_scout/input_hash':canonical_id('dispatch_inputs',resolved)})
+            tags={'dagster/run_key':key,'fraud_buster/input_hash':canonical_id('dispatch_inputs',resolved)})
         pending=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None,cancel=lambda run:None)
         assert pending.cancel_run(key,resolved) is False
         acknowledged=DagsterLauncher(instance,tiny_job,lambda inputs:{},lambda run:None,

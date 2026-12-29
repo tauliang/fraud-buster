@@ -1,6 +1,6 @@
 import pytest
-from fraud_scout.deep_dive.routes import origin
-from fraud_scout.api.catalog import NotFound
+from fraud_buster.deep_dive.routes import origin
+from fraud_buster.api.catalog import NotFound
 
 
 def test_authenticated_exhibit(dive):

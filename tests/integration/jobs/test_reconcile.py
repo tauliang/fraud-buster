@@ -6,12 +6,12 @@ from pathlib import Path
 from uuid import uuid4
 from psycopg.types.json import Jsonb
 import pytest
-from fraud_scout.jobs.requests import accept_request
-from fraud_scout.jobs.reconcile import claim_recovery_attempt,reconcile_run
-from fraud_scout.storage.retention import garbage_collection_candidates,delete_staging_candidate
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.contracts.errors import IntegrityFailure,StaleVersion,IdempotencyConflict
-from fraud_scout.catalog.publication import publish_snapshot
+from fraud_buster.jobs.requests import accept_request
+from fraud_buster.jobs.reconcile import claim_recovery_attempt,reconcile_run
+from fraud_buster.storage.retention import garbage_collection_candidates,delete_staging_candidate
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.contracts.errors import IntegrityFailure,StaleVersion,IdempotencyConflict
+from fraud_buster.catalog.publication import publish_snapshot
 
 
 def setup(e,key='recovery'):
@@ -99,7 +99,7 @@ def test_complete_orphan_publication_keeps_prior_pointer(api_env,tmp_path):
     e=api_env;db=e['db'];pub=e['publication']
     private=build_publication({'context':pub['context']},tmp_path,minimum_lines=200)
     publish_snapshot(db,pub,'pilot',0)
-    from fraud_scout.cases.service import create_case,get_case
+    from fraud_buster.cases.service import create_case,get_case
     case_actor={'sub':'fictional-analyst','roles':['analyst'],'data_scopes':[{k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')}]}
     case=create_case(db,case_actor,'historical-case',{'signal_ids':[pub['bundles'][0]['signal_id']],'title':'Fictional historical evidence'})
     pinned=deepcopy(case)
@@ -115,9 +115,9 @@ def test_complete_orphan_publication_keeps_prior_pointer(api_env,tmp_path):
     attempt=claim_recovery_attempt(db,identity);state={k:attempt[k] for k in ('execution_id','run_key','input_hash','owner_token','attempt')}|{'status':'success'}
     # A new closed private analysis object has not yet been registered ready.
     import duckdb,shutil
-    from fraud_scout.features.monthly import artifact_path
-    from fraud_scout.storage.artifacts import commit_artifact
-    from fraud_scout.catalog.publication import prepare_snapshot
+    from fraud_buster.features.monthly import artifact_path
+    from fraud_buster.storage.artifacts import commit_artifact
+    from fraud_buster.catalog.publication import prepare_snapshot
     path=tmp_path/'orphan.duckdb';shutil.copyfile(artifact_path(private['analysis_artifact']),path)
     path.chmod(0o600)
     with duckdb.connect(str(path)) as writer:writer.execute('CREATE TABLE private_build_marker(value VARCHAR)')
@@ -145,8 +145,8 @@ def test_staging_grace_holds_and_recheck_before_delete(api_env,tmp_path):
 
 
 def test_heartbeat_and_real_dagster_observation(api_env):
-    from fraud_scout.jobs.reconcile import renew_recovery_lease,observe_executor
-    from fraud_scout.jobs.dispatcher import DagsterLauncher
+    from fraud_buster.jobs.reconcile import renew_recovery_lease,observe_executor
+    from fraud_buster.jobs.dispatcher import DagsterLauncher
     from dagster import DagsterInstance,op,job
     @op
     def nothing():return 1
@@ -192,7 +192,7 @@ def test_cancellation_waits_for_executor_and_failure_is_terminal(api_env):
 
 
 def test_corrupt_completion_does_not_change_request_or_active_snapshot(api_env):
-    from fraud_scout.features.monthly import artifact_path
+    from fraud_buster.features.monthly import artifact_path
     e=api_env;db=e['db'];identity,attempt,state=setup(e)
     path=artifact_path(e['publication']['analysis_artifact']);original=path.read_bytes();path.chmod(0o644)
     try:
@@ -204,9 +204,9 @@ def test_corrupt_completion_does_not_change_request_or_active_snapshot(api_env):
 
 def test_recovery_generation_fences_old_dispatch_and_cancels_current_executor(api_env):
     from dagster import DagsterInstance,op,job
-    from fraud_scout.jobs.dispatcher import dispatch_once,DagsterLauncher
-    from fraud_scout.jobs.requests import cancel_request
-    from fraud_scout.jobs.reconcile import observe_executor
+    from fraud_buster.jobs.dispatcher import dispatch_once,DagsterLauncher
+    from fraud_buster.jobs.requests import cancel_request
+    from fraud_buster.jobs.reconcile import observe_executor
     @op
     def nothing():return 1
     @job
@@ -232,7 +232,7 @@ def test_recovery_takeover_is_blocked_while_dispatch_rpc_is_in_flight(api_env):
     from threading import Thread,Event
     import psycopg
     from psycopg import sql
-    from fraud_scout.jobs.dispatcher import dispatch_once
+    from fraud_buster.jobs.dispatcher import dispatch_once
     e=api_env;db=e['db'];identity,_,_=setup(e)
     db.execute("UPDATE request_outbox SET status='pending' WHERE request_id=%s",(identity,))
     started=Event();release=Event();result=[]
@@ -241,7 +241,7 @@ def test_recovery_takeover_is_blocked_while_dispatch_rpc_is_in_flight(api_env):
         def ensure_run(self,key,resolved):
             started.set();assert release.wait(10)
             from uuid import uuid5,NAMESPACE_URL
-            return str(uuid5(NAMESPACE_URL,'fraud-scout:'+key))
+            return str(uuid5(NAMESPACE_URL,'fraud-buster:'+key))
     def dispatch():
         with psycopg.connect(db.info.dsn,autocommit=True) as other:
             other.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))

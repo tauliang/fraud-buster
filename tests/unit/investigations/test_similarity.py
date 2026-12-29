@@ -1,5 +1,5 @@
 import numpy as np
-from fraud_scout.investigations.similarity import similarity_rows
+from fraud_buster.investigations.similarity import similarity_rows
 
 
 def cohort():

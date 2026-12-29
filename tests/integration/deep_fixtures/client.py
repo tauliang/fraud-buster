@@ -1,7 +1,7 @@
 """Exercise the production HTTP boundary against a disposable registry."""
 import json
 
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.deep_dive.source import SCOPE
 from deep_fixtures.registry import reference
 
 

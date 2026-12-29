@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from fraud_scout.deep_dive.payments import MONTHS, reconcile
+from fraud_buster.deep_dive.payments import MONTHS, reconcile
 from tests.integration.deep_fixtures.payments import claims, event, line
 
 

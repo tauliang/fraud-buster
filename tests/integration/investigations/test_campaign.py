@@ -7,10 +7,10 @@ from unittest.mock import patch
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fraud_scout.investigations import campaign
-from fraud_scout.investigations.campaign import finish_campaign as original_finish
-from fraud_scout.investigations.campaign import run_investigation
-from fraud_scout.investigations.io import load_json
+from fraud_buster.investigations import campaign
+from fraud_buster.investigations.campaign import finish_campaign as original_finish
+from fraud_buster.investigations.campaign import run_investigation
+from fraud_buster.investigations.io import load_json
 
 
 def run(e,**kw):return run_investigation(e['protocol']['payload']['config'],e['settings'],**kw)
@@ -71,12 +71,12 @@ def test_campaign_reports_requested_graph_and_score_coverage(investigation_env):
 
 def test_campaign_cli_and_dagster_share_verified_stage_graph(investigation_env,monkeypatch,capsys):
     import sys
-    from fraud_scout.cli import main
-    from fraud_scout.pipelines.investigation_definitions import defs,run_key,STAGES
+    from fraud_buster.cli import main
+    from fraud_buster.pipelines.investigation_definitions import defs,run_key,STAGES
     from dagster import Definitions,materialize
     e=investigation_env;envelope=dict(config=e['protocol']['payload']['config'],settings=e['settings'])
     path=Path(e['settings']['build_root'])/'campaign-input.json';path.write_text(json.dumps(envelope))
-    monkeypatch.setattr(sys,'argv',['fraud-scout','investigate','--config',str(path)])
+    monkeypatch.setattr(sys,'argv',['fraud-buster','investigate','--config',str(path)])
     assert main()==0
     result=json.loads(capsys.readouterr().out);assert result['state']=='complete'
     Definitions.validate_loadable(defs)
@@ -93,7 +93,7 @@ def test_active_build_and_corrupt_checkpoint_are_not_clean_success(investigation
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         assert 'another_campaign_is_active' in run(e)['reasons']
     finally:os.close(lock)
-    result=run(e);from fraud_scout.storage.mounts import artifact_path
+    result=run(e);from fraud_buster.storage.mounts import artifact_path
     path=artifact_path(result['payload']['findings'][0]);path.chmod(0o600);path.write_bytes(b'corrupt')
     assert run(e)['state']=='failed'
 
@@ -112,8 +112,8 @@ def test_immutable_review_inputs_reassess_without_refitting_unchanged_population
 
 
 def test_complete_manifest_with_wrong_predecessors_is_not_reused(investigation_env):
-    from fraud_scout.investigations.contracts import make_manifest
-    from fraud_scout.investigations.campaign import checkpoint
+    from fraud_buster.investigations.contracts import make_manifest
+    from fraud_buster.investigations.campaign import checkpoint
     e=investigation_env;p=e['protocol'];run(e)
     root=Path(e['settings']['build_root']);(root/f"campaign-{p['manifest_id']}.json").unlink()
     path=root/f"features-{p['manifest_id']}.json";old=json.loads(path.read_bytes())
@@ -127,14 +127,14 @@ def fail_qualification(*_):
 
 
 def slow_communities(features, scores, references, protocol, settings):
-    (Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT']) / 'graph-started').touch()
+    (Path(os.environ['FRAUD_BUSTER_TEST_MARKER_ROOT']) / 'graph-started').touch()
     time.sleep(30)
     raise AssertionError('graph computation exceeded its allocation')
 
 
 def expire_during_finalization(stages, protocol, settings, **timing):
     result = original_finish(stages, protocol, settings, **timing)
-    (Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT']) / 'finalization-finished').touch()
+    (Path(os.environ['FRAUD_BUSTER_TEST_MARKER_ROOT']) / 'finalization-finished').touch()
     return result
 
 
@@ -154,7 +154,7 @@ def test_expired_resume_does_no_stage_work(investigation_env, monkeypatch):
 def test_graph_worker_is_stopped_at_the_remaining_campaign_deadline(investigation_env, monkeypatch):
     e = investigation_env
     e['settings']['timeout_seconds'] = 14
-    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setenv('FRAUD_BUSTER_TEST_MARKER_ROOT', e['settings']['build_root'])
     monkeypatch.setattr(campaign, 'discover_communities', slow_communities)
     started = time.monotonic()
     result = run(e)
@@ -167,9 +167,9 @@ def test_graph_worker_is_stopped_at_the_remaining_campaign_deadline(investigatio
 
 
 def wall_limited_community_worker(*args):
-    from fraud_scout.investigations.communities import discover_communities
+    from fraud_buster.investigations.communities import discover_communities
 
-    root = Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT'])
+    root = Path(os.environ['FRAUD_BUSTER_TEST_MARKER_ROOT'])
     (root / 'wall-worker-started').touch()
     time.sleep(0.8)
     (root / 'wall-worker-finished').touch()
@@ -177,9 +177,9 @@ def wall_limited_community_worker(*args):
 
 
 def wall_limited_scoring_worker(*args):
-    from fraud_scout.investigations.model_runner import _score_worker
+    from fraud_buster.investigations.model_runner import _score_worker
 
-    root = Path(os.environ['FRAUD_SCOUT_TEST_MARKER_ROOT'])
+    root = Path(os.environ['FRAUD_BUSTER_TEST_MARKER_ROOT'])
     (root / 'wall-worker-started').touch()
     time.sleep(0.8)
     (root / 'wall-worker-finished').touch()
@@ -189,12 +189,12 @@ def wall_limited_scoring_worker(*args):
 @pytest.mark.parametrize('stage', ['communities', 'scores'])
 def test_frozen_wall_expiry_stops_active_campaign_worker(investigation_env, monkeypatch, stage):
     from types import SimpleNamespace
-    from fraud_scout.investigations import execution, execution_budget, model_runner
+    from fraud_buster.investigations import execution, execution_budget, model_runner
 
     e = investigation_env
     root = Path(e['settings']['build_root'])
     marker = root / 'wall-worker-started'
-    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', str(root))
+    monkeypatch.setenv('FRAUD_BUSTER_TEST_MARKER_ROOT', str(root))
     if stage == 'communities':
         monkeypatch.setattr(campaign, 'discover_communities', wall_limited_community_worker)
     else:
@@ -250,14 +250,14 @@ def test_completed_cache_is_readable_but_recomputing_after_expiry_is_blocked(inv
 
 def test_ready_final_result_cannot_publish_after_deadline(investigation_env, monkeypatch):
     from types import SimpleNamespace
-    from fraud_scout.investigations import execution, execution_budget
+    from fraud_buster.investigations import execution, execution_budget
 
     e = investigation_env
     assert run(e)['state'] == 'complete'
     path = Path(e['settings']['build_root']) / f"campaign-{e['protocol']['manifest_id']}.json"
     path.unlink()
     marker = path.parent / 'finalization-finished'
-    monkeypatch.setenv('FRAUD_SCOUT_TEST_MARKER_ROOT', e['settings']['build_root'])
+    monkeypatch.setenv('FRAUD_BUSTER_TEST_MARKER_ROOT', e['settings']['build_root'])
     clock = SimpleNamespace(monotonic=time.monotonic,
                             time_ns=lambda: time.time_ns() + (14_401 * 10**9 if marker.exists() else 0))
     monkeypatch.setattr(execution, 'time', clock)
@@ -285,12 +285,12 @@ def test_only_review_bound_to_completed_base_can_receive_fresh_allocation(invest
     cluster = load_json(stages['assessments']['payload']['clusters'][0])
     key = Ed25519PrivateKey.generate()
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-    monkeypatch.setenv('FRAUD_SCOUT_REVIEW_PUBLIC_KEY', key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode())
+    monkeypatch.setenv('FRAUD_BUSTER_REVIEW_PUBLIC_KEY', key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode())
     now = int(time.time())
     event = dict(reviewer_id='reviewer', event_id='event', case_id='case', event_hash='hash',
                  reviewed_at='2026-10-20', member_npi=cluster['members'][0], disposition='unresolved',
                  mechanism='reviewed mechanism', benign_checks=['checked'], source_observation_ids=['source'])
-    token = jwt.encode(dict(iss='fraud-scout-review-events', aud='investigation-assessment',
+    token = jwt.encode(dict(iss='fraud-buster-review-events', aud='investigation-assessment',
                             exp=now + 3600, iat=now, community_id=cluster['community_id'], reviews=[event]),
                        key, algorithm='EdDSA')
     reviews = dict(communities={cluster['community_id']: {'token': token}}, evaluation=None)
@@ -314,8 +314,8 @@ def test_only_review_bound_to_completed_base_can_receive_fresh_allocation(invest
 
 
 def test_failed_stage_manifest_is_retained_for_operator_diagnosis(investigation_env,monkeypatch):
-    import fraud_scout.investigations.campaign as campaign
-    from fraud_scout.investigations.contracts import make_manifest
+    import fraud_buster.investigations.campaign as campaign
+    from fraud_buster.investigations.contracts import make_manifest
     e=investigation_env
     failed=make_manifest('qualified',e['protocol'],None,state='failed',reasons=['synthetic_source_failure'])
     monkeypatch.setattr(campaign,'_supervise',lambda *args,**kwargs:failed)
@@ -326,8 +326,8 @@ def test_failed_stage_manifest_is_retained_for_operator_diagnosis(investigation_
 
 
 def test_supervision_stop_retains_actual_resource_metrics(tmp_path,monkeypatch):
-    import fraud_scout.investigations.campaign as campaign
-    from fraud_scout.investigations.execution import ExecutionLimit
+    import fraud_buster.investigations.campaign as campaign
+    from fraud_buster.investigations.execution import ExecutionLimit
     import pytest,time
     def exhausted(*args,**kwargs):
         kwargs['metrics']['peak_rss_bytes']=9*1024**3

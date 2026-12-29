@@ -1,6 +1,6 @@
 import json
-from fraud_scout.jobs.query_worker import limits, _execute
-from fraud_scout.operations.demo_seed import _context
+from fraud_buster.jobs.query_worker import limits, _execute
+from fraud_buster.operations.demo_seed import _context
 
 
 def test_query_engine_applies_lower_resource_limits(tmp_path):

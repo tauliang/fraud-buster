@@ -2,7 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 import pytest
-from fraud_scout.cases.assessments import record_provider_assessment, material_assessments
+from fraud_buster.cases.assessments import record_provider_assessment, material_assessments
 
 D='d'*64; B='b'*64; S='a'*64
 

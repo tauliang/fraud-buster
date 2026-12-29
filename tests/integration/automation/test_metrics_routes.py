@@ -1,7 +1,7 @@
 from datetime import datetime,UTC,timedelta
 
-from fraud_scout.api.auth import Authenticator
-from fraud_scout.automation import metrics_routes, surveillance, preparation, intake
+from fraud_buster.api.auth import Authenticator
+from fraud_buster.automation import metrics_routes, surveillance, preparation, intake
 from tests.integration.cases.test_commands import reviewing
 
 
@@ -38,7 +38,7 @@ def test_admin_dashboard_uses_only_scoped_ledgers(api_env,operator,policy):
 
 def test_trusted_matched_study_is_scoped_and_never_part_of_masked_view(api_env,operator):
     from tests.unit.automation.test_evaluation import fixture,SCOPE
-    from fraud_scout.automation import metrics,evaluation
+    from fraud_buster.automation import metrics,evaluation
     protocol,sample,manual,outcomes,assisted=fixture()
     # Exercise the investigator-only branch with fictional fixtures.
     protocol['classification']='investigator'

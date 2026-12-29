@@ -6,11 +6,11 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
 
-from fraud_scout.investigations.curation import qualify_population
-from fraud_scout.investigations.features import build_investigation_features
-from fraud_scout.investigations.io import load_json
-from fraud_scout.investigations.references import _csv_facts, interval_context, qualify_references
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.investigations.curation import qualify_population
+from fraud_buster.investigations.features import build_investigation_features
+from fraud_buster.investigations.io import load_json
+from fraud_buster.investigations.references import _csv_facts, interval_context, qualify_references
+from fraud_buster.storage.mounts import artifact_path
 
 
 @pytest.mark.parametrize(
@@ -89,7 +89,7 @@ def test_truncated_waiver_fields_stay_on_hold(tmp_path):
 
 def test_open_ended_interval_columns_have_stable_types(monkeypatch):
     import pyarrow as pa
-    from fraud_scout.investigations import features
+    from fraud_buster.investigations import features
 
     fact = dict(npi='1234567893', program='Medicaid', roles=['servicing'],
                 start='2018-01-01', known_at='2018-02-01', fact_id='sample')

@@ -1,5 +1,5 @@
-from fraud_scout.jobs.requests import accept_request
-from fraud_scout.operations.worker import work_once
+from fraud_buster.jobs.requests import accept_request
+from fraud_buster.operations.worker import work_once
 
 def test_worker_executes_accepted_query(api_env):
     e=api_env;scope={k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')}
@@ -12,9 +12,9 @@ def test_worker_executes_accepted_query(api_env):
     assert work_once(e['db'],e['settings'])=={'status':'idle'}
 
 def test_worker_loop_stops_cleanly_after_accepted_export(api_env):
-    from fraud_scout.cases.service import create_case
-    from fraud_scout.cases.exports import request_export,get_export
-    from fraud_scout.operations.worker import main
+    from fraud_buster.cases.service import create_case
+    from fraud_buster.cases.exports import request_export,get_export
+    from fraud_buster.operations.worker import main
     from threading import Event,Timer
     import psycopg
     from psycopg import sql
@@ -34,7 +34,7 @@ def test_worker_loop_stops_cleanly_after_accepted_export(api_env):
 
 
 def test_local_worker_updates_health_while_using_existing_fence(api_env):
-    from fraud_scout.operations.worker import main
+    from fraud_buster.operations.worker import main
     from threading import Event,Timer
     import psycopg
     from psycopg import sql
@@ -50,7 +50,7 @@ def test_local_worker_updates_health_while_using_existing_fence(api_env):
 
 
 def test_missing_or_expired_worker_heartbeat_is_unavailable(db):
-    from fraud_scout.operations.local import worker_available
+    from fraud_buster.operations.local import worker_available
     assert worker_available(db) is False
     db.execute("INSERT INTO local_worker_heartbeat VALUES('query-export',now()-interval '121 seconds')")
     assert worker_available(db) is False

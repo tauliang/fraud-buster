@@ -2,11 +2,11 @@ import json
 from copy import deepcopy
 import pytest
 from provider_fixture import provider_input
-from fraud_scout.evidence.provider import build_provider_dossier
-from fraud_scout.cases.provider_cases import create_provider_case,register_provider_dossier
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.cases.exports import request_export,download_export
+from fraud_buster.evidence.provider import build_provider_dossier
+from fraud_buster.cases.provider_cases import create_provider_case,register_provider_dossier
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.cases.exports import request_export,download_export
 
 
 def test_verified_episode_and_peers_survive_export(db,provider_input):
@@ -27,7 +27,7 @@ def test_verified_episode_and_peers_survive_export(db,provider_input):
 
 
 def test_operator_enrichment_keeps_existing_case_and_original_dossier(db,provider_input):
-    from fraud_scout.cases.provider_cases import register_growth_exhibits
+    from fraud_buster.cases.provider_cases import register_growth_exhibits
     p=provider_input
     actor=dict(sub='analyst',roles=['analyst'],data_scopes=[p['scope']])
     settings=dict(artifact_root=p['artifact_root'],provider_source_roots=[p['source']['root']])

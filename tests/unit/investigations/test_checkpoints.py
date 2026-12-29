@@ -4,8 +4,8 @@ from threading import Barrier
 
 import pytest
 
-from fraud_scout.investigations.io import store_json
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.investigations.io import store_json
+from fraud_buster.storage.mounts import artifact_path
 
 
 def checkpoint_fixture(tmp_path):
@@ -34,7 +34,7 @@ def result_with_artifact(settings):
 
 
 def test_checkpoint_is_exactly_scoped_and_verifies_immutable_output(tmp_path):
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
 
     settings, key = checkpoint_fixture(tmp_path)
     result = result_with_artifact(settings)
@@ -57,7 +57,7 @@ def test_checkpoint_is_exactly_scoped_and_verifies_immutable_output(tmp_path):
 
 
 def test_checkpoint_uses_closed_schema_and_detects_damaged_record(tmp_path):
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
 
     settings, key = checkpoint_fixture(tmp_path)
     result = result_with_artifact(settings)
@@ -75,7 +75,7 @@ def test_checkpoint_uses_closed_schema_and_detects_damaged_record(tmp_path):
 
 
 def test_concurrent_conflicting_checkpoint_writers_publish_only_one_result(tmp_path):
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
 
     settings, key = checkpoint_fixture(tmp_path)
     result = result_with_artifact(settings)
@@ -99,7 +99,7 @@ def test_concurrent_conflicting_checkpoint_writers_publish_only_one_result(tmp_p
 
 @pytest.mark.parametrize('damage', ['fifo', 'oversized', 'malformed'])
 def test_untrusted_checkpoint_records_are_rejected_without_blocking(tmp_path, damage):
-    from fraud_scout.investigations.checkpoints import commit_unit, load_unit
+    from fraud_buster.investigations.checkpoints import commit_unit, load_unit
 
     settings, key = checkpoint_fixture(tmp_path)
     commit_unit(key, result_with_artifact(settings), settings)

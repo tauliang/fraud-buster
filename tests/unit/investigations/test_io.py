@@ -1,6 +1,6 @@
 import pytest
-from fraud_scout.investigations.protocol import freeze_protocol
-from fraud_scout.investigations.io import store_json,load_json,require_inputs,config,parquet_sql
+from fraud_buster.investigations.protocol import freeze_protocol
+from fraud_buster.investigations.io import store_json,load_json,require_inputs,config,parquet_sql
 from tests.unit.investigations.test_protocol import inputs
 
 
@@ -17,7 +17,7 @@ def test_frozen_json_and_stage_inputs_are_verified(tmp_path):
 
 
 def test_engine_rejects_process_memory_budget(tmp_path,monkeypatch):
-    from fraud_scout.investigations import io
+    from fraud_buster.investigations import io
     _,settings=inputs(tmp_path)
     monkeypatch.setattr(io,'process_rss',lambda:9*1024**3,raising=False)
     with pytest.raises(ValueError,match='memory'):

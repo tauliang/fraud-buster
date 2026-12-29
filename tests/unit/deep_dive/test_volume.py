@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from fraud_scout.deep_dive.payments import MONTHS
-from fraud_scout.deep_dive.volume import analyze
+from fraud_buster.deep_dive.payments import MONTHS
+from fraud_buster.deep_dive.volume import analyze
 from tests.integration.deep_fixtures.payments import claims, event, line
 from tests.integration.deep_fixtures.volume import growth, observation
 

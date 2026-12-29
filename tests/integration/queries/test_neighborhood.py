@@ -4,15 +4,15 @@ from copy import deepcopy
 from pathlib import Path
 import runpy
 import pytest
-from fraud_scout.curation.common import npi
-from fraud_scout.features.relationships import build_edges
-from fraud_scout.features.relationship_publication import publish_relationships
-from fraud_scout.queries.neighborhood import neighborhood_context,select_neighborhood
-from fraud_scout.api.catalog import CatalogReads
-from fraud_scout.api.auth import Principal
-from fraud_scout.catalog.revisions import register_revision
-from fraud_scout.contracts.errors import Forbidden,IntegrityFailure
-from fraud_scout.features.monthly import artifact_path
+from fraud_buster.curation.common import npi
+from fraud_buster.features.relationships import build_edges
+from fraud_buster.features.relationship_publication import publish_relationships
+from fraud_buster.queries.neighborhood import neighborhood_context,select_neighborhood
+from fraud_buster.api.catalog import CatalogReads
+from fraud_buster.api.auth import Principal
+from fraud_buster.catalog.revisions import register_revision
+from fraud_buster.contracts.errors import Forbidden,IntegrityFailure
+from fraud_buster.features.monthly import artifact_path
 
 
 def graph_fixture(connection,root,count=105):
@@ -115,7 +115,7 @@ def test_http_authorization_scopes_and_inaccessible_evidence(api_env,tmp_path):
 
 
 def test_query_capacity_failure_is_not_a_partial_graph(db,tmp_path):
-    from fraud_scout.jobs.query_worker import Capacity
+    from fraud_buster.jobs.query_worker import Capacity
     f=graph_fixture(db,tmp_path,3)
     with neighborhood_context(CatalogReads(db,{'query_row_limit':1}),f['actor']):
         with pytest.raises(Capacity):select_neighborhood(f['manifest']['snapshot_id'],f['subject'],{'nodes':100,'edges':500})

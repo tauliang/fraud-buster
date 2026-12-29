@@ -2,11 +2,11 @@ from copy import deepcopy
 from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.storage.mounts import artifact_path
 
 
 def test_cross_row_group_duplicates_are_quarantined(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
+    from fraud_buster.investigations.curation import qualify_population
     e=investigation_env;rows=deepcopy(e['rows']);rows.append(rows[0]);rows.append(rows[1]|{'BILLING_PROVIDER_NPI_NUM':None})
     result=qualify_population(e['prepare'](rows),e['settings'])
     assert result['state']=='complete',result
@@ -20,7 +20,7 @@ def test_cross_row_group_duplicates_are_quarantined(investigation_env):
 
 
 def test_missing_partition_blocks_complete_population(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
+    from fraud_buster.investigations.curation import qualify_population
     e=investigation_env
     duplicate=[e['rows'][0]]*5
     result=qualify_population(e['prepare'](duplicate,max_partition_rows=2),e['settings'])
@@ -29,7 +29,7 @@ def test_missing_partition_blocks_complete_population(investigation_env):
 
 
 def test_restart_reuses_only_verified_partitions(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
+    from fraud_buster.investigations.curation import qualify_population
     e=investigation_env;p=e['protocol'];s=e['settings']
     result=qualify_population(p,s)
     assert qualify_population(p,s)==result
@@ -39,16 +39,16 @@ def test_restart_reuses_only_verified_partitions(investigation_env):
 
 
 def test_changed_parent_source_fails_before_publication(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
+    from fraud_buster.investigations.curation import qualify_population
     e=investigation_env;(Path(e['settings']['raw_root'])/'source.parquet').write_bytes(b'bad')
     result=qualify_population(e['protocol'],e['settings'])
     assert result['state']=='failed'
 
 
 def test_large_bucket_subdivides_without_splitting_duplicate_grains(investigation_env):
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.contracts.identity import canonical_id
-    from fraud_scout.quality.validation import validate_partition_ledger
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.contracts.identity import canonical_id
+    from fraud_buster.quality.validation import validate_partition_ledger
     e=investigation_env;p=e['prepare'](buckets=1,max_partition_rows=4)
     result=qualify_population(p,e['settings'])
     assert result['state']=='complete',result
@@ -63,8 +63,8 @@ def test_large_bucket_subdivides_without_splitting_duplicate_grains(investigatio
 
 def test_reference_change_can_reuse_unchanged_curated_sources(investigation_env):
     import subprocess
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.protocol import freeze_protocol,adopt_population
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.protocol import freeze_protocol,adopt_population
     e=investigation_env
     old=e['prepare'](transform_commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip())
     result=qualify_population(old,e['settings'])
@@ -77,11 +77,11 @@ def test_reference_change_can_reuse_unchanged_curated_sources(investigation_env)
 
 def test_verified_feature_ancestry_can_be_reused_only_for_identical_producers(investigation_env):
     import subprocess
-    from fraud_scout.investigations.protocol import adopt_features,freeze_protocol,adopt_population
-    from fraud_scout.investigations.curation import qualify_population
-    from fraud_scout.investigations.references import qualify_references
-    from fraud_scout.investigations.features import build_investigation_features
-    from fraud_scout.investigations.io import load_json
+    from fraud_buster.investigations.protocol import adopt_features,freeze_protocol,adopt_population
+    from fraud_buster.investigations.curation import qualify_population
+    from fraud_buster.investigations.references import qualify_references
+    from fraud_buster.investigations.features import build_investigation_features
+    from fraud_buster.investigations.io import load_json
     e=investigation_env;head=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip();p=e['prepare'](transform_commit=head)
     q=qualify_population(p,e['settings']);r=qualify_references(p,e['settings']);f=build_investigation_features(q,r,p,e['settings'])
     cfg=p['payload']['config']|dict(transform_commit='b'*40);new=freeze_protocol(cfg,e['settings'])
@@ -91,14 +91,14 @@ def test_verified_feature_ancestry_can_be_reused_only_for_identical_producers(in
     assert any(load_json(a).get('features',{}).get('manifest_id')==f['manifest_id'] for a in result['artifacts'] if a['sha256']==result['artifacts'][-1]['sha256'])
     with pytest.raises(ValueError):adopt_features(f,q,r,p,freeze_protocol(cfg|dict(seed=78),e['settings']),e['settings'],**current)
 
-    forged=__import__('fraud_scout.investigations.contracts',fromlist=['make_manifest']).make_manifest('features',p,f['payload'],f['coverage'],artifacts=f['artifacts'])
+    forged=__import__('fraud_buster.investigations.contracts',fromlist=['make_manifest']).make_manifest('features',p,f['payload'],f['coverage'],artifacts=f['artifacts'])
     with pytest.raises(ValueError,match='Original feature predecessors'):
         adopt_features(forged,q,r,p,new,e['settings'],**current)
 
 
 def test_feature_adoption_rejects_changed_payload_policy_or_producer(investigation_chain,monkeypatch):
-    from fraud_scout.investigations.protocol import adopt_features,freeze_protocol
-    from fraud_scout.investigations.contracts import make_manifest
+    from fraud_buster.investigations.protocol import adopt_features,freeze_protocol
+    from fraud_buster.investigations.contracts import make_manifest
     e,stages,_,_=investigation_chain;p=e['protocol'];q,r,f=stages[:3];s=e['settings']
     current=dict(current_qualified=q,current_references=r)
     changed=make_manifest('qualified',p,q['payload']|dict(row_sets=[]),q['coverage'],artifacts=q['artifacts'])

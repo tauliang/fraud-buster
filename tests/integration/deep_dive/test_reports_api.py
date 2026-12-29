@@ -6,8 +6,8 @@ from deep_fixtures.sampled import sampled
 from deep_fixtures.payments import claims
 from deep_fixtures.votes import agree
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.deep_dive.reports import redact
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.deep_dive.reports import redact
 
 DRAFT = dict(action="seek_records",question_id="both",owner="fictional-analyst",
              rationale="Sensitive internal rationale",procedure="")

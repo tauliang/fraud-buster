@@ -7,14 +7,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from api_fixture import api_env,api_publication,api_clean,signing_key
-from fraud_scout.references.publication import publish_status_context
-from fraud_scout.references.adapters import resolve_policy
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.catalog.revisions import register_revision
-from fraud_scout.storage.artifacts import commit_artifact
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.features.monthly import artifact_path
+from fraud_buster.references.publication import publish_status_context
+from fraud_buster.references.adapters import resolve_policy
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.catalog.revisions import register_revision
+from fraud_buster.storage.artifacts import commit_artifact
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.features.monthly import artifact_path
 
 
 def reference(env,tmp_path,effective='2018-09-15'):

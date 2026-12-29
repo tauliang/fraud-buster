@@ -2,8 +2,8 @@
 from copy import deepcopy
 from pathlib import Path
 import pytest
-from fraud_scout.models.evaluation import compare_experiment, select_candidates
-from fraud_scout.models.experiments import fit_and_score, read_json
+from fraud_buster.models.evaluation import compare_experiment, select_candidates
+from fraud_buster.models.experiments import fit_and_score, read_json
 from tests.unit.models.test_experiments import fixture, store
 
 
@@ -18,7 +18,7 @@ def comparison(tmp_path):
     selected = set(payload['candidates'])
     payload['candidates'] = [r['id'] for r in payload['population'] if r['id'] not in selected]
     payload['sensitivity'] = [{'name': 'strict', 'threshold': 1.0, 'candidates': payload['candidates'][:1]}]
-    from fraud_scout.detection.registry import resolve_rule
+    from fraud_buster.detection.registry import resolve_rule
     payload['experiment_artifact'] = None
     payload['baseline_rule'] = resolve_rule('R001', {'implementation_commit': 'f'*40})
     payload['baseline_artifact'] = store(root, {k: v for k, v in payload.items() if k != 'baseline_artifact'})
@@ -152,7 +152,7 @@ def test_zero_sensitivity_candidates_keep_unknown_yield(tmp_path):
 def test_corrupt_training_evidence_rejected_at_selection(tmp_path):
     train, hold, cfg, _, _ = fixture(tmp_path)
     result = fit_and_score(train, hold, cfg)
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
     artifact_path(train['artifact']).unlink()
     with pytest.raises(ValueError): select_candidates(result, 2, 'c'*64, [0.0])
 
@@ -166,7 +166,7 @@ def test_invalid_sensitivity_contract_rejected(tmp_path, thresholds):
 
 def test_artifact_write_failure_never_returns_completed_report(tmp_path, monkeypatch):
     rule, model, reviews, _, _ = comparison(tmp_path)
-    from fraud_scout.models import evaluation
+    from fraud_buster.models import evaluation
     def fail(*args): raise OSError('fictional disk failure')
     monkeypatch.setattr(evaluation, 'persist', fail)
     with pytest.raises(OSError): compare_experiment(rule, model, reviews)
@@ -174,7 +174,7 @@ def test_artifact_write_failure_never_returns_completed_report(tmp_path, monkeyp
 
 def test_baseline_configuration_change_invalidates_manual_decision(tmp_path):
     rule, model, reviews, root, payload = comparison(tmp_path)
-    from fraud_scout.detection.registry import resolve_rule
+    from fraud_buster.detection.registry import resolve_rule
     selection = read_json(rule['artifact'])
     selection['baseline_rule'] = resolve_rule('R001', {'implementation_commit': 'f'*40})
     selection['baseline_artifact'] = store(root, {k: v for k, v in selection.items() if k != 'baseline_artifact'})

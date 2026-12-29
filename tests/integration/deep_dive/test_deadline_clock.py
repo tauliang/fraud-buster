@@ -2,8 +2,8 @@ from datetime import datetime, timedelta
 from deep_fixtures.client import post
 from deep_fixtures.sampled import sampled
 from deep_fixtures.votes import agree
-from fraud_scout.automation.deadlines import tick
-from fraud_scout.automation.routing import inbox
+from fraud_buster.automation.deadlines import tick
+from fraud_buster.automation.routing import inbox
 
 
 def test_sponsor_clock_stays_separate_from_line_disclosure(dive):

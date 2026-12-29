@@ -15,9 +15,9 @@ it.each([['stale_version',412,'Case changed; review the latest version'],['forbi
  await expect(api.datasets()).rejects.toThrow(String(text));
 });
 it('clears identity on authentication expiry',async()=>{
- setToken('expired');let expired=false;const listener=()=>{expired=true;};window.addEventListener('fraud-scout-session-expired',listener);
+ setToken('expired');let expired=false;const listener=()=>{expired=true;};window.addEventListener('fraud-buster-session-expired',listener);
  vi.stubGlobal('fetch',async()=>Response.json({code:'unauthenticated'},{status:401}));
- await expect(api.session()).rejects.toBeInstanceOf(APIError);expect(expired).toBe(true);window.removeEventListener('fraud-scout-session-expired',listener);
+ await expect(api.session()).rejects.toBeInstanceOf(APIError);expect(expired).toBe(true);window.removeEventListener('fraud-buster-session-expired',listener);
 });
 it('rejects bad JSON, unsupported contracts and unsafe integer counts',async()=>{
  for(const value of [null,{contract_version:2,request_id:'x'},envelope({items:[{revision_id:'invalid'}]})]){

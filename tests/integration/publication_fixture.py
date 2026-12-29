@@ -11,14 +11,14 @@ import psycopg
 from psycopg import sql
 import pytest
 
-from fraud_scout.catalog.publication import prepare_snapshot, publish_snapshot
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.contracts.identity import canonical_json
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.detection.batch import evaluate_rule_snapshot
-from fraud_scout.evidence.bundles import package_evidence
-from fraud_scout.features.monthly import artifact_path
-from fraud_scout.storage.artifacts import commit_artifact
+from fraud_buster.catalog.publication import prepare_snapshot, publish_snapshot
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.contracts.identity import canonical_json
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.detection.batch import evaluate_rule_snapshot
+from fraud_buster.evidence.bundles import package_evidence
+from fraud_buster.features.monthly import artifact_path
+from fraud_buster.storage.artifacts import commit_artifact
 
 
 def build_publication(case,root,minimum_lines=100,preview_limit=1000):

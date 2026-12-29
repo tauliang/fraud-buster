@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from fraud_scout.contracts.errors import IdempotencyConflict, IntegrityFailure
+from fraud_buster.contracts.errors import IdempotencyConflict, IntegrityFailure
 
 CASE = dict(case_id='a', version=3, state='in_review', assignee='owner')
 FACT = dict(id='1' * 64, kind='counts', edition='release-a', data={'count': 5})
@@ -16,11 +16,11 @@ LINKS = dict(status='available', matches=[])
 @pytest.fixture(autouse=True)
 def pinned(monkeypatch):
     # Synthetic facts isolate policy evaluation from the packet encoder.
-    monkeypatch.setattr('fraud_scout.automation.quality.verify_packet', lambda value: value.get("packet_id")=="packet")
+    monkeypatch.setattr('fraud_buster.automation.quality.verify_packet', lambda value: value.get("packet_id")=="packet")
 
 
 def grade(case=None, packet=None, checks=None, payments=None, links=None, requests=None, **ctx):
-    from fraud_scout.automation.quality import check
+    from fraud_buster.automation.quality import check
     return check(case or CASE, packet or PACKET, dict(checks=[RESULT] if checks is None else checks),
                  requests or [], payments or PAYMENT, links or LINKS, context=ctx)
 
@@ -31,7 +31,7 @@ def codes(result):
 
 def test_checked_packet_remains_an_unsigned_preparation_and_actions_require_current_integrity():
     good = grade()
-    from fraud_scout.automation.quality import require
+    from fraud_buster.automation.quality import require
     assert good['status'] == 'clear' and not good['checks'] and good['metrics']['executed'] >= 8
     assert 'approved' not in good and good == grade()
     require(good)
@@ -74,7 +74,7 @@ def test_preflight_rejects_unsupported_decisions(arguments,code):
     result=grade(**arguments)
     assert code in codes(result) and result['blocked']
     assert 'private' not in str(result)
-    from fraud_scout.automation.quality import require
+    from fraud_buster.automation.quality import require
     with pytest.raises(IdempotencyConflict):
         require(result)
 

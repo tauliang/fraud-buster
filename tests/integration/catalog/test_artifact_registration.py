@@ -2,8 +2,8 @@
 from datetime import datetime, timezone
 import hashlib
 
-from fraud_scout.catalog.revisions import register_revision
-from fraud_scout.storage.artifacts import commit_artifact, verify_artifact
+from fraud_buster.catalog.revisions import register_revision
+from fraud_buster.storage.artifacts import commit_artifact, verify_artifact
 
 
 def test_published_artifact_keeps_catalog_provenance_after_source_changes(db, tmp_path):

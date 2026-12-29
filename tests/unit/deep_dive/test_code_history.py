@@ -9,9 +9,9 @@ import pyarrow.parquet as pq
 import pytest
 from integration.deep_fixtures.source import identifier, write_source
 
-from fraud_scout.contracts.errors import IntegrityFailure
-from fraud_scout.deep_dive import code_history, source
-from fraud_scout.detection.registry import resolve_rule
+from fraud_buster.contracts.errors import IntegrityFailure
+from fraud_buster.deep_dive import code_history, source
+from fraud_buster.detection.registry import resolve_rule
 
 
 def dossier(root, *, reverse=False, duplicate=False, bad_type=False):

@@ -1,7 +1,7 @@
 import pytest
-from fraud_scout.automation import links
-from fraud_scout.cases.service import create_case
-from fraud_scout.contracts.errors import Forbidden, StaleVersion
+from fraud_buster.automation import links
+from fraud_buster.cases.service import create_case
+from fraud_buster.contracts.errors import Forbidden, StaleVersion
 
 
 def test_scoped(api_env,operator):

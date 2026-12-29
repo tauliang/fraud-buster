@@ -3,9 +3,9 @@ from copy import deepcopy
 from uuid import uuid4
 import pytest
 import psycopg
-from fraud_scout.contracts.errors import CapabilityBlocked, Forbidden, IdempotencyConflict, IntegrityFailure, StaleVersion
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.linkage.review import register_link_proposal, record_link_decision, get_link_proposal
+from fraud_buster.contracts.errors import CapabilityBlocked, Forbidden, IdempotencyConflict, IntegrityFailure, StaleVersion
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.linkage.review import register_link_proposal, record_link_decision, get_link_proposal
 from tests.unit.linkage.test_resolve import fixture, store, repin
 
 
@@ -44,7 +44,7 @@ def register(db,tmp_path,scope=None):
 
 
 def test_link_review_does_not_rewrite_old_evidence(api_env,tmp_path):
-    from fraud_scout.cases.service import create_case
+    from fraud_buster.cases.service import create_case
     e=api_env
     who={'sub':'fictional-analyst','roles':['analyst'],'data_scopes':[{k:e['scope'][k] for k in ('dataset','program','provider_role','cohort')}]}
     signal=e['client'].get('/v1/signals',params={'snapshot':e['publication']['snapshot_id']}).json()['items'][0]['signal_id']
@@ -86,14 +86,14 @@ def test_changed_input_version(db,tmp_path):
 def test_partial_failure_is_visible(db,tmp_path,monkeypatch):
     p,actor,d,_,_=register(db,tmp_path)
     ref={'proposal_id':p['proposal_id'],'proposal_hash':canonical_id('registered_link_proposal',p)}
-    from fraud_scout.linkage import review
+    from fraud_buster.linkage import review
     def fail(*args): raise OSError('fictional invalidation failure')
     monkeypatch.setattr(review,'plan_link_invalidation',fail)
     with pytest.raises(OSError): record_link_decision(db,actor,ref,d)
     assert db.execute('SELECT count(*) FROM link_decision').fetchone()[0]==0
     assert db.execute('SELECT version FROM identity_view_head').fetchone()[0]==0
     monkeypatch.undo()
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
     artifact_path(p['observations'][0]['evidence']).unlink()
     with pytest.raises(IntegrityFailure): record_link_decision(db,actor,ref,d)
     assert db.execute('SELECT count(*) FROM link_decision').fetchone()[0]==0

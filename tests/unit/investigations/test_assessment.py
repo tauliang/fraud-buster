@@ -5,7 +5,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from fraud_scout.investigations.assessment import assess_group
+from fraud_buster.investigations.assessment import assess_group
 
 
 def group():return dict(community_id='group',members=['a','b','c'],scope=dict(service_month='2022-03',family='A'))
@@ -53,13 +53,13 @@ def test_future_or_reinstated_action_cannot_corroborate_prior_period():
 def sign_reviews(monkeypatch):
     key = Ed25519PrivateKey.generate()
     monkeypatch.setenv(
-        'FRAUD_SCOUT_REVIEW_PUBLIC_KEY',
+        'FRAUD_BUSTER_REVIEW_PUBLIC_KEY',
         key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode(),
     )
 
     def sign(records, community='group'):
         now = int(time.time())
-        payload = dict(iss='fraud-scout-review-events', aud='investigation-assessment', iat=now,
+        payload = dict(iss='fraud-buster-review-events', aud='investigation-assessment', iat=now,
                        exp=now + 60, community_id=community, reviews=records)
         return {'token': jwt.encode(payload, key, algorithm='EdDSA')}
 
@@ -135,7 +135,7 @@ def test_credible_cluster_requires_two_qualifying_members_and_distinct_review(si
 
 
 def test_case_program_role_family_and_partial_month_cannot_corroborate(monkeypatch):
-    import fraud_scout.investigations.assessment as module
+    import fraud_buster.investigations.assessment as module
     rows=[dict(member_npi=n,reviewer_id=who,fact_ids=[n],central_mechanism=True,disposition='supported_concern') for n in ('a','b') for who in ('one','two')]
     monkeypatch.setattr(module,'authenticated_reviews',lambda *a:rows)
     facts=[dict(npi=n,case_key=n,eligible=True,known_at='2022-01-01',conduct_start='2022-03-31',conduct_end='2022-03-31',program='Medicare',roles=['prescribing'],families=['A']) for n in ('a','b')]
@@ -148,7 +148,7 @@ def test_case_program_role_family_and_partial_month_cannot_corroborate(monkeypat
 
 
 def test_current_exclusion_snapshot_is_context_not_historical_corroboration(monkeypatch):
-    import fraud_scout.investigations.assessment as module
+    import fraud_buster.investigations.assessment as module
     records=[dict(member_npi=n,reviewer_id=who,fact_ids=[n],central_mechanism=True,disposition='supported_concern') for n in ('a','b') for who in ('one','two')]
     monkeypatch.setattr(module,'authenticated_reviews',lambda *args:records)
     facts=[dict(npi=n,authoritative=True,match_basis='exact_npi',kind='exclusion',start='2020-01-01',end=None,known_at='2026-01-01',program='Medicaid',roles=['billing','servicing'],fact_id=n,waiver=False,history_coverage='current_active_snapshot') for n in ('a','b')]

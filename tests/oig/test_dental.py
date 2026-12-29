@@ -2,7 +2,7 @@ import json
 
 from peer_helpers import database, npi, subject
 
-from fraud_scout.oig.dental import run
+from fraud_buster.oig.dental import run
 
 
 def test_consecutive_panels_include_counterexamples_and_role_controls():

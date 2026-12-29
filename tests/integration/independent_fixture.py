@@ -2,8 +2,8 @@
 from datetime import datetime,timedelta,timezone
 import json
 from uuid import uuid4
-from fraud_scout.cases.independent import FilePersonAuthority,start_independent_review,submit_independent_review
-from fraud_scout.cases.service import get_case
+from fraud_buster.cases.independent import FilePersonAuthority,start_independent_review,submit_independent_review
+from fraud_buster.cases.service import get_case
 
 
 def authority_settings(settings,path):

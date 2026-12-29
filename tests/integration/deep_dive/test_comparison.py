@@ -8,9 +8,9 @@ from psycopg.types.json import Jsonb
 from deep_fixtures.client import read, post, auth
 from deep_fixtures.source import seed_episode
 from independent_fixture import authority_settings
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure
-from fraud_scout.deep_dive import comparison
-from fraud_scout.deep_dive.source import SCOPE
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure
+from fraud_buster.deep_dive import comparison
+from fraud_buster.deep_dive.source import SCOPE
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ def test_unsent_draft_preserves_history_and_denies_former_assignee(paired):
 def test_correction_cannot_rewrite_a_saved_brief(paired):
     from deep_fixtures.client import receive
     from deep_fixtures.paired import paired_reference
-    from fraud_scout.deep_dive.reports import redact
+    from fraud_buster.deep_dive.reports import redact
 
     e = paired
     post(e, "link_pair", link_input(e))

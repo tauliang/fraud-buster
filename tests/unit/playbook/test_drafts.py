@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from fraud_scout.contracts.errors import CapabilityBlocked, Forbidden
-from fraud_scout.playbook.drafts import Trial, exhibit, proposal, verify, render, summarize
+from fraud_buster.contracts.errors import CapabilityBlocked, Forbidden
+from fraud_buster.playbook.drafts import Trial, exhibit, proposal, verify, render, summarize
 
 
 def sample():
@@ -79,7 +79,7 @@ def test_prespecified_gates_never_release_from_fixtures_or_unmatched_tasks():
 
 
 def test_odd_public_bundle_starts_with_the_assistant_and_then_matches_the_template():
-    from fraud_scout.playbook.draft_routes import Begin, _next
+    from fraud_buster.playbook.draft_routes import Begin, _next
     trial = Trial({'a'*64:'public'}, lambda facts:proposal(facts))
     facts = replace(exhibit(sample(), trial), bundle_id='b'*64)
     current = dict(classification='public',basis='test')

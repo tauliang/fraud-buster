@@ -2,13 +2,13 @@ from copy import deepcopy
 import json
 from uuid import uuid4
 import pytest
-from fraud_scout.evidence.provider import build_provider_dossier
-from fraud_scout.cases.provider_cases import register_provider_dossier,create_provider_case
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.cases.service import get_case
-from fraud_scout.cases.exports import request_export,download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.errors import Forbidden,IdempotencyConflict,IntegrityFailure,StaleVersion
+from fraud_buster.evidence.provider import build_provider_dossier
+from fraud_buster.cases.provider_cases import register_provider_dossier,create_provider_case
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.cases.service import get_case
+from fraud_buster.cases.exports import request_export,download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.errors import Forbidden,IdempotencyConflict,IntegrityFailure,StaleVersion
 
 
 def setup(db,p):
@@ -68,9 +68,9 @@ def test_api_native_intake_authorization_and_no_filesystem_registration(api_env,
 
 
 def test_invalid_creation_and_missing_pinned_bytes_fail_explicitly(db,provider_input):
-    from fraud_scout.cases.provider_cases import pin_provider
-    from fraud_scout.api.auth import principal
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.cases.provider_cases import pin_provider
+    from fraud_buster.api.auth import principal
+    from fraud_buster.storage.mounts import artifact_path
     b,a,s=setup(db,provider_input)
     with pytest.raises(ValueError):create_provider_case(db,a,' ',dict(dossier_id=b['dossier_id'],title='Review'))
     with pytest.raises(ValueError):pin_provider(db,'bad',principal(a))
@@ -79,7 +79,7 @@ def test_invalid_creation_and_missing_pinned_bytes_fail_explicitly(db,provider_i
 
 
 def test_provider_material_changes_invalidate_readiness_and_corrupt_source_blocks_exports(db,provider_input,tmp_path):
-    from fraud_scout.storage.mounts import artifact_path
+    from fraud_buster.storage.mounts import artifact_path
     from independent_fixture import authority_settings,qualified
     b,a,s=setup(db,provider_input);s=authority_settings(s|dict(auth_mode='oidc',oidc_issuer='https://synthetic.test'),tmp_path/'authority.json');c=create_provider_case(db,a,'material',dict(dossier_id=b['dossier_id'],title='Review'))
     def command(case,actor,kind,**params):
@@ -113,8 +113,8 @@ def test_invalid_provider_commands_leave_case_and_audit_unchanged(db,provider_in
 
 
 def test_explicit_unassigned_creation_legacy_hash_and_scoped_provider_discovery(db,provider_input):
-    from fraud_scout.cases.worklist import list_cases,related_cases
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.cases.worklist import list_cases,related_cases
+    from fraud_buster.contracts.identity import canonical_id
     b,a,s=setup(db,provider_input);body=dict(dossier_id=b['dossier_id'],title='Review')
     legacy=create_provider_case(db,a,'legacy',body)
     assert create_provider_case(db,a,'legacy',body|dict(unassigned=False))==legacy

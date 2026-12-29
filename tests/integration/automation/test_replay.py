@@ -3,9 +3,9 @@ import json
 import os
 from pathlib import Path
 import pytest
-from fraud_scout.automation import replay
-from fraud_scout.deep_dive import source
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.automation import replay
+from fraud_buster.deep_dive import source
+from fraud_buster.contracts.errors import IntegrityFailure
 from tests.integration.deep_fixtures.source import write_source
 
 
@@ -35,10 +35,10 @@ def test_simulated_episode(api_env,tmp_path):
     assert data['requests_sent']==0 and data['status']=='open'
 
 
-@pytest.mark.skipif(not os.environ.get('FRAUD_SCOUT_APPROVED_REPLAY'),reason='Approved local publisher mount only')
+@pytest.mark.skipif(not os.environ.get('FRAUD_BUSTER_APPROVED_REPLAY'),reason='Approved local publisher mount only')
 def test_publisher(api_env,tmp_path):
     operator=dict(sub='fictional-analyst',roles=['analyst'],data_scopes=[source.SCOPE])
-    raw=Path(os.environ['FRAUD_SCOUT_APPROVED_REPLAY']).resolve(strict=True)
+    raw=Path(os.environ['FRAUD_BUSTER_APPROVED_REPLAY']).resolve(strict=True)
     receipt=replay.run(api_env['db'],operator,raw,tmp_path)
     assert receipt['comparison']==json.loads(Path('docs/intelligence/REPLAY.json').read_text())
     assert receipt['status']=='open' and receipt['effective_packets']==1

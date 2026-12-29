@@ -4,13 +4,13 @@ from uuid import uuid4
 from copy import deepcopy
 import json
 import pytest
-from fraud_scout.cases.exports import request_export, get_export, download_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.cases.service import get_case
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.catalog.publication import publish_snapshot
-from fraud_scout.features.monthly import artifact_path
-from fraud_scout.contracts.errors import Forbidden, StaleVersion, IntegrityFailure, IdempotencyConflict
+from fraud_buster.cases.exports import request_export, get_export, download_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.cases.service import get_case
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.catalog.publication import publish_snapshot
+from fraud_buster.features.monthly import artifact_path
+from fraud_buster.contracts.errors import Forbidden, StaleVersion, IntegrityFailure, IdempotencyConflict
 from test_commands import actor, signal, new_case, command, reviewing
 
 
@@ -193,10 +193,10 @@ def test_export_events_do_not_repeat_cumulative_case_state(api_env):
 
 
 def test_export_acceptance_rejects_oversized_basis_without_job(api_env):
-    from fraud_scout.contracts.errors import FraudScoutError
+    from fraud_buster.contracts.errors import FraudBusterError
     e=api_env;c=new_case(e)
     for _ in range(3): c=command(e,c,'add_note',note='Fictional'*1000)
-    with pytest.raises(FraudScoutError) as exc:
+    with pytest.raises(FraudBusterError) as exc:
         request_export(e['db'],c['case_id'],actor(e),c['version'],budget_bytes=1024)
     assert exc.value.code=='capacity_exceeded'
     assert e['db'].execute('SELECT count(*) FROM export_job').fetchone()==(0,)

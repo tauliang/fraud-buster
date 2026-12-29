@@ -3,11 +3,11 @@ import json
 from pathlib import Path
 from copy import deepcopy
 import pytest
-from fraud_scout.detection.registry import resolve_rule,validate_rule
-from fraud_scout.detection.status import evaluate_status
-from fraud_scout.references.temporal import match_month
-from fraud_scout.references.adapters import interpret_reference,resolve_policy
-from fraud_scout.contracts.identity import canonical_id
+from fraud_buster.detection.registry import resolve_rule,validate_rule
+from fraud_buster.detection.status import evaluate_status
+from fraud_buster.references.temporal import match_month
+from fraud_buster.references.adapters import interpret_reference,resolve_policy
+from fraud_buster.contracts.identity import canonical_id
 
 
 def inputs(action='2026-01-01',conflict=False):

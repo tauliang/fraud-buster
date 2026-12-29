@@ -30,7 +30,7 @@ export async function authenticatedFetch(path:string,init:RequestInit={}):Promis
  try{response=await fetch(path,{...init,cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json',...init.headers,...(token?{Authorization:'Bearer '+token}:{})}});}catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new APIError('dependency_unavailable',503);}
  if(!response.ok){
   let code='internal_failure';try{const value=await response.json();if(typeof value.code==='string')code=value.code;}catch{/* safe fallback */}
-  if(response.status===401){setToken('');window.dispatchEvent(new Event('fraud-scout-session-expired'));}
+  if(response.status===401){setToken('');window.dispatchEvent(new Event('fraud-buster-session-expired'));}
   throw new APIError(code,response.status);
  }
  return response;

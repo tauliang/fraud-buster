@@ -8,15 +8,15 @@ from tests.integration.browser import deep_demo
 @pytest.mark.parametrize("mode", ["exception","historical","invalid"])
 def test_recording_access_and_reset(api_env, tmp_path, monkeypatch, mode):
     monkeypatch.delenv("DEEP_SCENARIO", raising=False)
-    monkeypatch.delenv("FRAUD_SCOUT_DEMO_BUNDLE", raising=False)
+    monkeypatch.delenv("FRAUD_BUSTER_DEMO_BUNDLE", raising=False)
     if mode == "invalid":
-        monkeypatch.setenv("FRAUD_SCOUT_DEMO_BUNDLE", str(tmp_path / "missing"))
+        monkeypatch.setenv("FRAUD_BUSTER_DEMO_BUNDLE", str(tmp_path / "missing"))
         with pytest.raises(pytest.fail.Exception, match="Historical registration failed"):
             deep_demo.test_recording_server(api_env, tmp_path, monkeypatch)
         return
     if mode == "historical":
         # Exercise only the route restrictions here. Actual verification is a separate protected run.
-        monkeypatch.setenv("FRAUD_SCOUT_DEMO_BUNDLE", str(tmp_path / "stub"))
+        monkeypatch.setenv("FRAUD_BUSTER_DEMO_BUNDLE", str(tmp_path / "stub"))
         monkeypatch.setattr(deep_demo, "_historical", lambda *_: {"case_id":"redacted"})
     def check(server):
         app = api_env["app"]
@@ -50,7 +50,7 @@ def test_untrusted_recording_inputs_do_not_reach_registration(tmp_path, monkeypa
     path.write_text("{}")
     path.chmod(0o600)
     monkeypatch.setenv("HHS_DATA_ROOT",str(tmp_path/"unmounted"))
-    monkeypatch.setenv("FRAUD_SCOUT_DEMO_ARTIFACT_ROOT",str(tmp_path))
+    monkeypatch.setenv("FRAUD_BUSTER_DEMO_ARTIFACT_ROOT",str(tmp_path))
     with pytest.raises(FileNotFoundError):
         deep_demo._historical({}, path)
 

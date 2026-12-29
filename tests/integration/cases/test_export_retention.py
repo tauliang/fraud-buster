@@ -7,11 +7,11 @@ from uuid import uuid4
 import pytest
 from provider_fixture import provider_input
 from test_independent import trusted
-from fraud_scout.cases.exports import request_export
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.storage.mounts import artifact_path
-from fraud_scout.storage.retention import garbage_collection_candidates,delete_staging_candidate
+from fraud_buster.cases.exports import request_export
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.storage.mounts import artifact_path
+from fraud_buster.storage.retention import garbage_collection_candidates,delete_staging_candidate
 
 
 def staging(db,root,content):

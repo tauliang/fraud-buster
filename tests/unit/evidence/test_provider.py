@@ -2,8 +2,8 @@ from copy import deepcopy
 import json
 import pytest
 from provider_fixture import provider_input
-from fraud_scout.evidence.provider import build_provider_dossier,verify_provider_dossier
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.evidence.provider import build_provider_dossier,verify_provider_dossier
+from fraud_buster.contracts.errors import IntegrityFailure
 
 
 def test_isolated_dossier_preserves_original_coordinates_and_exact_rule(provider_input):
@@ -43,8 +43,8 @@ def test_verification_detects_changed_source_and_corrupt_manifest(provider_input
 def reseal(bundle,root):
     """A new valid CAS digest must never substitute for source verification."""
     import hashlib
-    from fraud_scout.contracts.identity import canonical_id,canonical_json
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.contracts.identity import canonical_id,canonical_json
+    from fraud_buster.storage.artifacts import commit_artifact
     payload={k:v for k,v in bundle.items() if k not in {'dossier_id','bundle_id','manifest_artifact'}}
     path=root.parent/'reseal.json';path.write_bytes(canonical_json(payload))
     return payload|dict(dossier_id=canonical_id('provider_dossier',payload),bundle_id=canonical_id('provider_bundle',payload),manifest_artifact=commit_artifact(path,root,hashlib.sha256(path.read_bytes()).hexdigest()))
@@ -67,7 +67,7 @@ def test_original_file_validation_rejects_bad_sources(provider_input,part):
     import hashlib
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.contracts.identity import canonical_id
     p=deepcopy(provider_input);path=p['artifact_root'].parent/'original.parquet'
     if part=='uri':p['source']['uri']='file:///outside/original.parquet'
     elif part=='symlink_root':
@@ -90,7 +90,7 @@ def test_original_source_cannot_be_relabelled_or_reinterpreted(provider_input,pa
     import hashlib
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from fraud_scout.contracts.identity import canonical_id
+    from fraud_buster.contracts.identity import canonical_id
     p=deepcopy(provider_input);path=p['artifact_root'].parent/'original.parquet'
     if part=='semantic_mapping':
         p['source']['columns']=dict(billing_npi='BILLING_PROVIDER_NPI_NUM',servicing_npi='SERVICING_PROVIDER_NPI_NUM',hcpcs='HCPCS_CODE',service_month='CLAIM_FROM_MONTH',released_lines='TOTAL_PATIENTS')

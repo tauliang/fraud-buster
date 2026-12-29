@@ -8,21 +8,21 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from provider_fixture import provider_input
-from fraud_scout.cases.exports import request_export, download_export
-from fraud_scout.cases import exports
+from fraud_buster.cases.exports import request_export, download_export
+from fraud_buster.cases import exports
 
 def download_summary_export(*args):
     return exports.download_summary_export(*args)
-from fraud_scout.cases.export_worker import run_export
-from fraud_scout.cases.provider_cases import register_provider_dossier, create_provider_case
-from fraud_scout.cases.commands import apply_command
-from fraud_scout.contracts.errors import Forbidden, IntegrityFailure, IdempotencyConflict
-from fraud_scout.contracts.identity import canonical_id
-from fraud_scout.storage.mounts import artifact_path
+from fraud_buster.cases.export_worker import run_export
+from fraud_buster.cases.provider_cases import register_provider_dossier, create_provider_case
+from fraud_buster.cases.commands import apply_command
+from fraud_buster.contracts.errors import Forbidden, IntegrityFailure, IdempotencyConflict
+from fraud_buster.contracts.identity import canonical_id
+from fraud_buster.storage.mounts import artifact_path
 
 
 def standalone(db, p, *, many=False):
-    from fraud_scout.evidence.provider import build_provider_dossier
+    from fraud_buster.evidence.provider import build_provider_dossier
     if many:
         path=Path(p['source']['root'])/'original.parquet'
         rows=[]
@@ -89,7 +89,7 @@ def test_summary_capacity_missing_evidence_and_two_artifact_integrity(db,provide
 def test_summary_api_attachment_and_legacy_null_compatibility(api_env):
     from test_commands import actor,new_case
     from psycopg.types.json import Jsonb
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.storage.artifacts import commit_artifact
     e=api_env;c=new_case(e);j=request_export(e['db'],c['case_id'],actor(e),1)
     legacy=Path(e['settings']['artifact_root'])/'legacy.json';legacy.write_bytes(b'{"legacy":"exact bytes"}\n')
     art=commit_artifact(legacy,e['settings']['artifact_root'],hashlib.sha256(legacy.read_bytes()).hexdigest())
@@ -143,7 +143,7 @@ def test_summary_preserves_pending_cutoff_and_recipient_recomputable_disclosed_b
 
 
 def test_combined_budget_and_json_commit_failure_publish_neither_descriptor(db,provider_input,monkeypatch):
-    from fraud_scout.cases import export_worker
+    from fraud_buster.cases import export_worker
     c,b,a=standalone(db,provider_input);first=request_export(db,c['case_id'],a,1)
     done=run_export(db,first['job_id'],provider_input['artifact_root'])
     c=apply_command(db,c['case_id'],a,dict(command_id=str(uuid4()),type='add_note',expected_version=1,reason='Next bounded packet',parameters=dict(note='Frozen next version'),evidence_refs=[]))
@@ -192,8 +192,8 @@ def test_recorded_ready_state_does_not_claim_current_qualified_review(trusted,pr
 
 
 def test_manifest_never_truncates_on_input_output_or_corrupt_rowmap(db,provider_input):
-    from fraud_scout.cases.export_summary import machine_manifest,readable_summary
-    from fraud_scout.cases.limits import Capacity
+    from fraud_buster.cases.export_summary import machine_manifest,readable_summary
+    from fraud_buster.cases.limits import Capacity
     c,b,a=standalone(db,provider_input,many=True);basis=dict(case=c)
     with pytest.raises(Capacity):machine_manifest(basis,'a'*64,b['row_map']['bytes']-1)
     with pytest.raises(Capacity):machine_manifest(basis,'a'*64,b['row_map']['bytes']+1)

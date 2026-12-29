@@ -2,7 +2,7 @@ import json
 
 from peer_helpers import database, npi, subject
 
-from fraud_scout.oig.homecare import run
+from fraud_buster.oig.homecare import run
 
 
 def _episodes(db):

@@ -5,7 +5,7 @@ from tests.unit.investigations.test_protocol import inputs
 
 
 def test_protocol_rejects_unsafe_sources_and_invalid_temporal_policies(tmp_path):
-    from fraud_scout.investigations.protocol import freeze_protocol
+    from fraud_buster.investigations.protocol import freeze_protocol
     cfg,settings=inputs(tmp_path)
     for name in ('../raw.parquet','/raw.parquet','C:raw.parquet',''):
         with pytest.raises(ValueError):freeze_protocol(cfg|dict(sources=[cfg['sources'][0]|dict(filename=name)]),settings)
@@ -15,7 +15,7 @@ def test_protocol_rejects_unsafe_sources_and_invalid_temporal_policies(tmp_path)
 
 def test_isolated_and_changing_graphs_do_not_qualify_as_stable():
     import networkx as nx
-    from fraud_scout.investigations.graph_stability import partition,sensitivities
+    from fraud_buster.investigations.graph_stability import partition,sensitivities
     graph=nx.Graph();graph.add_nodes_from(['a','b'])
     assert partition(graph)==[{'a'},{'b'}]
     result=sensitivities(graph,[],[[{'a'}]])
@@ -24,8 +24,8 @@ def test_isolated_and_changing_graphs_do_not_qualify_as_stable():
 
 
 def test_case_benchmark_requires_primary_document_identity_and_valid_conduct(tmp_path):
-    from fraud_scout.investigations.benchmarks import qualify_cases
-    from fraud_scout.investigations.io import store
+    from fraud_buster.investigations.benchmarks import qualify_cases
+    from fraud_buster.investigations.io import store
     document=tmp_path/'judgment.txt';document.write_text('Convicted provider NPI 1234567893')
     root=tmp_path/'artifacts';root.mkdir();artifact=store(document,root)
     row=dict(id='documented',npi='1234567893',identity_basis='exact_npi',disposition='convicted',document=artifact,

@@ -14,12 +14,12 @@ import pytest
 
 @pytest.fixture(scope="session")
 def postgres_url():
-    configured = os.environ.get("FRAUD_SCOUT_TEST_DATABASE_URL")
+    configured = os.environ.get("FRAUD_BUSTER_TEST_DATABASE_URL")
     if configured:
         yield configured
         return
     if not shutil.which("initdb") or not shutil.which("pg_ctl"):
-        pytest.fail("Install PostgreSQL binaries or supply an isolated FRAUD_SCOUT_TEST_DATABASE_URL")
+        pytest.fail("Install PostgreSQL binaries or supply an isolated FRAUD_BUSTER_TEST_DATABASE_URL")
     with tempfile.TemporaryDirectory(prefix="fs-pg-", dir="/tmp") as folder:
         root = Path(folder)
         data = root / "data"
@@ -54,10 +54,10 @@ from datetime import date
 import hashlib
 import pyarrow as pa
 import pyarrow.parquet as pq
-from fraud_scout.contracts.identity import canonical_id, input_fingerprint
-from fraud_scout.quality.ledger import build_ledger
-from fraud_scout.quality.eligibility import evaluate_capability
-from fraud_scout.storage.artifacts import commit_artifact
+from fraud_buster.contracts.identity import canonical_id, input_fingerprint
+from fraud_buster.quality.ledger import build_ledger
+from fraud_buster.quality.eligibility import evaluate_capability
+from fraud_buster.storage.artifacts import commit_artifact
 
 @pytest.fixture
 def sparse_month_input(tmp_path):
@@ -107,11 +107,11 @@ def run_context(sparse_month_input,tmp_path):
 
 # Complete source -> typed facts -> dbt counts -> R001 fixtures for evidence/publication.
 import json
-from fraud_scout.curation.common import npi
-from fraud_scout.curation.writer import write_typed_facts
-from fraud_scout.features.monthly import build_count_features, artifact_path
-from fraud_scout.detection.registry import resolve_rule
-from fraud_scout.detection.batch import evaluate_rule_snapshot
+from fraud_buster.curation.common import npi
+from fraud_buster.curation.writer import write_typed_facts
+from fraud_buster.features.monthly import build_count_features, artifact_path
+from fraud_buster.detection.registry import resolve_rule
+from fraud_buster.detection.batch import evaluate_rule_snapshot
 
 
 def make_evidence_case(root, cells_per_month=1, minimum_lines=100):

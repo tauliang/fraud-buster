@@ -1,7 +1,7 @@
 import duckdb
 import pyarrow as pa
 import pytest
-from fraud_scout.investigations.evaluation import frozen_review_selection
+from fraud_buster.investigations.evaluation import frozen_review_selection
 
 
 def test_review_selection_compares_train_relative_ranks_across_families():

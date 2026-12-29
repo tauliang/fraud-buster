@@ -1,8 +1,8 @@
 """No finding from an absent record, a mapping defect or a same-day service."""
 import pytest
 
-from fraud_scout.automation import packet, hypotheses
-from fraud_scout.contracts.errors import IntegrityFailure
+from fraud_buster.automation import packet, hypotheses
+from fraud_buster.contracts.errors import IntegrityFailure
 from tests.unit.automation.test_packet import case, paired, context, source, SUBJECT
 
 
@@ -51,7 +51,7 @@ def test_growth_capacity_and_conflicting_evidence_with_missing_prerequisites():
                              service_days=11, documented_days=10, authorized_units=3,
                              billed_units=7, modifiers_valid=False)))
     rows = []
-    from fraud_scout.detection.growth import month_index, month_name
+    from fraud_buster.detection.growth import month_index, month_name
     for i in range(9):
         month = month_name(month_index('2022-06')+i)
         rows.append(dict(npi='another', month=month, code='97530', count=5 if i<6 else 50))
@@ -104,8 +104,8 @@ def test_later_payment_edition_cannot_replace_the_pinned_analysis():
 
 
 def test_verified_supplements_are_subject_and_window_bound(monkeypatch):
-    from fraud_scout.automation import inputs
-    from fraud_scout.deep_dive.source import SCOPE
+    from fraud_buster.automation import inputs
+    from fraud_buster.deep_dive.source import SCOPE
     scope = dict(npi=SUBJECT['npi'], program='Medicaid', provider_role='billing', service='97530',
                  observation_start='2022-06-01', observation_end='2023-02-28')
     supplement = dict(supplement_id='f'*64, media_type='application/json', required_scopes=[SCOPE],
@@ -122,8 +122,8 @@ def test_verified_supplements_are_subject_and_window_bound(monkeypatch):
 
 
 def test_restricted_receipts_resolve_the_current_authorized_edition(monkeypatch):
-    from fraud_scout.automation import inputs
-    from fraud_scout.contracts.errors import Forbidden
+    from fraud_buster.automation import inputs
+    from fraud_buster.contracts.errors import Forbidden
     ctx = paired()
     ref = ctx['paired_records'][0]
     key = ref.edition().evidence_id

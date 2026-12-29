@@ -2,13 +2,13 @@ import subprocess
 from pathlib import Path
 from importlib.metadata import version
 import pytest
-from fraud_scout.investigations.execution import verify_execution
-from fraud_scout.investigations.io import digest
+from fraud_buster.investigations.execution import verify_execution
+from fraud_buster.investigations.io import digest
 
 
 def repository(tmp_path):
-    root=tmp_path/'repo';root.mkdir();(root/'src/fraud_scout').mkdir(parents=True);(root/'requirements').mkdir();(root/'config/adapters').mkdir(parents=True)
-    (root/'src/fraud_scout/example.py').write_text('VALUE=1\n');(root/'requirements/models.lock').write_text('optional model lock fixture\n')
+    root=tmp_path/'repo';root.mkdir();(root/'src/fraud_buster').mkdir(parents=True);(root/'requirements').mkdir();(root/'config/adapters').mkdir(parents=True)
+    (root/'src/fraud_buster/example.py').write_text('VALUE=1\n');(root/'requirements/models.lock').write_text('optional model lock fixture\n')
     (root/'uv.lock').write_text('\n'.join(f'[[package]]\nname="{p}"\nversion="{version(p)}"' for p in ('duckdb','pyarrow','pydantic','psutil')))
     def git(*args):return subprocess.check_output(['git',*args],cwd=root,stderr=subprocess.DEVNULL,text=True).strip()
     git('init');git('add','.');git('-c','user.name=Synthetic Test','-c','user.email=test@example.invalid','commit','-m','fixture')
@@ -18,9 +18,9 @@ def repository(tmp_path):
 def test_changed_implementation_or_lock_cannot_reuse_completed_execution(tmp_path):
     root,cfg=repository(tmp_path);verify_execution(cfg,root)
     with pytest.raises(ValueError,match='lock identity'):verify_execution(cfg|dict(dependency_lock_hash='a'*64),root)
-    (root/'src/fraud_scout/example.py').write_text('VALUE=2\n')
+    (root/'src/fraud_buster/example.py').write_text('VALUE=2\n')
     with pytest.raises(ValueError,match='implementation differs'):verify_execution(cfg,root)
-    (root/'src/fraud_scout/example.py').write_text('VALUE=1\n');(root/'src/fraud_scout/untracked.py').write_text('VALUE=3\n')
+    (root/'src/fraud_buster/example.py').write_text('VALUE=1\n');(root/'src/fraud_buster/untracked.py').write_text('VALUE=3\n')
     with pytest.raises(ValueError,match='file set differs'):verify_execution(cfg,root)
     with pytest.raises(ValueError):verify_execution(cfg|dict(transform_commit='0'*40),root)
 
@@ -62,7 +62,7 @@ def failed_worker():
 
 def test_supervisor_terminates_a_stalled_numerical_worker(tmp_path):
     import time
-    from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
+    from fraud_buster.investigations.execution import ExecutionLimit, run_supervised
 
     marker = tmp_path / 'started'
     metrics = {}
@@ -77,8 +77,8 @@ def test_supervisor_terminates_a_stalled_numerical_worker(tmp_path):
 
 def test_supervisor_includes_descendant_resident_memory(tmp_path):
     import time
-    from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
-    from fraud_scout.investigations.io import process_rss
+    from fraud_buster.investigations.execution import ExecutionLimit, run_supervised
+    from fraud_buster.investigations.io import process_rss
 
     marker = tmp_path / 'started'
     metrics = {}
@@ -94,7 +94,7 @@ def test_supervisor_includes_descendant_resident_memory(tmp_path):
 
 def test_supervisor_returns_complete_result(tmp_path):
     import time
-    from fraud_scout.investigations.execution import run_supervised
+    from fraud_buster.investigations.execution import run_supervised
 
     metrics = {}
     assert run_supervised(completed_worker, (3, tmp_path / 'spill'), deadline=time.monotonic() + 5,
@@ -109,7 +109,7 @@ def test_supervisor_can_run_in_a_thread_without_changing_sigterm_handler(tmp_pat
     import signal
     import time
 
-    from fraud_scout.investigations.execution import run_supervised
+    from fraud_buster.investigations.execution import run_supervised
 
     original = signal.getsignal(signal.SIGTERM)
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -121,7 +121,7 @@ def test_supervisor_can_run_in_a_thread_without_changing_sigterm_handler(tmp_pat
 
 def test_supervisor_rejects_worker_failure_and_cleans_result(tmp_path):
     import time
-    from fraud_scout.investigations.execution import run_supervised
+    from fraud_buster.investigations.execution import run_supervised
 
     metrics = {}
     with pytest.raises(ValueError, match='execution_worker_failed'):
@@ -158,7 +158,7 @@ def wall_limited_worker(marker, late):
 def test_forward_wall_clock_stops_active_worker_and_descendant_before_monotonic_limit(tmp_path, monkeypatch):
     import time
     from types import SimpleNamespace
-    from fraud_scout.investigations import execution
+    from fraud_buster.investigations import execution
 
     marker, late = tmp_path / 'descendant', tmp_path / 'finished'
     metrics = {}
@@ -197,7 +197,7 @@ def _assert_descendant_stopped(marker):
 
 def test_supervisor_cleans_owned_group_after_worker_leader_exits(tmp_path):
     import time
-    from fraud_scout.investigations.execution import run_supervised
+    from fraud_buster.investigations.execution import run_supervised
 
     marker = tmp_path / 'descendant'
     with pytest.raises(ValueError, match='execution_worker_failed'):
@@ -217,7 +217,7 @@ def test_parent_termination_stops_supervised_group(tmp_path, abrupt):
     script.write_text('''
 import signal, subprocess, sys, time
 from pathlib import Path
-from fraud_scout.investigations.execution import ExecutionLimit, run_supervised
+from fraud_buster.investigations.execution import ExecutionLimit, run_supervised
 
 def numerical_worker(marker):
     child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'],
@@ -265,7 +265,7 @@ if __name__ == '__main__':
 
 def test_expired_budget_starts_no_numerical_worker(tmp_path):
     import time
-    from fraud_scout.investigations.execution import ExecutionLimit,run_supervised
+    from fraud_buster.investigations.execution import ExecutionLimit,run_supervised
     marker=tmp_path/'unexpected'
     with pytest.raises(ExecutionLimit,match='execution_deadline_exceeded'):
         run_supervised(stalled_worker,(marker,),deadline=time.monotonic()-1,work=tmp_path,metrics={})
@@ -280,7 +280,7 @@ def bootstrap_disconnect(control):
 
 def test_bootstrap_disconnect_terminates_unconfirmed_worker(tmp_path,monkeypatch):
     import time,multiprocessing
-    import fraud_scout.investigations.execution as execution
+    import fraud_buster.investigations.execution as execution
     real=multiprocessing.get_context('spawn')
     class BootstrapContext:
         Pipe=staticmethod(real.Pipe)
@@ -295,6 +295,6 @@ def test_bootstrap_disconnect_terminates_unconfirmed_worker(tmp_path,monkeypatch
 
 def test_live_process_is_not_mistaken_for_dead_during_mac_cleanup():
     import sys,os
-    import fraud_scout.investigations.execution as execution
+    import fraud_buster.investigations.execution as execution
     if sys.platform!='darwin':pytest.skip('Native libproc observation requires macOS')
     assert execution._darwin_worker_is_live(os.getpid(),False) is True

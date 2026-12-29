@@ -1,4 +1,4 @@
-from fraud_scout.investigations.evaluation import promotion_gate
+from fraud_buster.investigations.evaluation import promotion_gate
 
 
 def cases():return [dict(npi=str(i),identity_group=str(i),split='test',eligible=True,observable=True,known_at='2020-01-01') for i in range(5)]

@@ -2,8 +2,8 @@ from copy import deepcopy
 from pathlib import Path
 from time import monotonic,sleep
 import pytest
-from fraud_scout.operations.benchmark import benchmark_pilot
-from fraud_scout.operations.qualification import qualify_pilot
+from fraud_buster.operations.benchmark import benchmark_pilot
+from fraud_buster.operations.qualification import qualify_pilot
 
 
 def test_benchmark_deadline_returns_without_waiting_for_readers():
@@ -16,20 +16,20 @@ def test_benchmark_deadline_returns_without_waiting_for_readers():
 
 
 def test_host_raw_root_cannot_be_exposed_by_writable_alias(tmp_path):
-    from fraud_scout.operations.host_paths import validate_host_roots
+    from fraud_buster.operations.host_paths import validate_host_roots
     raw=tmp_path/'raw';build=tmp_path/'build';artifact=tmp_path/'artifact';dagster=tmp_path/'dagster'
     for path in (raw,build,artifact,dagster):path.mkdir()
-    env={'HHS_DATA_ROOT':str(raw),'FRAUD_SCOUT_BUILD_HOST':str(build),'FRAUD_SCOUT_ARTIFACT_HOST':str(artifact),'FRAUD_SCOUT_DAGSTER_HOST':str(dagster)}
+    env={'HHS_DATA_ROOT':str(raw),'FRAUD_BUSTER_BUILD_HOST':str(build),'FRAUD_BUSTER_ARTIFACT_HOST':str(artifact),'FRAUD_BUSTER_DAGSTER_HOST':str(dagster)}
     assert validate_host_roots(env)['raw']==str(raw)
     for value in (str(raw),str(tmp_path)):
-        with pytest.raises(ValueError):validate_host_roots(env|{'FRAUD_SCOUT_BUILD_HOST':value})
+        with pytest.raises(ValueError):validate_host_roots(env|{'FRAUD_BUSTER_BUILD_HOST':value})
     alias=tmp_path/'alias';alias.symlink_to(raw,target_is_directory=True)
-    with pytest.raises(ValueError):validate_host_roots(env|{'FRAUD_SCOUT_ARTIFACT_HOST':str(alias)})
+    with pytest.raises(ValueError):validate_host_roots(env|{'FRAUD_BUSTER_ARTIFACT_HOST':str(alias)})
 
 
 def test_acceptance_evidence_is_bound_to_one_publication(api_publication,tmp_path):
-    from fraud_scout.operations.qualification import acceptance_basis
-    from fraud_scout.features.monthly import artifact_path
+    from fraud_buster.operations.qualification import acceptance_basis
+    from fraud_buster.features.monthly import artifact_path
     import pyarrow.parquet as pq
     from test_limits import sample
     pub=api_publication;source=pub['context']['sources'][0];a=source['artifact']
@@ -42,8 +42,8 @@ def test_acceptance_evidence_is_bound_to_one_publication(api_publication,tmp_pat
     m['restore']={'state':'verified','basis_id':basis,'backup_id':'fixture','case_hashes_match':True,'event_hashes_match':True,
         'missing_referenced_artifacts':[],'restored_snapshot_ids':[pub['snapshot_id']]}
     m['review']=sample();m['review']['basis_id']=basis;m['review']['snapshot_id']=pub['snapshot_id']
-    from fraud_scout.contracts.identity import canonical_json
-    from fraud_scout.storage.artifacts import commit_artifact
+    from fraud_buster.contracts.identity import canonical_json
+    from fraud_buster.storage.artifacts import commit_artifact
     import hashlib
     evidence_root=tmp_path/'reviews';evidence_root.mkdir();m['review']['evidence_artifacts']=[]
     for item in m['review']['items']:

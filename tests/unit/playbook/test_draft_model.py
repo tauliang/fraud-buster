@@ -4,8 +4,8 @@ from threading import Thread
 
 import pytest
 
-from fraud_scout.playbook.draft_model import load_trial
-from fraud_scout.playbook.drafts import Facts, verify
+from fraud_buster.playbook.draft_model import load_trial
+from fraud_buster.playbook.drafts import Facts, verify
 
 
 @pytest.fixture
@@ -77,9 +77,9 @@ def test_mount_refuses_unapproved_scopes_and_configured_remote_endpoints(tmp_pat
 
 
 def test_shared_startup_passes_only_the_operator_path(tmp_path):
-    from fraud_scout.operations.startup import load_settings
+    from fraud_buster.operations.startup import load_settings
     from tests.unit.operations.test_startup import environment
     env=environment(tmp_path)
     assert 'draft_trial_file' not in load_settings(env)[0]
-    settings,_=load_settings(env | {'FRAUD_SCOUT_DRAFT_TRIAL_FILE':str(tmp_path/'trial.json')})
+    settings,_=load_settings(env | {'FRAUD_BUSTER_DRAFT_TRIAL_FILE':str(tmp_path/'trial.json')})
     assert settings['draft_trial_file']==str(tmp_path/'trial.json')
