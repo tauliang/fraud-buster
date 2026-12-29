@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fraud-buster"
+version = "0.1.0"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+description = "Reproducible HHS data investigation contracts and runtime"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "dagster>=1.10,<2",
+  "dbt-core>=1.10,<2",
+  "dbt-duckdb>=1.9,<2",
+  "duckdb>=1.4.4,<2",
+  "fastapi>=0.115,<1",
+  "pyarrow>=18,<26",
+  "psycopg[binary]>=3.2,<4",
+  "psutil>=6,<8",
+  "pydantic>=2.10,<3",
+  "pyjwt[crypto]>=2.10,<3",
+  "dagster-webserver>=1.10,<2",
+  "uvicorn>=0.34,<1",
+  "cloudpickle>=3.1,<4",
+]
+
+[project.scripts]
+fraud-buster = "fraud_buster.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "pytest>=8,<10",
+    "pytest-cov>=6,<8",
+    "uv==0.12.22",
+    "uvicorn>=0.34,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"requirements/models.lock" = "fraud_buster/models/models.lock"
+"config/adapters" = "fraud_buster/ingestion/adapters"
+"dbt_project.yml" = "fraud_buster/features/dbt/dbt_project.yml"
+"models" = "fraud_buster/features/dbt/models"
+
+[tool.coverage.run]
+branch = true
+concurrency = ["multiprocessing", "thread"]
+parallel = true
+source = ["fraud_buster"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

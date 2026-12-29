@@ -1,0 +1,20 @@
+version: 2
+models:
+  - name: hcpcs_qualified
+    columns:
+      - name: source_row_id
+        data_tests: [not_null, unique]
+      - name: released_lines
+        data_tests: [not_null]
+      - name: billing_npi
+        data_tests: [not_null]
+      - name: service_month
+        data_tests: [not_null]
+  - name: hcpcs_monthly
+    columns:
+      - name: billing_npi
+        data_tests: [not_null]
+      - name: lines
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]

@@ -1,0 +1,178 @@
+WEBVTT
+
+00:00:00.120 --> 00:00:02.187
+Fraud Buster found a change worth
+
+00:00:02.187 --> 00:00:04.254
+investigating in the public Medicaid data.
+
+00:00:04.920 --> 00:00:08.173
+Over three months, more than five thousand published
+
+00:00:08.173 --> 00:00:11.833
+lines were missing servicing identifiers. What could explain that?
+
+00:00:12.520 --> 00:00:15.954
+We start with procedure code nine seven five three zero.
+
+00:00:15.954 --> 00:00:19.732
+No line in the scoring window has a usable servicing identifier.
+
+00:00:20.420 --> 00:00:24.135
+The comparison finds nine seven one one zero. Just forty
+
+00:00:24.135 --> 00:00:27.851
+eight of nearly three thousand lines retain a usable identifier.
+
+00:00:28.520 --> 00:00:31.630
+These are actual screens from a masked local replay.
+
+00:00:31.630 --> 00:00:34.394
+The worker read the verified H H S
+
+00:00:34.394 --> 00:00:37.504
+release, twice delivered the case, and retained one packet.
+
+00:00:38.170 --> 00:00:41.538
+Five exhibits were available. Five were missing, including the
+
+00:00:41.538 --> 00:00:44.905
+protected ledger. No blank was counted as a zero.
+
+00:00:45.570 --> 00:00:48.591
+Open service volume to see the checks and the records
+
+00:00:48.591 --> 00:00:51.914
+each requires. The system could run just two of thirty checks.
+
+00:00:52.570 --> 00:00:56.028
+Enrollment, staffing and service documentation are still needed.
+
+00:00:56.028 --> 00:00:59.486
+A missing identifier alone says nothing about intent.
+
+00:01:00.170 --> 00:01:02.989
+The first draft asks where the identifiers disappeared.
+
+00:01:02.989 --> 00:01:06.161
+The second asks what supports the rise in lines.
+
+00:01:06.820 --> 00:01:10.765
+Neither has an approved custodian or access basis. Both remain
+
+00:01:10.765 --> 00:01:14.315
+unsent. A human must establish authority before following up.
+
+00:01:14.970 --> 00:01:17.574
+No comparable case appeared in this authorized view.
+
+00:01:17.574 --> 00:01:20.178
+That does not rule out a connection elsewhere.
+
+00:01:20.870 --> 00:01:24.193
+The checks identify the owner and missing support. The system
+
+00:01:24.193 --> 00:01:27.848
+will not calculate a verified amount from a public line count.
+
+00:01:28.520 --> 00:01:32.290
+The draft brief separates calculations from open questions. An analyst
+
+00:01:32.290 --> 00:01:35.684
+can follow the exhibit links to review the evidence.
+
+00:01:36.370 --> 00:01:39.839
+No live language model was needed. The historical case
+
+00:01:39.839 --> 00:01:43.308
+is still open. The next examples are isolated simulations.
+
+00:01:43.970 --> 00:01:47.921
+In this test, two source failures stop intake. After
+
+00:01:47.921 --> 00:01:51.873
+recovery, two qualifying alerts become a single assigned investigation.
+
+00:01:52.570 --> 00:01:54.907
+Repeated delivery does not create extra
+
+00:01:54.907 --> 00:01:57.245
+work. The history preserves each revision.
+
+00:01:57.920 --> 00:02:00.618
+In the first simulated case, correcting a
+
+00:02:00.618 --> 00:02:03.316
+mapping restores the identifiers for both codes.
+
+00:02:03.970 --> 00:02:06.301
+The volume is unchanged. That separate
+
+00:02:06.301 --> 00:02:09.021
+question remains open until service records arrive.
+
+00:02:09.720 --> 00:02:12.473
+In the second simulation a paid line is
+
+00:02:12.473 --> 00:02:14.882
+replaced under a different procedure code. Fraud
+
+00:02:14.882 --> 00:02:17.635
+Buster follows the original transaction through the change.
+
+00:02:18.320 --> 00:02:21.501
+Two roots warrant review. A separate service that day is
+
+00:02:21.501 --> 00:02:24.682
+excluded. A payer record and an authorized reviewer are needed.
+
+00:02:25.370 --> 00:02:27.626
+Here the first opinion is sealed until
+
+00:02:27.626 --> 00:02:29.882
+the second is submitted. The reviewers disagree.
+
+00:02:30.570 --> 00:02:33.185
+The disputed amount stays unverified. Only
+
+00:02:33.185 --> 00:02:36.236
+an independent adjudicator can resolve the conflict.
+
+00:02:36.920 --> 00:02:40.070
+In this fourth test, a late correction affects
+
+00:02:40.070 --> 00:02:43.221
+the volume evidence. The identifier review remains intact.
+
+00:02:43.920 --> 00:02:45.644
+The open follow up does not
+
+00:02:45.644 --> 00:02:47.656
+multiply when the same event is replayed.
+
+00:02:48.320 --> 00:02:51.735
+The test run executed thirteen applicable quality checks.
+
+00:02:51.735 --> 00:02:55.577
+One overdue request was escalated, with no automatic approval.
+
+00:02:56.270 --> 00:02:59.700
+These numbers describe a controlled exercise. They cannot tell us
+
+00:02:59.700 --> 00:03:03.130
+how many analyst hours or dollars a deployment would save.
+
+00:03:03.820 --> 00:03:06.314
+Back on the real case, we have a
+
+00:03:06.314 --> 00:03:09.120
+lead. The published data cannot establish whether the services
+
+00:03:09.120 --> 00:03:11.615
+were appropriate or what the payer ultimately paid.
+
+00:03:12.270 --> 00:03:16.218
+The next step is to obtain authorized records, test both
+
+00:03:16.218 --> 00:03:20.165
+explanations, and measure review quality against a matched manual pilot.

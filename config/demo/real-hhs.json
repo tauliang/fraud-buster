@@ -1,0 +1,9 @@
+{
+  "version": "real-hhs-v1",
+  "end_month": "2024-11",
+  "screen_pairs": 4096,
+  "seed_row_group": 1,
+  "lead_pairs": 4,
+  "control_pairs": 4,
+  "max_rows": 100000
+}

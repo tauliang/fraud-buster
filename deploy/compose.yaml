@@ -1,0 +1,98 @@
+name: fraud-buster
+x-runtime: &runtime
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  init: true
+  restart: unless-stopped
+  env_file: shared.env
+  environment:
+    FRAUD_BUSTER_HOST_ROOTS_JSON: ${FRAUD_BUSTER_HOST_ROOTS_JSON:?Run scripts/deploy_pilot.py to validate host roots}
+    HHS_DATA_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+    FRAUD_BUSTER_BUILD_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    FRAUD_BUSTER_ARTIFACT_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    DATABASE_URL_FILE: /run/secrets/database_url
+    FRAUD_BUSTER_CURSOR_SECRET_FILE: /run/secrets/cursor_secret
+    FRAUD_BUSTER_AUTH_MODE: oidc
+    FRAUD_BUSTER_BIND: 0.0.0.0
+    DAGSTER_HOME: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster
+  secrets: [database_url, cursor_secret]
+  networks: [private]
+  volumes:
+    - ${HHS_DATA_ROOT:?Set verified external raw directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+    - ${FRAUD_BUSTER_BUILD_HOST:?Set private scratch directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    - ${FRAUD_BUSTER_ARTIFACT_HOST:?Set durable artifact directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    - ${FRAUD_BUSTER_DAGSTER_HOST:?Set private Dagster directory}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster
+    - ./dagster.yaml:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/dagster/dagster.yaml:ro
+    - ./workspace.yaml:/app/workspace.yaml:ro
+services:
+  database:
+    image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_USER: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [postgres:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    <<: *runtime
+    depends_on:
+      database: {condition: service_healthy}
+    volumes:
+      - ${HHS_DATA_ROOT}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+      - ${FRAUD_BUSTER_BUILD_HOST}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - ${FRAUD_BUSTER_ARTIFACT_HOST}:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts:ro
+    networks: [private, identity]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  query-worker:
+    <<: *runtime
+    command: [python, -m, fraud_buster.operations.worker]
+    depends_on:
+      database: {condition: service_healthy}
+  user-code:
+    <<: *runtime
+    command: [dagster, api, grpc, --host, 0.0.0.0, --port, '4000', --module-name, fraud_buster.pipelines.definitions]
+  dagster-web:
+    <<: *runtime
+    command: [dagster-webserver, --host, 0.0.0.0, --port, '3000', --workspace, /app/workspace.yaml]
+    depends_on: [user-code]
+  dagster-daemon:
+    <<: *runtime
+    command: [dagster-daemon, run, --workspace, /app/workspace.yaml]
+    depends_on: [user-code]
+  edge:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      FRAUD_BUSTER_PUBLIC_HOST: ${FRAUD_BUSTER_PUBLIC_HOST:?Set HTTPS hostname}
+    ports: ['443:443']
+    secrets: [tls_certificate, tls_key]
+    networks: [private, edge]
+    depends_on:
+      api: {condition: service_healthy}
+networks:
+  private: {internal: true}
+  edge: {}
+  identity: {}
+volumes:
+  postgres: {}
+  dagster: {}
+secrets:
+  postgres_password: {file: '${FRAUD_BUSTER_SECRET_ROOT:?Set private secret directory}/postgres_password'}
+  database_url: {file: '${FRAUD_BUSTER_SECRET_ROOT}/database_url'}
+  cursor_secret: {file: '${FRAUD_BUSTER_SECRET_ROOT}/cursor_secret'}
+  tls_certificate: {file: '${FRAUD_BUSTER_SECRET_ROOT}/tls_certificate'}
+  tls_key: {file: '${FRAUD_BUSTER_SECRET_ROOT}/tls_key'}

@@ -1,0 +1,12 @@
+{
+  "duration": 201.125,
+  "chapters": 11,
+  "cues": 55,
+  "files": {
+    "Chapters.md": "fe222269472c65d184134da770bd31fcdd091c60794580c0c89380acc7088b3e",
+    "OIG-Deep-Dive.mp4": "f03056a25a5a62226595470279b22a26271c8da3dde35925474ee44743956651",
+    "OIG-Deep-Dive.vtt": "9dd197a67997ef8282df04770883d5b3b1f7e697d5171a2bee6f79bd0c8d5618",
+    "Transcript.md": "c270bf4e5ea89853c5a0ec1ba888967ae2ab25ffc1038eacc85e06e3cb283953",
+    "receipt.json": "546acd4c81fa77cc121069e34336b1ea6cd8c5ab9d20eeac1f7ef7d1df498144"
+  }
+}

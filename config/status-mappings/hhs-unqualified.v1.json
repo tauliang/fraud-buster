@@ -1,0 +1,22 @@
+{
+  "version": "hhs-reference-unqualified-v1",
+  "fixture_only": false,
+  "reviewer": null,
+  "review_evidence": null,
+  "normalization": {
+    "version": "hhs-dates-unqualified-v1",
+    "end_mode": "unsupported",
+    "absent_end_open": false,
+    "sentinel_dates": []
+  },
+  "enrollment_statuses": [],
+  "action_reasons": {},
+  "history_completeness": "unknown",
+  "max_reference_rows": 10000,
+  "action_normalization": {
+    "version": "hhs-dates-unqualified-v1-action",
+    "end_mode": "unsupported",
+    "absent_end_open": false,
+    "sentinel_dates": []
+  }
+}

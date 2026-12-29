@@ -1,0 +1,282 @@
+WEBVTT
+
+00:00:00.460 --> 00:00:03.100
+Imagine you’re reviewing Medicaid billing,
+
+00:00:03.120 --> 00:00:07.520
+and one account jumps to
+12 times its usual volume.
+
+00:00:08.100 --> 00:00:10.240
+Where would you start?
+
+00:00:11.390 --> 00:00:14.620
+Let me show you how Fraud Buster
+takes us from that first alert
+
+00:00:14.640 --> 00:00:17.860
+to the records we’d need to explain it.
+
+00:00:20.300 --> 00:00:24.930
+We start with four public files from the
+Department of Health and Human Services.
+
+00:00:25.760 --> 00:00:30.840
+Together, they contain
+more than 325 million rows.
+
+00:00:31.500 --> 00:00:35.730
+Fraud Buster checks each file
+against its published size,
+
+00:00:35.770 --> 00:00:38.940
+row count, and digital fingerprint.
+
+00:00:40.220 --> 00:00:43.630
+For this demo, we screened just over 4,000
+
+00:00:43.670 --> 00:00:46.910
+billing accounts paired
+with procedure codes.
+
+00:00:47.240 --> 00:00:49.940
+We kept four pairs that
+triggered the rule,
+
+00:00:50.090 --> 00:00:52.030
+and four that didn’t.
+
+00:00:52.450 --> 00:00:55.490
+We chose those examples on purpose.
+
+00:00:55.520 --> 00:00:58.330
+They can’t tell us how common fraud is.
+
+00:01:00.320 --> 00:01:02.590
+I’ll sign in as the analyst.
+
+00:01:03.570 --> 00:01:05.520
+Here are our four leads.
+
+00:01:05.560 --> 00:01:11.530
+Let’s open the one for
+procedure code G0463.
+
+00:01:11.650 --> 00:01:15.260
+We’ve masked provider
+identifiers for this recording.
+
+00:01:15.510 --> 00:01:19.210
+The monthly counts come straight
+from the Medicaid release.
+
+00:01:20.180 --> 00:01:22.500
+Look at these first six months,
+
+00:01:22.530 --> 00:01:26.140
+from March through August of 2024.
+
+00:01:26.460 --> 00:01:31.870
+The median is 368 published lines a month.
+
+00:01:33.420 --> 00:01:36.530
+The rule asks whether
+the next three months
+
+00:01:36.570 --> 00:01:39.410
+each clear four times that baseline.
+
+00:01:40.370 --> 00:01:45.110
+In September, the count jumps to 4,444.
+
+00:01:45.250 --> 00:01:47.190
+October goes higher.
+
+00:01:47.220 --> 00:01:50.000
+And even after that drop in November,
+
+00:01:50.040 --> 00:01:52.510
+the count is still above 3,000.
+
+00:01:53.070 --> 00:01:55.870
+That’s why this lead stays on the list.
+
+00:01:56.210 --> 00:01:59.330
+A single busy month
+wouldn’t have been enough.
+
+00:02:00.130 --> 00:02:02.130
+Before I open a case,
+
+00:02:02.210 --> 00:02:05.310
+I want to check what
+went into those totals.
+
+00:02:06.170 --> 00:02:10.150
+Show source preview brings
+up the original fields
+
+00:02:10.240 --> 00:02:12.910
+and the location of each row.
+
+00:02:14.100 --> 00:02:16.540
+The preview stops at 100 rows.
+
+00:02:16.890 --> 00:02:19.380
+We can ask for the full set here.
+
+00:02:20.210 --> 00:02:26.610
+The query comes back with 142
+rows behind this one alert.
+
+00:02:26.820 --> 00:02:29.310
+Each row is a summary.
+
+00:02:29.630 --> 00:02:32.970
+It can represent many lines of billing.
+
+00:02:33.140 --> 00:02:36.750
+To check a number,
+a reviewer can follow the row
+
+00:02:36.780 --> 00:02:39.450
+back to the original file.
+
+00:02:40.180 --> 00:02:43.170
+Now I’ll create a case and write down
+
+00:02:43.220 --> 00:02:46.600
+what we actually observed.
+
+00:02:46.760 --> 00:02:49.260
+All three months cleared the threshold.
+
+00:02:49.540 --> 00:02:51.870
+What else might explain that?
+
+00:02:52.310 --> 00:02:55.390
+A clinic may have added a location,
+
+00:02:55.480 --> 00:02:59.470
+or several sites may have started
+billing through one account.
+
+00:03:00.180 --> 00:03:04.480
+I’d ask for the billing roster
+before and after September,
+
+00:03:04.650 --> 00:03:07.330
+along with a sample of
+the underlying claims.
+
+00:03:07.460 --> 00:03:10.950
+Then I’d match the service
+dates to visit records.
+
+00:03:11.120 --> 00:03:13.120
+Check for corrections.
+
+00:03:13.170 --> 00:03:16.530
+That gives the next reviewer
+
+00:03:16.550 --> 00:03:19.100
+a specific question they can answer.
+
+00:03:21.130 --> 00:03:25.210
+The same approach works when a second
+procedure code changes the picture.
+
+00:03:25.340 --> 00:03:28.740
+In a separate investigation,
+Fraud Buster connected
+
+00:03:28.760 --> 00:03:31.410
+two therapy codes on the
+same billing account.
+
+00:03:32.380 --> 00:03:36.670
+Over 5,000 lines lacked
+a servicing identifier.
+
+00:03:37.110 --> 00:03:39.440
+Who actually provided the care?
+
+00:03:40.240 --> 00:03:42.520
+Here’s another way to find leads.
+
+00:03:42.720 --> 00:03:46.690
+This queue checks activity
+after an exclusion.
+
+00:03:46.800 --> 00:03:50.800
+The historical replay opened 11 reviews.
+
+00:03:51.030 --> 00:03:53.280
+Let’s look at the dental example.
+
+00:03:53.360 --> 00:03:55.920
+In 16 of 21 rows,
+
+00:03:55.950 --> 00:03:59.620
+the line count was exactly twice
+the number of beneficiaries.
+
+00:04:00.190 --> 00:04:03.770
+Among nearly 700 comparable providers,
+
+00:04:03.940 --> 00:04:06.690
+the most we saw was two such rows.
+
+00:04:06.830 --> 00:04:09.190
+That makes this pattern unusual.
+
+00:04:09.630 --> 00:04:13.050
+A reporting error could still explain it.
+
+00:04:13.200 --> 00:04:16.990
+Before escalating,
+check whether a data join
+
+00:04:17.040 --> 00:04:19.720
+counted the same service twice.
+
+00:04:20.380 --> 00:04:22.050
+Back in our original case,
+
+00:04:22.160 --> 00:04:25.480
+I’ll request a second
+review and switch roles.
+
+00:04:25.610 --> 00:04:27.970
+Both roles are simulated here.
+
+00:04:29.610 --> 00:04:32.920
+The reviewer can challenge
+my interpretation.
+
+00:04:34.630 --> 00:04:39.310
+Approving the case for follow-up
+leaves the question of fraud open.
+
+00:04:40.170 --> 00:04:42.350
+Now we can export the evidence,
+
+00:04:42.450 --> 00:04:45.990
+the source references,
+and the decisions together.
+
+00:04:46.680 --> 00:04:50.260
+Another analyst can
+retrace the calculation
+
+00:04:50.310 --> 00:04:52.820
+and see what’s still missing.
+
+00:04:53.460 --> 00:04:55.620
+That’s the point of Fraud Buster.
+
+00:04:55.890 --> 00:04:57.270
+Start with a signal.
+
+00:04:57.350 --> 00:04:59.720
+Leave with a question you can test.

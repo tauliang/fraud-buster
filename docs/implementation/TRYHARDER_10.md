@@ -1,0 +1,9 @@
+# Iteration 10: Immutable cluster publication
+
+Added separate investigation run, cluster snapshot, channel generation, dependency and immutable case-pin tables. Cluster IDs are never signal IDs. Publication verifies complete stage inputs and artifacts, reconciles dossiers, registers every dependency, and activates the channel in one transaction. Retries are idempotent; stale generations and registration failures preserve prior catalog state. Retention recognizes investigation dependencies and case pins.
+
+Dossiers retain immutable original HCPCS source bytes, qualified publisher row coordinates, selected original cells, feature rows, observed graph facts/boundaries, references, model artifacts, selections, stability, review records and separate model-promotion status. Verification compares selected rows/features against frozen stage populations, checks original publisher values and row-group offsets, recomputes monthly line/beneficiary-ratio totals, and compares directed graph edges. Provisional packages are valid evidence packages without a model-promotion claim.
+
+Behavioral RED: the initial blocked package implementation failed complete publication and dossier requirements. GREEN: four new integration tests with 87.76% combined new-module coverage (evidence and publication each 88%). Affected catalog/evidence/storage regression passed 99 tests. Tests cover immutable member/edge/source reconstruction, tampering, complete dependency registration, stale generations, idempotency and transaction rollback under injected failure.
+
+Real-population feature qualification hit the 2 GiB memory limit; its failed result was not published. The campaign integration iteration will qualify a family-partitioned replacement before any real publication claim. No credible real fraud cluster is asserted.

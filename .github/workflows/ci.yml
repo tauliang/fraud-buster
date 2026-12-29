@@ -1,0 +1,164 @@
+name: Fraud Buster checks
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, analytics]
+    services: &test-services
+      postgres:
+        image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
+        env:
+          POSTGRES_DB: fraud_buster_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fraud_buster_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env: &test-env
+      DO_NOT_TRACK: '1'
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+      FRAUD_BUSTER_TEST_DATABASE_URL: postgresql://postgres@localhost:5432/fraud_buster_test
+    steps:
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - &setup-uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.12.22'
+          enable-cache: true
+      - &install-python
+        name: Install the pinned Python runtime
+        run: uv python install 3.12.14
+      - &sync-python
+        name: Install the locked project and development dependencies
+        run: uv sync --locked --python 3.12.14
+      - &install-models
+        name: Install the separately locked experimental model dependencies
+        run: uv pip install --require-hashes -r requirements/models.lock
+      - &check-python
+        name: Check declared dependencies
+        run: uv pip check
+      - name: Run Python tests with branch coverage
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+          COVERAGE_FILE: ${{ github.workspace }}/coverage-${{ matrix.suite }}
+        run: |
+          # Apply the 80% threshold once both suites have contributed coverage.
+          analytics=(tests/integration/{features,investigations,operations})
+          if [[ "$SUITE" == analytics ]]; then
+            args=("${analytics[@]}")
+          else
+            # The complement includes new tests by default.
+            args=()
+            for path in "${analytics[@]}"; do
+              args+=("--ignore=$path")
+            done
+          fi
+          uv run --locked --no-sync python -m pytest "${args[@]}" --cov=fraud_buster --cov-branch --cov-report= --cov-fail-under=0 -q
+      - name: Save Python coverage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-${{ matrix.suite }}
+          path: coverage-${{ matrix.suite }}
+          if-no-files-found: error
+          retention-days: 1
+
+  tests:
+    needs: python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-python
+      - *sync-python
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: coverage-*
+          path: coverage-data
+          merge-multiple: true
+      - name: Enforce 80 percent combined Python coverage
+        run: |
+          uv run --locked --no-sync python -m coverage combine coverage-data/coverage-core coverage-data/coverage-analytics
+          uv run --locked --no-sync python -m coverage report --show-missing --fail-under=80
+          uv run --locked --no-sync python -m coverage xml
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services: *test-services
+    env: *test-env
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-python
+      - *sync-python
+      - *install-models
+      - *check-python
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the locked browser workspace
+        working-directory: web
+        run: npm ci
+      - name: Test every browser module with the 80 percent coverage gate
+        working-directory: web
+        run: npm run coverage
+      - name: Build the browser workspace
+        working-directory: web
+        run: npm run build
+      - name: Install the pinned Chromium test browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Verify the real API and PostgreSQL browser workflow
+        working-directory: web
+        run: npm run e2e
+
+  local-compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FRAUD_BUSTER_COMPOSE_ACCEPTANCE: '1'
+      FRAUD_BUSTER_ACCEPTANCE_PORT: '18073'
+      DO_NOT_TRACK: '1'
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.12.22'
+      - run: uv sync --locked --python 3.12.14
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Verify fresh containers, persistence, failures and compiled browser
+        run: uv run --locked --no-sync python -m pytest tests/integration/deployment/test_lifecycle.py --basetemp=/tmp/fraud_buster-compose-tests -q
+      - name: Upload redacted lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: local-compose-evidence
+          path: /tmp/fraud_buster-compose-tests/compose-evidence*/

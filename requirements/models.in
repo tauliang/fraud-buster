@@ -1,0 +1,4 @@
+scikit-learn==1.7.2
+pyod==2.0.5
+
+networkx==3.6

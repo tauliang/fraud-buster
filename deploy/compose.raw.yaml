@@ -1,0 +1,28 @@
+# Explicit external-source mode. Mounts are read-only; no automatic download/publication.
+services:
+  bootstrap:
+    environment: &external
+      FRAUD_BUSTER_EXTERNAL_RAW: 'true'
+      FRAUD_BUSTER_SEED_DEMO: 'false'
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+        read_only: true
+        bind: {create_host_path: false}
+  api:
+    environment: *external
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+        read_only: true
+        bind: {create_host_path: false}
+  query-worker:
+    environment: *external
+    volumes:
+      - type: bind
+        source: ${HHS_DATA_ROOT:?Set an existing absolute external raw directory}
+        target: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+        read_only: true
+        bind: {create_host_path: false}

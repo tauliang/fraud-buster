@@ -1,0 +1,140 @@
+name: fraud-buster-local
+x-runtime: &runtime
+  image: ${COMPOSE_PROJECT_NAME:-fraud-buster-local}-api
+  pull_policy: never
+  user: '10001:10001'
+  init: true
+  read_only: true
+  tmpfs: ['/tmp:uid=10001,gid=10001,mode=1777']
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [private]
+  environment: &environment
+    FRAUD_BUSTER_LOCAL_DEMO: 'true'
+    FRAUD_BUSTER_SEED_DEMO: 'true'
+    FRAUD_BUSTER_EXTERNAL_RAW: 'false'
+    FRAUD_BUSTER_AUTH_MODE: oidc
+    FRAUD_BUSTER_BIND: 0.0.0.0
+    HHS_DATA_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+    FRAUD_BUSTER_BUILD_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    FRAUD_BUSTER_ARTIFACT_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    FRAUD_BUSTER_SECRET_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets
+    FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT: ${FRAUD_BUSTER_ANALYTICS_MEMORY_LIMIT:-256MiB}
+    FRAUD_BUSTER_SPILL_LIMIT: ${FRAUD_BUSTER_SPILL_LIMIT:-1GiB}
+    FRAUD_BUSTER_ANALYTICS_THREADS: ${FRAUD_BUSTER_ANALYTICS_THREADS:-2}
+  entrypoint: [python, /app/local-entrypoint.py]
+  volumes:
+    - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+    - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+    - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+    - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
+services:
+  init-storage:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    user: '0:0'
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    entrypoint: [python, -m, fraud_buster.operations.bootstrap]
+    command: [init-storage]
+    environment:
+      <<: *environment
+      FRAUD_BUSTER_CONTAINER_ROOT: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}
+      FRAUD_BUSTER_POSTGRES_NAME: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+    restart: 'no'
+    volumes:
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets
+  database:
+    image: postgres:14.23-bookworm@sha256:f819dd96de74db3de87d13f0a4fbcdfbdc4f4ca37ed6e0807bf73848170eae3d
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_USER: ${FRAUD_BUSTER_POSTGRES_NAME:-fraud_buster}
+      POSTGRES_PASSWORD_FILE: ${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets/identity/postgres_password
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
+    networks: [private]
+    depends_on:
+      init-storage: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  bootstrap:
+    <<: *runtime
+    entrypoint: [python, -m, fraud_buster.operations.bootstrap]
+    command: [bootstrap]
+    mem_limit: ${FRAUD_BUSTER_BOOTSTRAP_MEMORY:-2g}
+    volumes:
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
+    depends_on:
+      database: {condition: service_healthy}
+    restart: 'no'
+  api:
+    <<: *runtime
+    command: [uvicorn, fraud_buster.operations.local:create_local_application, --factory, --host, 0.0.0.0, --port, '8000']
+    restart: unless-stopped
+    mem_limit: ${FRAUD_BUSTER_API_MEMORY:-1g}
+    volumes:
+      - fixtures:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/raw:ro
+      - scratch:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/build
+      - artifacts:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/artifacts:ro
+      - credentials:${FRAUD_BUSTER_CONTAINER_ROOT:-/srv/fraud_buster}/secrets:ro
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  query-worker:
+    <<: *runtime
+    command: [worker]
+    healthcheck:
+      test: [CMD, python, -m, fraud_buster.operations.local]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: ${FRAUD_BUSTER_WORKER_MEMORY:-2g}
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+  edge:
+    image: ${COMPOSE_PROJECT_NAME:-fraud-buster-local}-web
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web.local
+    user: '10001:10001'
+    read_only: true
+    tmpfs: ['/tmp:uid=10001,gid=10001,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    ports: ['127.0.0.1:${FRAUD_BUSTER_PORT:-8080}:8080']
+    networks: [private, edge]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8080/health/ready]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+networks:
+  private: {internal: true}
+  edge: {}
+volumes:
+  postgres: {}
+  artifacts: {}
+  scratch: {}
+  fixtures: {}
+  credentials: {}

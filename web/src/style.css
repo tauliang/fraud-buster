@@ -1,0 +1,154 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #162f43;
+  background: #f3f6f8;
+  --navy: #102e46;
+  --muted: #486075;
+  --teal: #00685f;
+  --line: #cedce3;
+  --page: 1184px;
+  --gutter: clamp(14px, 3vw, 32px);
+}
+
+* { box-sizing: border-box }
+body { margin: 0 }
+main { max-width: calc(var(--page) + 2 * var(--gutter)); margin: auto; padding: 0 var(--gutter) 40px }
+h1, h2, h3 { line-height: 1.23; letter-spacing: -.02em; margin: 1.2em 0 .5em; color: var(--navy) }
+h1 { font-size: clamp(1.65rem, 3vw, 2rem) }
+h2 { font-size: 1.35rem }
+h3 { font-size: 1.12rem }
+a { color: #005f83; text-underline-offset: .18em }
+a:hover { color: var(--teal); text-decoration-thickness: 2px }
+p, td, span, h1, h2, h3, li, dd, a, summary { overflow-wrap: anywhere }
+section {
+  margin: 20px 0;
+  padding: clamp(14px, 2vw, 24px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+section > :first-child, aside > :first-child { margin-top: 0 }
+section > :last-child, aside > :last-child { margin-bottom: 0 }
+form, details { margin: 16px 0 }
+summary { cursor: pointer; color: #135777; font-weight: 600 }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; background: #f4f7f9; padding: 12px }
+[role=alert] { padding: 12px; border-left: 4px solid #ad3d27; background: #fff1e9 }
+[role=status] { font-weight: 600 }
+
+label { display: inline-flex; flex-direction: column; gap: 5px; margin: 8px 12px 8px 0; max-width: 100%; font-size: .92rem; font-weight: 600 }
+input, select, textarea, button { font: inherit; max-width: 100%; border: 1px solid #8297a6; border-radius: 6px }
+input, select, textarea { min-width: 0; min-height: 42px; padding: 8px 10px; color: var(--navy); background: #fff; font-weight: 400 }
+input:disabled, select:disabled { background: #edf2f4; color: var(--muted) }
+fieldset { min-inline-size: 0; border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 12px 0 }
+legend { max-width: 100%; overflow-wrap: anywhere; font-weight: 600 }
+input:is([type=checkbox], [type=radio]) { min-height: auto; align-self: start }
+textarea { width: 100%; min-height: 120px }
+button { padding: 9px 14px; min-height: 42px; margin: 4px; cursor: pointer; background: #f7fafb; color: #143e5d; font-size: .93rem; font-weight: 600 }
+button:hover:not(:disabled) { background: #e1eef4 }
+button[aria-pressed=true], .login section button:first-of-type, .case-filters button {
+  background: var(--teal); border-color: var(--teal); color: white;
+}
+button[aria-pressed=true]:hover:not(:disabled), .login section button:first-of-type:hover:not(:disabled),
+.case-filters button:hover:not(:disabled) { background: #004f48 }
+button:disabled { cursor: default; opacity: .6 }
+:focus-visible { outline: 3px solid #ba6600; outline-offset: 3px }
+
+.login {
+  max-width: 670px;
+  margin: 8vh auto;
+  padding: clamp(20px, 4vw, 42px);
+  background: white;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--teal);
+  box-shadow: 0 12px 36px #102e460d;
+}
+.login h1 { font-size: 2.25rem; margin: 0 }
+.login > p { margin: .4em 0 1.5em; color: var(--muted) }
+.login section { background: #eef8f6; border-color: #beded8 }
+.login section button { margin-left: 0; margin-right: 8px }
+.login form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 24px 0 0 }
+.login form label { flex: 1 1 180px; margin: 0 }
+.login form button { margin: 0 }
+
+.shell > header, .shell > nav {
+  display: flex; align-items: center; flex-wrap: wrap;
+  padding-inline: max(var(--gutter), (100% - var(--page)) / 2);
+}
+.shell > header { background: var(--navy); color: white; gap: 16px; padding-block: 10px }
+.shell > header strong { font-size: 1.4rem; letter-spacing: -.035em }
+.shell > header p { margin: 0 0 0 auto; font-size: .9rem; color: #d7e6ef }
+.shell > header button { color: #fff; background: transparent; border-color: #8faaba; margin: 0; padding: 6px 12px; min-height: 36px }
+.shell > header button:hover:not(:disabled) { background: #284862 }
+.shell > header :focus-visible { outline-color: #ffcb6b }
+.shell > nav { border-bottom: 1px solid var(--line); background: white; gap: 4px }
+.shell > nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding-block: 12px 9px; margin: 0 }
+.shell > nav button[aria-current] { border-color: var(--teal); color: var(--teal); background: #eef8f6 }
+.shell > main > aside {
+  margin: 20px 0;
+  background: #e5f2f1;
+  color: #224957;
+  padding: 14px 20px;
+  border-left: 4px solid var(--teal);
+  font-size: .91rem;
+}
+.shell > main > aside p { margin: .25rem 0 }
+.shell > main > aside p:first-child { color: #085852; font-weight: 700 }
+
+.scroll, table { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; display: block; font-variant-numeric: tabular-nums }
+caption { text-align: left; font-weight: 600; margin: 12px 0 }
+th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 10px 12px; vertical-align: top }
+th { background: #eff4f7 }
+section[aria-label="Case workspace"] > label { display: flex; max-width: 760px }
+section[aria-label="Case workspace"] > label textarea { min-height: 100px }
+
+.case-worklist > h1 { margin-bottom: .15em }
+.case-worklist > h1 + p, .case-filters > p { font-size: .92rem; color: var(--muted); margin: 0 }
+.case-filters {
+  display: grid; gap: 12px 16px; grid-template-columns: repeat(20, minmax(0,1fr)); align-items: end;
+  padding: 16px 0 20px; border-block: 1px solid var(--line);
+}
+.case-filters > label, .case-filters > button { margin: 0; grid-column: span 4 }
+.case-filters > p { grid-column: 1 / -1 }
+.case-filters > p ~ label, .case-filters > button { grid-column: span 5 }
+.case-total { font-weight: 700; font-size: 1.1rem; margin: 1.25rem 0 .6rem }
+.case-list { display: table; table-layout: fixed; font-size: .93rem; margin-bottom: 12px }
+.case-list th { font-size: .84rem; color: #3b5265 }
+.case-list th:first-child { width: 40% }
+.case-list th:nth-child(3) { width: 21% }
+.case-list th:last-child { width: 10% }
+.case-row:hover, .case-row:focus-within { background: #f6fafb }
+.case-row td { padding-block: 14px; vertical-align: middle }
+.case-title a { font-weight: 600 }
+.case-state small { display: block; color: var(--muted) }
+.case-priority span { font-weight: 600; font-size: .85rem; padding: 3px 9px; background: #eaf0f5; color: #384e60; border-radius: 5px }
+.case-priority:is([data-priority=high],[data-priority=urgent]) span { background: #fff0d8; color: #80400d }
+
+@media (max-width: 1020px) {
+  .case-filters { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .case-filters > label, .case-filters > p ~ label, .case-filters > button { grid-column: span 1 }
+  .case-list th:first-child { width: 32% }
+  .case-list th:last-child { width: 13% }
+}
+@media (max-width: 760px) {
+  .shell > header { gap: 8px }
+  .shell > header p { order: 3; width: 100% }
+  .shell > header button { margin-left: auto }
+  .shell > nav button { padding: 8px; font-size: .88rem }
+  .login { margin: 14px }
+  .login form label { flex-basis: 100% }
+  label { display: flex; margin-right: 0 }
+  table:not(.case-list) :is(th, td) { padding: 8px; font-size: .9rem; overflow-wrap: normal }
+  .case-list, .case-list tbody { display: block }
+  .case-columns { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .case-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); padding: 12px 0; gap: 12px }
+  .case-row td { display: block; padding: 0; border: 0 }
+  .case-title { grid-column: 1 / -1 }
+  .case-row td[data-label]::before { display: block; content: attr(data-label); font-weight: 600; color: var(--muted); font-size: .8rem; margin-bottom: 4px }
+}
+@media (max-width: 520px) {
+  .case-filters { grid-template-columns: minmax(0,1fr) }
+  .login section button { width: 100% }
+  .shell > main > aside { padding: 12px }
+}

@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test('scoped automation shows open questions, no external action and no reviewer leak', async({page,request})=>{
+ const root='http://127.0.0.1:8081';
+ const seed=await (await request.get(root+'/__test__/deep')).json();
+ const path=root+'/v1/cases/'+seed.case_id+'/automation';
+ const hidden=await request.get(path,{headers:{Authorization:'Bearer '+seed.r2}});
+ expect([200,403]).toContain(hidden.status());
+ expect((await hidden.json()).brief).toBeUndefined();
+ await page.goto('/');
+ await page.getByLabel('Access token',{exact:true}).fill(seed.analyst);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Cases',exact:true}).click();
+ await page.getByRole('table',{name:'Authorized cases'}).getByRole('link',{name:'Synthetic 97530 review'}).click();
+ const panel=page.getByRole('region',{name:'Prepared investigation'});
+ await expect(panel.getByRole('heading',{name:'Investigation packet'})).toBeVisible();
+ await expect(panel.getByText('Draft investigation brief')).toBeVisible();
+ await expect(panel.getByText(/Case checks ·/)).toBeVisible();
+ await panel.getByText('Service volume',{exact:true}).click();
+ await expect(panel.locator('details[open]').getByText(/Required evidence includes/).first()).toBeVisible();
+ await expect(panel.getByRole('button',{name:/send|refer|approve|recoup/i})).toHaveCount(0);
+});

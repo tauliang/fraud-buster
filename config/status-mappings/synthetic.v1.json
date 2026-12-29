@@ -1,0 +1,39 @@
+{
+  "version": "synthetic-reference-v1",
+  "fixture_only": true,
+  "reviewer": "fictional-reviewer",
+  "review_evidence": "synthetic contract acceptance; no live source interpretation",
+  "normalization": {
+    "version": "synthetic-dates-v1",
+    "end_mode": "inclusive",
+    "absent_end_open": true,
+    "sentinel_dates": [
+      "1900-01-01"
+    ]
+  },
+  "enrollment_statuses": [
+    {
+      "code": "A",
+      "description": "Synthetic active",
+      "category": "active"
+    },
+    {
+      "code": "I",
+      "description": "Synthetic inactive",
+      "category": "inactive"
+    }
+  ],
+  "action_reasons": {
+    "Synthetic revocation": "revocation"
+  },
+  "history_completeness": "unknown",
+  "max_reference_rows": 10000,
+  "action_normalization": {
+    "version": "synthetic-dates-v1-action",
+    "end_mode": "inclusive",
+    "absent_end_open": true,
+    "sentinel_dates": [
+      "1900-01-01"
+    ]
+  }
+}

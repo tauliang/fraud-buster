@@ -1,0 +1,23 @@
+.prepared-case {
+  margin: 1.4rem 0;
+  background: white;
+  padding: clamp(14px, 2vw, 30px);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--teal);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.prepared-case > h2 {margin-top:0}
+.prepared-case > section {border-top:1px solid var(--line);margin:1.25rem 0;padding:1.25rem 0 .25rem}
+.prepared-case h3 {margin-top:0;font-size:1.28rem}
+.prepared-case summary {cursor:pointer;color:var(--teal);font-weight:600;padding:.55rem 0}
+.prepared-case article {border-left:3px solid var(--line);padding:0 1rem}
+.prepared-case li {padding:.25rem 0}
+.prepared-case .comparison-summary {background:#edf7f6;border:1px solid #b7dbd6;border-radius:8px;padding:1.4rem;overflow-x:auto}
+.comparison-summary strong {font-size:1.65rem;color:var(--teal)}
+.comparison-summary table {width:100%;background:white;font-variant-numeric:tabular-nums}
+.comparison-summary th,.comparison-summary td {text-align:right;padding:10px 12px}
+.comparison-summary th:first-child {text-align:left}
+.comparison-summary p {margin:.4rem 0;color:var(--muted)}
+.prepared-case [aria-label='Investigation brief'] p {line-height:1.6}
+.prepared-case a {color:var(--teal)}

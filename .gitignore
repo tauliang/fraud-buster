@@ -1,0 +1,48 @@
+# Source data, runtime state and private analyst work remain outside the repository.
+.env
+.env.*
+!.env.example
+.venv/
+.packages/
+__pycache__/
+node_modules/
+.raw/
+data/
+/runtime/
+/artifacts/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv
+*.zip
+.DS_Store
+
+.pytest_cache/
+.coverage*
+coverage.xml
+htmlcov/
+dist/
+*.egg-info/
+
+# Browser build/test outputs; analyst drafts are never persisted here.
+web/coverage/
+web/playwright-report/
+web/test-results/
+
+# Local deployment configuration and private qualification results
+deploy/shared.env
+pilot-results/
+
+# Raw source trees and columnar exports stay on configured local storage.
+/raw/
+*.arrow
+*.feather
+*.tsv
+
+# Review recordings can contain case data and private workspace details.
+*.mp4
+*.mov
+*.webm
+*.m4a
+*.wav
+*.aiff

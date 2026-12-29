@@ -1,0 +1,11 @@
+# Iteration 11: Authorized cluster investigation and native cases
+
+Added whole-dossier authorized list/detail APIs, actual observed graph and original-cell previews, separate descriptive similarity, immutable cluster case creation and member assessment commands. A principal needs every required role/data scope; partial authorization returns no hidden members/counts. Cluster-only cases contain no fabricated signal IDs. Legacy signal-only shapes and readiness hashes remain unchanged.
+
+Existing case events, optimistic versions, distinct-reviewer approval and material-change invalidation cover cluster cases. Export acceptance pins the old cluster; asynchronous export retains publisher provenance and source hashes after later notes or rescoring. Authenticated member review validates pinned member/fact/source-row applicability. The attestation issuer signs actual case events with server-controlled Ed25519 keys; unresolved decisions remain available to supersede prior concerns.
+
+Interactive catalog reads perform bounded immutable dossier/descriptor checks, not full-population reconstruction. Readiness and export additionally verify current content hashes for every retained dependency; this prevents same-size source/evidence corruption from passing material decisions. Full original-cell reconciliation remains a publication operation.
+
+Behavioral RED: the old API returned 404 and the case stub fabricated a signal. GREEN: 94 backend case/API/publication regressions, initially ~90% new backend coverage; later targeted tests cover web envelope version/request identity and bounded interactive checks. The complete web suite passed 89 tests with 96.07% statements, 93.22% branches, and every file above 80%; production TypeScript/Vite build passed. The new real Chromium/API/PostgreSQL flow passed, including graph/source display, cluster-only case creation, second review and downloaded pinned provenance. Browser testing caught a missing versioned response envelope; fixed with a backend regression test.
+
+No real reviewer decision or fraud conclusion is synthesized. Dossiers remain provisional when independent evidence/review is missing. Review attestations can be fed into a new campaign assessment without changing old case snapshots.

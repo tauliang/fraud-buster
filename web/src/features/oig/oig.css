@@ -1,0 +1,123 @@
+.oig {
+  font-variant-numeric: tabular-nums;
+  border-top: 4px solid var(--teal);
+}
+.oig h1 {
+  margin: 12px 0 8px;
+}
+.oig h2 {
+  margin-top: 20px;
+}
+.oig-row,
+.oig-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oig-tabs {
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.oig button {
+  margin: 0;
+}
+.oig-kicker {
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.oig-pair,
+.oig-stats,
+.oig-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.oig-pair article,
+.oig-grid article {
+  padding: 16px;
+  border-radius: 6px;
+  background: #eff5f7;
+  border-left: 3px solid #518199;
+}
+.oig article h3 {
+  margin: 0 0 8px;
+}
+.oig article p:last-child {
+  margin-bottom: 0;
+}
+.oig-pair article:nth-child(even) {
+  border-color: #ba6600;
+  background: #fff6e8;
+}
+.oig-stats {
+  background: #10374a;
+  color: white;
+  border-radius: 8px;
+  padding: 15px 20px;
+}
+.oig-stats strong,
+.oig-stats span {
+  display: block;
+}
+.oig-stats strong {
+  font-size: 1.8rem;
+  line-height: 1.25;
+}
+.oig-stats span {
+  font-size: 0.9rem;
+  color: #c6edec;
+}
+.oig-table {
+  overflow: auto;
+  max-height: 56vh;
+}
+.oig-table td,
+.oig-table th {
+  padding: 8px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.oig-table thead th {
+  position: sticky;
+  top: 0;
+  background: #e4eef1;
+  z-index: 1;
+}
+.oig-table button {
+  min-height: 32px;
+  padding: 4px 12px;
+  color: var(--teal);
+}
+.oig-footer {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+  color: var(--teal);
+}
+.oig pre {
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .oig-stats {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+  }
+  .oig-stats strong {
+    font-size: 1.25rem;
+  }
+  .oig-row {
+    justify-content: flex-start;
+  }
+  .oig-table {
+    max-width: 100%;
+  }
+}

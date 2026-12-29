@@ -1,0 +1,40 @@
+{
+  "approvals": 0,
+  "cases": 1,
+  "classification": "synthetic",
+  "drafts": 2,
+  "escalations": 1,
+  "facts": 3,
+  "grouped": {
+    "created": 1,
+    "linked": 1
+  },
+  "hypotheses": {
+    "applicable": 15,
+    "executed": 0,
+    "overrides": 0,
+    "skipped": 15,
+    "target_pct": 80
+  },
+  "opinions": 2,
+  "overdue": 1,
+  "packet_versions": 4,
+  "quality": {
+    "applicable": 13,
+    "excluded": 3,
+    "executed": 13,
+    "target_pct": 95
+  },
+  "replays": 3,
+  "screening": {
+    "enumerated": 10,
+    "evaluated": 10,
+    "nontriggered": 0,
+    "not_evaluable": 8,
+    "received": 1,
+    "triggered": 2,
+    "validated": 1
+  },
+  "source_failures": 2,
+  "tracked_requests": 1
+}

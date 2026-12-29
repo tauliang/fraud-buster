@@ -1,0 +1,12 @@
+# Preliminary investigation exhibits
+
+Open the preliminary investigation in the case workspace. Expand an exhibit to see the observation window, edition, source counts and retrieval time. Released lines, billing units and payments answer different questions. A blank or suppressed month stays unavailable. No patient keys, graph identifiers, source paths or beneficiary rows belong in this view.
+
+The server passes an authorized case to packet.build(case, context). A native provider dossier takes precedence over a signal. The primary pin determines the subject, role, window and trigger. History counts earlier same-subject windows in this case only. The same-code comparison excludes the index subject. Its denominator requires nine observed months, and the comparison tests all three scoring months strictly above four times the six-month baseline median. The versioned historical two-code comparison includes the index subject and explicitly counts exclusions. Later follow-up months stay outside that comparison.
+
+- Supply the current actor, case ID, ISO as_of, release date, retrieval timestamp and the authorized same-scope observation rows. Supply only received, validated registry references as paired_records. A trace carries the evidence digest and omits payment amounts.
+- Optional sources for network, enrollment, organization and capacity each require scope, edition, availability date and aggregate data or a bounded reader. The projection allows only documented scalar measures. The default pool has four workers and a five-second deadline. Apply the same deadline to the database driver because running queries can outlive a cancelled future.
+- Pass the previous sealed packet on retry. Successful independent checks are reusable only at the same policy, case version, scope, window, cutoff and source edition. A denied grant, timeout or unavailable source leaves specific gaps. Reauthorize on every read. The exhibit service rejects a stale version, modified digest, insufficient role or missing grant.
+- Compare prepared exhibits with applicable, authorized work against the 90% target. Failures and unavailable items are separate. The caller records elapsed milliseconds to the first usable result in first_usable_ms when measured. An absent timing value means unmeasured.
+
+The packet is a projection. Use the original evidence in the authorized workspace for any substantive finding. Changed evidence requires a fresh preparation and review.
