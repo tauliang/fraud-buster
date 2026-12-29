@@ -17,6 +17,9 @@ class Filters(BaseModel):
     assignee: str | None = Field(default=None, min_length=1, max_length=256)
     priority: Literal['normal', 'low', 'high', 'urgent'] | None = None
     disposition: Literal['no_issue', 'data_defect', 'duplicate', 'insufficient_evidence', 'further_review', 'referred'] | None = None
+    origin: Literal['oig'] | None = None
+    oig_tag: str | None = Field(default=None, pattern=r'^O[0-9]{2,5}$')
+    matched_role: Literal['billing', 'servicing'] | None = None
     billing_npi: str | None = Field(default=None, pattern=r'^[12][0-9]{9}$')
     code: str | None = Field(default=None, pattern=r'^[A-Z0-9]{1,10}$')
     end_month: str | None = Field(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$')
@@ -95,6 +98,14 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None, *, se
             )
         """)
         values.extend([Jsonb(reviewer), Jsonb(scopes)])
+    if filters.get('origin') == 'oig':
+        clauses.append("c.payload ? 'oig_refs'")
+    if filters.get('oig_tag'):
+        clauses.append("c.payload->'oig_refs'->-1->>'tag'=%s")
+        values.append(filters['oig_tag'])
+    if filters.get('matched_role'):
+        clauses.append("c.payload->'oig_refs'->-1->'roles' ? %s")
+        values.append(filters['matched_role'])
     # Each provider/code/window conjunction refers to the same pinned observation.
     origin_filters = {k: filters[k] for k in ('billing_npi', 'code', 'end_month') if filters.get(k)}
     if origin_filters:
@@ -103,7 +114,16 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None, *, se
             expression = {'billing_npi':"item->'subject'->>'npi'", 'code':"item->'subject'->>'code'", 'end_month':"item->>'end_month'"}[key]
             tests.append(expression+'=%s')
             values.append(value)
-        clauses.append("EXISTS (SELECT 1 FROM (SELECT value->'signal' AS item FROM jsonb_array_elements(c.payload->'signals') UNION ALL SELECT jsonb_build_object('subject',value->'subject','end_month',value->'window'->>'end_month') AS item FROM jsonb_array_elements(COALESCE(c.payload->'provider_refs','[]'::jsonb))) origins WHERE "+' AND '.join(tests)+')')
+        clauses.append("""EXISTS (SELECT 1 FROM (
+            SELECT value->'signal' AS item FROM jsonb_array_elements(c.payload->'signals')
+            UNION ALL
+            SELECT jsonb_build_object('subject',value->'subject','end_month',value->'window'->>'end_month')
+            FROM jsonb_array_elements(COALESCE(c.payload->'provider_refs','[]'::jsonb))
+            UNION ALL
+            SELECT jsonb_build_object('subject',jsonb_build_object('code',code),
+                'end_month',c.payload->'oig_refs'->-1->'months'->>-1)
+            FROM jsonb_array_elements_text(c.payload->'oig_refs'->-1->'codes') AS codes(code)
+        ) origins WHERE """+' AND '.join(tests)+')')
     if related:
         if related.get('signal_id'):
             clauses.append("EXISTS (SELECT 1 FROM jsonb_array_elements(c.payload->'signals') item WHERE item->>'signal_id'=%s)")
@@ -124,6 +144,10 @@ def _page(connection, actor, filters, cursor, limit, secret, related=None, *, se
         # Expose only the routing signal. The submitter and conclusion stay in the case.
         if summary['state'] == 'in_review' and row['payload'].get('readiness'):
             summary['awaiting_readiness'] = True
+        if row['payload'].get('oig_refs'):
+            pin = row['payload']['oig_refs'][-1]
+            summary['oig_summary'] = {k:pin[k] for k in (
+                'tag','roles','months','codes','unknown_servicer','classification','bundle_id')}
         if 'deep_summary' in row['payload']:
             summary['deep_summary'] = row['payload']['deep_summary']
         elif row['payload'].get('provider_refs'):

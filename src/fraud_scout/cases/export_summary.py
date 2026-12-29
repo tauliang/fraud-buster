@@ -46,6 +46,7 @@ def machine_manifest(basis, basis_hash, budget):
     return public(dict(contract_version=1,basis_hash=basis_hash,
         source_coordinate_semantics='Original publisher row-group and row-in-group; zero-based physical ordinal; complete pinned provider/code/window, not a UI preview',
         provider_dossiers=providers,
+        **({'oig_refs':case['oig_refs']} if case.get('oig_refs') else {}),
         signal_bundles=[dict(signal_id=i['signal']['signal_id'],bundle_id=i['bundle']['bundle_id']) for i in case['signals']],
         cluster_dossiers=[i['bundle'] for i in case.get('cluster_refs',[])],
         evidence_requests=case.get('evidence_requests',[]),supplements=case.get('supplements',[]),
@@ -93,6 +94,8 @@ def readable_summary(package, budget=MAX_EXPORT_BYTES):
         '<dt>Recorded workflow state</dt><dd>'+_text(case['state'])+'</dd><dt>Frozen basis hash</dt><dd>'+_text(package['basis_hash'])+'</dd></dl>',
         '<p>The recorded workflow state is historical. Independent-review qualification below was evaluated at export acceptance, and is not a current identity or readiness attestation.</p>',
         '<p>Counts are released claim lines. Service units: unknown. Hours, visits, payer state and improper payment are not established by national aggregates. Beneficiary denominators are unavailable in the native row map.</p>'])
+    if case.get('oig_refs'):
+        parts.append(details('Exclusion source editions and matched roles',case['oig_refs']))
     for item in manifest['provider_dossiers']:
         subject=item['subject'];calc=item['calculation']
         neutral=calc.get('outcome')=='unclassified'

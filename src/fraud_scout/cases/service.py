@@ -27,7 +27,9 @@ def review_role(actor):
 def authorize(actor, case):
     actor.require_action('read')
     scopes=[]
-    for origin in ('signals','provider_refs','cluster_refs','supplements'):
+    if 'oig_refs' in case and not case['oig_refs']:
+        raise Forbidden('Case source scopes are unavailable')
+    for origin in ('signals','provider_refs','cluster_refs','supplements','oig_refs'):
         items=case.get(origin,[] if origin!='signals' else None)
         if not isinstance(items,list):raise Forbidden('Case source scopes are unavailable')
         for item in items:
@@ -45,7 +47,12 @@ def authorize(actor, case):
 def get_case(connection, case_id, actor, lock=False):
     UUID(case_id); person = principal(actor)
     row = CatalogReads(connection).one('SELECT payload FROM review_case WHERE case_id=%s'+(' FOR UPDATE' if lock else ''),(case_id,))
-    authorize(person, row['payload'])
+    try:
+        authorize(person, row['payload'])
+    except Forbidden:
+        if 'oig_refs' in row['payload']:
+            raise NotFound('Entity is unavailable') from None
+        raise
     return row['payload']
 
 

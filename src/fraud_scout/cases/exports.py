@@ -38,7 +38,9 @@ def request_export(connection, case_id:str, actor:dict[str,object], expected_ver
     person=principal(actor);review_role(person);person.require_action('read')
     with connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
         catalog=CatalogReads(connection)
-        metadata=catalog.one('SELECT version,octet_length(payload::text) AS bytes FROM review_case WHERE case_id=%s FOR UPDATE',(case_id,))
+        metadata=catalog.one("SELECT version,octet_length(payload::text) AS bytes,payload ? 'oig_refs' AS oig FROM review_case WHERE case_id=%s FOR UPDATE",(case_id,))
+        if metadata['oig']:
+            get_case(connection,case_id,actor)
         # Authorize every current origin before version, retry or history checks.
         # The centralized projection includes malformed/empty-scope rejection.
         cursor.execute('SELECT case_worklist_scopes(payload) AS scopes FROM review_case WHERE case_id=%s',(case_id,))
@@ -89,6 +91,8 @@ def authorized_export(connection,identity,actor,lock=False):
     UUID(identity)
     row=CatalogReads(connection).one('SELECT * FROM export_job WHERE job_id=%s'+(' FOR UPDATE' if lock else ''),(identity,))
     person=principal(actor)
+    if row['basis']['case'].get('oig_refs'):
+        get_case(connection,str(row['case_id']),actor)
     authorize(person,row['basis']['case'])
     if row['basis'].get('independent_reviews'):
         get_case(connection,str(row['case_id']),actor)

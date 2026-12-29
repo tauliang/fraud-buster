@@ -124,7 +124,7 @@ def _rank(cur, settings, case, *, reviewers=False, suggestion=False):
         except Forbidden:
             continue
     programs = {i['scope']['program'] for i in case['signals']}
-    programs.update(s['program'] for k in ('provider_refs','cluster_refs','supplements')
+    programs.update(s['program'] for k in ('provider_refs','cluster_refs','supplements','oig_refs')
                     for i in case.get(k,[]) for s in i['required_scopes'])
     ranked = []
     for row in p['roster']:
@@ -208,7 +208,7 @@ def handoff(cur, settings, case, actor, reason):
     due = now + timedelta(hours=p.get('handoff_hours',48))
     questions = [dict(question=r['question'],due_date=r.get('due_date'))
                  for r in case.get('evidence_requests',[]) if r['status']!='resolved']
-    refs = [r['bundle_id'] for k in ('signals','cluster_refs','provider_refs') for r in case.get(k,[])]
+    refs = [r['bundle_id'] for k in ('signals','cluster_refs','provider_refs','oig_refs') for r in case.get(k,[])]
     refs.extend(r['supplement_id'] for r in case.get('supplements',[]))
     detail = dict(reason=reason, next_owner=case['assignee'], source_version=case['version'],
                   questions=questions, evidence_refs=refs, next_step='Review the handoff and accept or decline')
